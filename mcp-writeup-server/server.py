@@ -37,6 +37,15 @@ if SERVER_DIR not in sys.path:
 DATA_DIR = Path(os.environ.get("WRITEUP_DB_DIR",
     os.path.expanduser("~/.local/share/pentest-writeups")))
 
+# Fix mpmath 1.3.0 / sympy 1.14.0 incompatibility:
+# sympy imports mpf_ln from mpmath.libmp, but 1.3.0 only exports mpf_log
+try:
+    import mpmath.libmp
+    if not hasattr(mpmath.libmp, 'mpf_ln') and hasattr(mpmath.libmp, 'mpf_log'):
+        mpmath.libmp.mpf_ln = mpmath.libmp.mpf_log
+except ImportError:
+    pass
+
 # Try FAISS imports
 _faiss = None
 _model = None
