@@ -126,3 +126,20 @@ Cost is displayed live in the statusline: `$0.57` (calculated from session token
 
 ## Specialized Agents
 - **web3-auditor** — Solidity grep arsenal, Foundry PoC, DeFi patterns (Immunefi/Code4rena)
+
+## Global Rules (ALL agents and commands MUST follow)
+
+### CVSS 4.0 ONLY
+CVSS 3.1 is deprecated. Every vulnerability score everywhere in this workspace uses CVSS 4.0.
+If any agent outputs "CVSS:3.1/" — that is a bug. Correct to "CVSS:4.0/" immediately.
+Key 4.0 changes: Scope removed (use SC/SI/SA), UI has 3 levels, AT is new.
+
+### NEVER HALLUCINATE FILES
+Before referencing any file path (screenshots, PoCs, evidence, reports):
+- Verify it exists with `ls <path>`
+- If it doesn't exist, say "pending" — do NOT invent paths
+- Agents that claim files exist when they don't are actively harmful to report quality
+
+### WRITE FILES, DON'T JUST OUTPUT
+When agents create reports, PoCs, or findings — they MUST use the Write tool to persist files.
+Terminal output alone is not acceptable. If it's not on disk, it doesn't exist.

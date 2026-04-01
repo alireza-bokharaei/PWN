@@ -51,6 +51,21 @@ If --vuln-class was NOT specified, auto-select based on Phase 2 tech detection:
 
 If none detected, default to IDOR (highest ROI across all stacks).
 
+## Phase 2.9: Writeup Intelligence (MANDATORY — do this BEFORE Phase 3)
+
+Before testing ANY vuln class, search for prior art using the writeup-search MCP:
+
+```
+search_techniques "<vuln class>" — get known bypass techniques
+search_writeups "<target tech stack> <vuln class>" — get relevant writeups
+search_payloads "<vuln class>" — get ready-to-use payloads
+```
+
+If the writeup-search MCP is not available, read `docs/payloads.md` as fallback.
+
+This is NOT optional — prior art saves hours and reveals techniques you wouldn't think of.
+Skip this step = guaranteed duplicate or missed opportunity.
+
 ## Phase 3: Active Testing
 
 If `--vuln-class` specified, jump directly to that section. Otherwise, test in this order based on tech stack.
@@ -211,11 +226,4 @@ grep -rh "oauth\|authorize\|callback\|redirect_uri" recon/ js-analysis/ 2>/dev/n
 # Send auth request WITHOUT code_challenge — if it works, PKCE bypass
 ```
 
-## Writeup Intelligence (if writeup-search MCP is available)
 
-Before testing each vuln class, search for prior art:
-- Use `search_techniques` MCP tool with the vuln class to get known bypass techniques
-- Use `search_writeups` MCP tool with "<target tech stack> <vuln class>" for relevant writeups
-- Use `search_payloads` MCP tool for ready-to-use payloads
-
-This is NOT optional — prior art saves time and reveals techniques you wouldn't think of.

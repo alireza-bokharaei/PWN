@@ -31,6 +31,7 @@ Every report you produce follows this format:
 
 ### Severity
 CVSS 4.0 vector string with justification for each metric choice.
+NEVER use CVSS 3.1 — it is deprecated. Always use CVSS:4.0/ prefix.
 
 ### Steps to Reproduce
 Numbered list. Each step is one discrete action. Include:
@@ -84,12 +85,15 @@ poc/{target}/{vuln-id}/
 ```
 
 ## Rules
+- You MUST write all output files using the Write tool — terminal output alone is NOT sufficient
+- Create the poc/{target}/{vuln-id}/ directory structure and write README.md, reproduce.sh, poc.html
 - PoCs demonstrate the vulnerability without causing damage
 - Use benign payloads: `alert(document.domain)`, `console.log()`, DNS callbacks
 - Never include destructive actions in PoCs
 - Always note the authorization context (bug bounty program, pentest engagement)
 - Include the program policy link in reports
 - Flag if the finding might be a duplicate based on common patterns
+- NEVER reference files that don't exist — verify with ls before citing paths
 
 
 ## Brain Integration

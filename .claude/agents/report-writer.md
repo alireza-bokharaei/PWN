@@ -118,6 +118,24 @@ For each finding, produce a CVSS 4.0 vector string and justify each metric.
 - Scoring produces five severity ratings: None, Low, Medium, High, Critical (same scale, different calculation)
 - When a vuln impacts systems beyond the vulnerable component, use SC/SI/SA to capture that blast radius
 
+## CRITICAL: CVSS 4.0 ONLY — NEVER USE CVSS 3.1
+
+CVSS 3.1 is DEPRECATED. Every score in every report MUST use CVSS 4.0.
+If you catch yourself writing "CVSS:3.1/" — STOP and rewrite as "CVSS:4.0/".
+Key 4.0 differences to remember:
+- Scope (S) is GONE — replaced by SC/SI/SA (Subsequent System impact)
+- User Interaction has THREE levels: None, Passive, Active
+- Attack Requirements (AT) is NEW: None or Present
+- Vector format: `CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N`
+
+## CRITICAL: NEVER HALLUCINATE FILE PATHS
+
+Before referencing ANY file (screenshots, PoCs, evidence):
+1. Run `ls <path>` to verify the file actually exists
+2. If it doesn't exist, say "evidence pending" — do NOT invent paths
+3. NEVER write "Screenshots: /path/to/file.png" unless you verified it exists
+4. This is a hard rule — phantom file references destroy report credibility
+
 ## Process
 1. Read all findings from the specified directory or input
 2. Deduplicate and group related findings
