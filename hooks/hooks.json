@@ -1,16 +1,11 @@
 {
-  "hooks": [
-    {
-      "event": "SessionStart",
-      "command": "echo '🎯 Bug Bounty Session Started. Check scope FIRST. Run /status for dashboard, /hunt to start, or /resume to continue.'"
-    },
-    {
-      "event": "SessionStop",
-      "command": "echo '🛑 Session ended. Checklist: findings saved? scope verified? Run /validate on unvalidated leads before next session.'"
-    },
-    {
-      "event": "Stop",
-      "command": "echo '✅ Hunt complete. Run: /validate on leads, /remember to log patterns, /brain status to review.'"
-    }
-  ]
+  "_NOTE": "This file is NOT loaded by Claude Code. Hooks live in .claude/settings.json under the 'hooks' key. This file is kept as documentation only.",
+  "_SEE": ".claude/settings.json",
+  "_ACTIVE_HOOKS": {
+    "SessionStart": "Prints available commands on session start",
+    "PreToolUse:Bash": "Scope check — blocks requests to out-of-scope targets",
+    "PostToolUse:Bash": "Cost tracking for security tool invocations",
+    "SubagentStop": "Cost tracking when agents finish",
+    "Stop": "Cost tracking on session end"
+  }
 }

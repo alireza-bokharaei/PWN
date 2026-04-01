@@ -31,7 +31,34 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo '🎯 Bug Bounty Session. Check scope FIRST. /status for dashboard, /hunt to start, /resume to continue.'",
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"Bug bounty workspace active. Commands: /status /hunt /surface /resume /triage /chain /autopilot. Check scope FIRST.\"}}'",
+            "timeout": 5,
+            "statusMessage": "Loading bug bounty workspace..."
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.command // empty' | { read -r cmd; host=$(echo \"$cmd\" | grep -oP 'https?://([a-zA-Z0-9.-]+)' | head -1 | sed 's|https\\?://||'); if [ -z \"$host\" ]; then exit 0; fi; scope_file=$(find . -maxdepth 1 -name 'scope.yaml' 2>/dev/null | head -1); if [ -z \"$scope_file\" ]; then exit 0; fi; if grep -q \"$host\" <(sed -n '/out_of_scope/,/^[^ ]/p' \"$scope_file\" 2>/dev/null); then echo '{\"decision\":\"block\",\"reason\":\"BLOCKED: '\"$host\"' is OUT OF SCOPE\"}'; else exit 0; fi; }",
+            "timeout": 3,
+            "statusMessage": "Checking scope..."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.command // empty' | { read -r cmd; if echo \"$cmd\" | grep -qE '^(curl|httpx|nuclei|ffuf|nmap|sqlmap|subfinder|katana|feroxbuster|amass|masscan|nikto) '; then python3 tools/cost_hook.py 2>/dev/null; fi; }",
+            "timeout": 3,
             "async": true
           }
         ]
@@ -100,6 +127,10 @@
       "Write(scope.yaml)",
       "Write(policy.md)",
       "Write(hacktivity.md)",
+      "Write(ATTACK_SURFACE_RANKING.md)",
+      "Write(TRIAGE_REPORT.md)",
+      "Write(BRAIN.md)",
+      "Write(cost-tracking.json)",
       "Edit(*)"
     ],
     "deny": [
