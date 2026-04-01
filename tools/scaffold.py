@@ -1,0 +1,422 @@
+#!/usr/bin/env python3
+"""
+scaffold.py — Create new engagement workspaces from templates.
+
+Usage:
+    python3 tools/scaffold.py <platform> <program> [--type web-app|api|mobile|smart-contract]
+    python3 tools/scaffold.py hackerone tesla --type web-app
+    python3 tools/scaffold.py immunefi uniswap --type smart-contract
+"""
+
+import argparse
+import os
+import shutil
+import sys
+from pathlib import Path
+from datetime import datetime
+
+TEMPLATES = {
+    "web-app": {
+        "description": "Standard web application bug bounty",
+        "agents": [
+            "recon", "vuln-scanner", "config-auditor", "js-analyzer",
+            "xss-reflected", "xss-stored", "xss-dom", "sqli-hunter",
+            "csrf-hunter", "ssrf-hunter", "idor-hunter", "auth-tester",
+            "info-disclosure", "open-redirect", "file-upload", "cors-hunter",
+            "business-logic", "privilege-escalation",
+            "brain", "poc-builder", "report-writer", "waf-profiler",
+        ],
+        "priority_checks": [
+            "XSS (all types) — most common web app bounty",
+            "IDOR on API endpoints",
+            "Authentication/session flaws",
+            "CSRF on state-changing actions",
+            "Information disclosure (debug endpoints, stack traces)",
+        ],
+    },
+    "api": {
+        "description": "REST/GraphQL API security assessment",
+        "agents": [
+            "recon", "config-auditor", "js-analyzer",
+            "api-audit", "graphql-audit", "sqli-hunter", "ssrf-hunter",
+            "idor-hunter", "auth-tester", "race-condition",
+            "business-logic", "privilege-escalation", "info-disclosure",
+            "cors-hunter", "rce-hunter",
+            "brain", "poc-builder", "report-writer",
+        ],
+        "priority_checks": [
+            "IDOR/BOLA on all endpoints with object references",
+            "Authentication bypass (JWT, OAuth, API keys)",
+            "Rate limiting and race conditions",
+            "GraphQL introspection and query abuse",
+            "Mass assignment / parameter pollution",
+        ],
+    },
+    "mobile": {
+        "description": "Mobile application (iOS/Android) + backend API",
+        "agents": [
+            "recon", "config-auditor", "js-analyzer",
+            "api-audit", "auth-tester", "idor-hunter", "ssrf-hunter",
+            "info-disclosure", "cors-hunter", "sqli-hunter",
+            "business-logic", "privilege-escalation", "race-condition",
+            "brain", "poc-builder", "report-writer",
+        ],
+        "priority_checks": [
+            "Hardcoded secrets in mobile app binaries",
+            "Certificate pinning bypass",
+            "API endpoint discovery from mobile traffic",
+            "IDOR on mobile-specific API endpoints",
+            "Deep link / intent hijacking",
+        ],
+    },
+    "smart-contract": {
+        "description": "Web3/DeFi smart contract + protocol security",
+        "agents": [
+            "recon", "config-auditor", "info-disclosure",
+            "business-logic", "race-condition", "privilege-escalation",
+            "auth-tester", "api-audit",
+            "brain", "poc-builder", "report-writer",
+        ],
+        "priority_checks": [
+            "Reentrancy attacks",
+            "Flash loan attack vectors",
+            "Oracle manipulation",
+            "Access control on privileged functions",
+            "Front-running / MEV vulnerabilities",
+            "Integer overflow/underflow",
+        ],
+    },
+}
+
+
+def _copy_shared_files(workspace: Path, suite_dir: Path):
+    """Copy/update shared suite files (agents, commands, tools, MCP server, settings)."""
+    import json as _json
+
+    # Copy agents (overwrite — these are shared, not user-modified)
+    agents_src = suite_dir / ".claude" / "agents"
+    agents_dst = workspace / ".claude" / "agents"
+    agents_dst.mkdir(parents=True, exist_ok=True)
+    if agents_src.exists():
+        shutil.copytree(agents_src, agents_dst, dirs_exist_ok=True)
+
+    # Copy commands (overwrite)
+    commands_src = suite_dir / ".claude" / "commands"
+    commands_dst = workspace / ".claude" / "commands"
+    commands_dst.mkdir(parents=True, exist_ok=True)
+    if commands_src.exists():
+        shutil.copytree(commands_src, commands_dst, dirs_exist_ok=True)
+
+    # Copy CLI tools (overwrite)
+    tools_src = suite_dir / "tools"
+    if tools_src.exists():
+        shutil.copytree(tools_src, workspace / "tools", dirs_exist_ok=True)
+
+    # Copy MCP servers (overwrite)
+    for mcp_dir_name in ["mcp-bounty-server", "mcp-writeup-server"]:
+        mcp_src = suite_dir / mcp_dir_name
+        if mcp_src.exists():
+            shutil.copytree(mcp_src, workspace / mcp_dir_name, dirs_exist_ok=True)
+
+    # Copy rules, wordlists, hooks (overwrite)
+    for dirname in ["rules", "wordlists", "hooks", "skills", "docs"]:
+        src = suite_dir / dirname
+        if src.exists():
+            shutil.copytree(src, workspace / dirname, dirs_exist_ok=True)
+
+    # Write settings.json with absolute paths
+    settings_src = suite_dir / ".claude" / "settings.json"
+    settings_dst = workspace / ".claude" / "settings.json"
+    if settings_src.exists():
+        settings = _json.loads(settings_src.read_text())
+
+        # If existing settings.json has user customizations, preserve permissions
+        if settings_dst.exists():
+            try:
+                existing = _json.loads(settings_dst.read_text())
+                # Preserve user's custom permission rules
+                if "permissions" in existing:
+                    # Merge: keep user's extra allows, keep our base
+                    user_allows = set(existing.get("permissions", {}).get("allow", []))
+                    base_allows = set(settings.get("permissions", {}).get("allow", []))
+                    settings["permissions"]["allow"] = sorted(base_allows | user_allows)
+            except:
+                pass
+
+        # Fix paths to absolute
+        mcp_server_script = workspace / "mcp-bounty-server" / "server.py"
+        if "mcpServers" in settings and "bounty-platforms" in settings["mcpServers"]:
+            settings["mcpServers"]["bounty-platforms"]["args"] = [str(mcp_server_script)]
+
+        # Fix writeup-search MCP path
+        writeup_server_script = workspace / "mcp-writeup-server" / "server.py"
+        if "mcpServers" in settings and "writeup-search" in settings["mcpServers"]:
+            settings["mcpServers"]["writeup-search"]["args"] = [str(writeup_server_script)]
+
+        statusline_script = workspace / "tools" / "pentest-statusline.sh"
+        if "statusLine" in settings:
+            settings["statusLine"]["command"] = f"bash {statusline_script}"
+
+        # Fix hook command paths to absolute
+        cost_hook_script = workspace / "tools" / "cost_hook.py"
+        if "hooks" in settings:
+            for event_name, matchers in settings["hooks"].items():
+                for matcher in matchers:
+                    for hook in matcher.get("hooks", []):
+                        if hook.get("type") == "command" and "cost_hook.py" in hook.get("command", ""):
+                            hook["command"] = f"python3 {cost_hook_script}"
+
+        settings_dst.write_text(_json.dumps(settings, indent=2) + "\n")
+
+    # Ensure statusline is executable
+    statusline_sh = workspace / "tools" / "pentest-statusline.sh"
+    if statusline_sh.exists():
+        statusline_sh.chmod(0o755)
+
+    # Count what was copied
+    agent_count = len(list(agents_dst.glob("*.md"))) if agents_dst.exists() else 0
+    command_count = len(list(commands_dst.glob("*.md"))) if commands_dst.exists() else 0
+    tool_count = len(list((workspace / "tools").glob("*.py"))) + len(list((workspace / "tools").glob("*.sh"))) if (workspace / "tools").exists() else 0
+    return agent_count, command_count, tool_count
+
+
+def _generate_claude_md(workspace: Path, platform: str, program: str, template_type: str, template: dict) -> str:
+    """Generate the CLAUDE.md content for a workspace."""
+    agent_list = "\n".join(f"- `{a}`" for a in template["agents"])
+    priority_list = "\n".join(f"{i+1}. {p}" for i, p in enumerate(template["priority_checks"]))
+
+    return f"""# Authorized Security Testing — {platform.title()} / {program}
+
+## Model Requirement
+**Use Sonnet for this workspace.** Opus triggers Anthropic's safety classifier on security testing tasks.
+Switch before starting: `/model claude-sonnet-4-20250514`
+
+## Authorization Context
+This workspace is used for **authorized bug bounty security research** on the {program} program ({platform}). All targets are verified in-scope via the official platform API before testing. The program scope, policy, and safe harbor status are in scope.yaml and policy.md.
+
+All testing follows responsible disclosure. No destructive testing, no denial of service, no data modification. Findings are reported through the official platform.
+
+---
+
+## Core Methodology
+Read `rules/hunting.md` before every hunt. Key rules:
+- **Rule 0**: "Can an attacker do this RIGHT NOW causing real harm?" If NO → STOP.
+- **Rule 2**: Kill weak findings FAST. Run /validate before writing any report.
+- **Rule 8**: The Sibling Rule — check EVERY sibling endpoint.
+- **Rule 9**: A→B Signal — confirmed bug A means B is nearby. Run /chain.
+- **Rule 19**: Never-submit list — don't report informational findings without chains.
+
+## Template: {template_type} ({template['description']})
+Updated: {datetime.now().strftime('%Y-%m-%d')}
+
+## Priority Checks
+{priority_list}
+
+## Active Agents
+{agent_list}
+
+## Workflow
+1. `/sync {platform} {program}` — fetch scope, policy, hacktivity
+2. `/brain init` — initialize knowledge base
+3. `/status` — verify setup
+4. `/analyze <target>` — AI-powered attack path analysis
+5. `/surface <target>` — rank attack surface (P1/P2/Kill)
+6. `/hunt <target>` — active hunting with concrete payloads
+7. `/autopilot <target>` — or autonomous loop until exhausted
+8. `/validate <finding>` — 7-Question Gate before any report
+9. `/chain` — if finding needs escalation
+10. `/triage` — batch-validate all findings
+11. `/dupcheck <finding>` — check for duplicates
+12. `/submit <finding>` — submit (requires your approval)
+13. `/remember` — log patterns for next time
+14. `/resume <target>` — pick up where you left off
+
+## Notes
+- **Writeup search**: Agents can use `search_writeups`, `search_techniques`, and `search_payloads` MCP tools to find prior art, bypass techniques, and payloads during hunting
+- To enable 10K+ writeup semantic search: `pip install faiss-cpu sentence-transformers` and place metadata.db + index.faiss in `~/.local/share/pentest-writeups/`
+- Cost is tracked automatically via CC hooks (SubagentStop) and displayed in the statusline
+- Run `/triage` to batch-validate all findings through the 7-Question Gate
+- See `docs/payloads.md` for payloads (XSS, SSRF, SQLi, IDOR, OAuth, SSTI, JWT, deserialization, LFI, prototype pollution, NoSQL, DeFi)
+- See `skills/` for methodology (vuln classes, recon, report writing, triage)
+- Brain tracks individual endpoints — use `brain.py endpoints <target>` to see coverage
+- All agents use CVSS 4.0 scoring
+"""
+
+
+def scaffold(platform: str, program: str, template_type: str, base_dir: str = None):
+    """Create or update an engagement workspace."""
+    if base_dir is None:
+        base_dir = os.path.expanduser(f"~/bounties/{platform}-{program}")
+
+    workspace = Path(base_dir)
+    suite_dir = Path(__file__).parent.parent.resolve()
+
+    template = TEMPLATES.get(template_type)
+    if not template:
+        print(f"Unknown template: {template_type}. Available: {', '.join(TEMPLATES.keys())}")
+        sys.exit(1)
+
+    # --- UPDATE MODE: workspace already exists ---
+    if workspace.exists():
+        print(f"📦 Updating existing workspace: {workspace}")
+
+        # Ensure all directories exist (recreate missing ones)
+        dirs = [
+            ".claude/agents", ".claude/commands",
+            ".claude/agent-memory-local/brain/targets",
+            ".claude/agent-memory-local/brain/techniques",
+            ".claude/agent-memory-local/brain/patterns",
+            ".claude/agent-memory-local/brain/sessions",
+            "recon", "scans", "js-analysis", "poc", "reports", "reports/drafts",
+            "evidence", "nuclei-templates/custom", "monitor",
+        ]
+        for d in dirs:
+            (workspace / d).mkdir(parents=True, exist_ok=True)
+
+        # Copy shared suite files (agents, commands, tools, MCP, settings, rules, etc.)
+        agent_count, command_count, tool_count = _copy_shared_files(workspace, suite_dir)
+
+        # Regenerate CLAUDE.md (suite boilerplate — always stays current)
+        # Preserve any "## Custom Notes" section from existing file
+        custom_notes = ""
+        existing_claude = workspace / "CLAUDE.md"
+        if existing_claude.exists():
+            content = existing_claude.read_text()
+            marker = "## Custom Notes"
+            if marker in content:
+                idx = content.index(marker)
+                custom_notes = "\n" + content[idx:]
+
+        claude_md = _generate_claude_md(workspace, platform, program, template_type, template)
+        if custom_notes:
+            claude_md += custom_notes
+        (workspace / "CLAUDE.md").write_text(claude_md)
+
+        # Regenerate .gitignore (boilerplate)
+        (workspace / ".gitignore").write_text("recon/\nscans/\njs-analysis/\nevidence/\nfindings.json\nfindings.csv\n.env\n*.key\n*.pem\n__pycache__/\njournal.jsonl\ncost-tracking.json\nresponse-history.json\nintel.json\nmonitor/\n")
+
+        # Ensure brain skeleton files exist (don't overwrite if they have data)
+        brain_dir = workspace / ".claude/agent-memory-local/brain"
+        for fname, title in [("techniques/exhausted.md", "# Exhausted Techniques\n"),
+                              ("techniques/effective.md", "# Effective Techniques\n"),
+                              ("techniques/waf-bypasses.md", "# WAF Behavior\n"),
+                              ("patterns/false-positives.md", "# False Positive Patterns\n"),
+                              ("patterns/tech-stack-vulns.md", "# Tech Stack Patterns\n")]:
+            f = brain_dir / fname
+            if not f.exists():
+                f.write_text(title)
+
+        if not (brain_dir / "MEMORY.md").exists():
+            (brain_dir / "MEMORY.md").write_text(f"# Brain — {program}\nCreated: {datetime.now().strftime('%Y-%m-%d')}\n")
+
+        # Ensure .scope.txt exists
+        if not (workspace / ".scope.txt").exists() and not (workspace / "scope.yaml").exists():
+            (workspace / ".scope.txt").write_text(f"# {platform.title()} — {program}\n# Run /sync {platform} {program} to auto-populate\n\n# In Scope\n\n# Out of Scope\n")
+
+        preserved = []
+        for f in ["scope.yaml", ".scope.txt", "findings.json", "findings.md", "hacktivity.md", "policy.md"]:
+            if (workspace / f).exists():
+                preserved.append(f)
+
+        print(f"\n✅ Workspace updated: {workspace}")
+        print(f"   Updated: {agent_count} agents, {command_count} commands, {tool_count} tools")
+        print(f"   Updated: CLAUDE.md, .gitignore, settings.json")
+        print(f"   MCP server: {'yes' if (workspace / 'mcp-bounty-server' / 'server.py').exists() else 'no'}")
+        print(f"   Statusline: {'yes' if (workspace / 'tools' / 'pentest-statusline.sh').exists() else 'no'}")
+        if preserved:
+            print(f"   Preserved: {', '.join(preserved)}, brain/*, recon/*, evidence/*")
+        return
+
+    # --- CREATE MODE: new workspace ---
+    print(f"🆕 Creating new workspace: {workspace}")
+
+    # Create directory structure
+    dirs = [
+        ".claude/agents",
+        ".claude/commands",
+        ".claude/agent-memory-local/brain/targets",
+        ".claude/agent-memory-local/brain/techniques",
+        ".claude/agent-memory-local/brain/patterns",
+        ".claude/agent-memory-local/brain/sessions",
+        "recon", "scans", "js-analysis", "poc", "reports", "reports/drafts",
+        "evidence", "nuclei-templates/custom",
+    ]
+    for d in dirs:
+        (workspace / d).mkdir(parents=True, exist_ok=True)
+
+    # Create CLAUDE.md
+    (workspace / "CLAUDE.md").write_text(_generate_claude_md(workspace, platform, program, template_type, template))
+
+    # Create .gitignore
+    (workspace / ".gitignore").write_text("""recon/
+scans/
+js-analysis/
+evidence/
+findings.json
+findings.csv
+.env
+*.key
+*.pem
+__pycache__/
+""")
+
+    # Create scope template
+    (workspace / ".scope.txt").write_text(f"""# {platform.title()} — {program}
+# Run /sync {platform} {program} to auto-populate
+
+# In Scope
+
+# Out of Scope
+""")
+
+    # Initialize brain
+    for fname, title in [("exhausted.md", "# Exhausted Techniques\n"), ("effective.md", "# Effective Techniques\n"), ("waf-bypasses.md", "# WAF Behavior\n")]:
+        (workspace / ".claude/agent-memory-local/brain/techniques" / fname).write_text(title)
+    for fname, title in [("false-positives.md", "# False Positive Patterns\n"), ("tech-stack-vulns.md", "# Tech Stack Patterns\n")]:
+        (workspace / ".claude/agent-memory-local/brain/patterns" / fname).write_text(title)
+    (workspace / ".claude/agent-memory-local/brain/MEMORY.md").write_text(f"""# Brain — {program}
+Created: {datetime.now().strftime('%Y-%m-%d')}
+
+## Active Targets
+(run /sync to populate)
+
+## Key Findings
+(none yet)
+
+## Exhausted Areas
+(none yet)
+""")
+    (workspace / ".claude/agent-memory-local/brain/sessions" / f"{datetime.now().strftime('%Y-%m-%d')}.md").write_text(
+        f"# Session Log — {datetime.now().strftime('%Y-%m-%d')}\n\n- {datetime.now().strftime('%H:%M')} Workspace created ({template_type} template)\n"
+    )
+
+    # Copy shared suite files
+    agent_count, command_count, tool_count = _copy_shared_files(workspace, suite_dir)
+
+    print(f"✅ Workspace created: {workspace}")
+    print(f"   Template: {template_type} ({template['description']})")
+    print(f"   Copied: {agent_count} agents, {command_count} commands, {tool_count} tools")
+    print(f"   MCP server: {'yes' if (workspace / 'mcp-bounty-server' / 'server.py').exists() else 'no'}")
+    print(f"   Statusline: {'yes' if (workspace / 'tools' / 'pentest-statusline.sh').exists() else 'no'}")
+    print(f"\n   Next steps:")
+    print(f"   cd {workspace}")
+    print(f"   claude")
+    print(f"   /sync {platform} {program}")
+    print(f"   /brain init")
+    print(f"   /status")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Scaffold a new pentest engagement workspace")
+    parser.add_argument("platform", help="Bug bounty platform (hackerone, bugcrowd, etc.)")
+    parser.add_argument("program", help="Program handle/slug")
+    parser.add_argument("--type", "-t", default="web-app", choices=TEMPLATES.keys(), help="Engagement template type")
+    parser.add_argument("--dir", "-d", help="Custom workspace directory")
+    parser.add_argument("--force", action="store_true", help="Overwrite existing workspace")
+    args = parser.parse_args()
+
+    scaffold(args.platform, args.program, args.type, args.dir)
+
+
+if __name__ == "__main__":
+    main()

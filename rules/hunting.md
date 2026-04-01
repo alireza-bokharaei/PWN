@@ -1,0 +1,188 @@
+# Hunting Rules
+
+These rules are ALWAYS active. Breaking them wastes time and tanks your validity ratio.
+
+## Rule 0: THE ONLY QUESTION THAT MATTERS
+
+> "Can an attacker do this RIGHT NOW against a real user who has taken NO unusual actions — and does it cause real harm (stolen money, leaked PII, account takeover, code execution)?"
+>
+> If NO — STOP. Do not write. Do not explore further. Move on.
+
+### Theoretical Bug = Wasted Time. Kill These Immediately:
+
+| Pattern | Kill Reason |
+|---|---|
+| "Could theoretically allow..." | Not exploitable = not a bug |
+| "An attacker with X, Y, Z conditions could..." | Too many preconditions |
+| "Wrong implementation but no practical impact" | Wrong but harmless = not a bug |
+| Dead code with a bug in it | Not reachable = not a bug |
+| Source maps without secrets | No impact |
+| SSRF with DNS-only callback | Need data exfil or internal access |
+| Open redirect alone | Need ATO or OAuth chain |
+| "Could be used in a chain if..." | Build the chain first, THEN report |
+
+## Rule 1: READ FULL SCOPE FIRST
+
+Before making a single request: read the program's in-scope and out-of-scope lists.
+One out-of-scope request = potential ban. One out-of-scope report = instant close.
+
+## Rule 2: KILL WEAK FINDINGS FAST
+
+Run the 7-Question Gate BEFORE spending time on a finding. Kill at Q1 if needed.
+Every minute on a weak finding = a minute not finding a real one.
+
+## Rule 3: 5-MINUTE RULE
+
+If a target surface shows nothing interesting after 5 minutes → move on.
+
+Kill signals:
+- All hosts return 403 or static pages
+- No API endpoints with ID parameters
+- No JavaScript bundles with interesting paths
+- nuclei returns 0 medium/high findings
+
+## Rule 4: AUTOMATION = HIGHEST DUP RATE
+
+Use automation for RECON only (subdomain enum, live hosts, URL crawl).
+Manual testing finds unique bugs. Automated scanners find duplicates.
+
+## Rule 5: IMPACT-FIRST HUNTING
+
+Ask: "What's the worst thing that could happen if auth was broken here?"
+If "nothing valuable" → skip. If "admin access, PII exfil, fund theft" → hunt there.
+
+## Rule 6: HUNT LESS-SATURATED BUG CLASSES
+
+High competition (skip unless target-specific): XSS, basic SSRF, open redirect alone, missing headers
+Low competition: Cache poisoning, race conditions, business logic, HTTP smuggling, CI/CD, SAML, OAuth chains
+
+## Rule 7: DEPTH OVER BREADTH
+
+One target deeply understood > ten targets shallowly tested.
+Read 5+ disclosed reports for the target before hunting.
+Understand the business domain. Map the crown jewels.
+
+## Rule 8: THE SIBLING RULE
+
+> "Check EVERY sibling endpoint. If `/api/user/123/orders` requires auth,
+> check `/api/user/123/export`, `/api/user/123/delete`, `/api/user/123/share`."
+
+This rule explains 30% of all paid IDOR/auth bugs.
+
+## Rule 9: A→B SIGNAL METHOD
+
+When you confirm bug A → stop → hunt for B and C before writing the report.
+A confirmed bug = signal that the developer made a class of mistake.
+They made it elsewhere too. Finding B costs 10x less than finding A.
+Time-box: 20 minutes on B. If not confirmed → submit A and move on.
+
+## Rule 10: NEW == UNREVIEWED
+
+Features < 30 days old have the lowest security maturity.
+Monitor GitHub commits. Hunt new features first.
+
+## Rule 11: FOLLOW THE MONEY
+
+Billing/credits/refunds/wallet = most developer shortcuts taken.
+Price manipulation, race conditions on payment, quota bypass = high ROI.
+
+## Rule 12: 20-MINUTE ROTATION RULE
+
+Every 20 min ask: "Am I making progress?"
+No → rotate to next endpoint, subdomain, or vuln class.
+Fresh context finds more bugs than brute force.
+
+## Rule 13: BUSINESS IMPACT > VULN CLASS
+
+Clickjacking is usually $0 but MetaMask paid $120K for one.
+Ask: "What's the business impact?" before estimating severity.
+
+## Rule 14: VALIDATE BEFORE WRITING
+
+Run /validate before starting a report. Gate 0 is 30 seconds.
+It takes 30 seconds to kill a bad lead. A report takes 30 minutes to write.
+
+## Rule 15: CREDENTIAL LEAKS NEED EXPLOITATION PROOF
+
+Finding an API key = Informational.
+Proving what the key accesses (S3 read, database, admin panel) = Medium/High.
+Always call the API as the leaked key. Enumerate permissions.
+
+## Rule 16: MOBILE = DIFFERENT ATTACK SURFACE
+
+Mobile apps expose endpoints the web app doesn't. Always decompile when in scope:
+- Hardcoded secrets in smali/strings that web recon never finds
+- API endpoints not in web JS
+- Deep-link handlers with injection points
+- WebView addJavascriptInterface = JS→Java bridge
+
+## Rule 17: CI/CD IS ATTACK SURFACE
+
+GitHub Actions / GitLab CI with public repos:
+- `pull_request_target` + checkout of PR branch = attacker code with repo secrets
+- Expression injection in `${{ github.event.issue.title }}` in `run:` blocks
+- Self-hosted runners = escape to org infrastructure
+
+## Rule 18: SAML/SSO = HIGHEST AUTH BUG DENSITY
+
+If target uses SSO, always test:
+- XML signature wrapping (XSW)
+- Comment injection in NameID
+- XXE in SAML assertion
+- Signature stripping
+- NameID manipulation
+
+## Rule 19: NEVER-SUBMIT LIST
+
+Instant kill unless you have a working chain:
+
+```
+Missing headers (CSP/HSTS/X-Frame-Options)
+Missing SPF/DKIM/DMARC
+GraphQL introspection alone
+Banner/version disclosure without CVE exploit
+Clickjacking without sensitive action PoC
+Self-XSS
+Open redirect alone
+SSRF DNS-only
+CORS wildcard without credentialed exfil PoC
+Logout CSRF
+Rate limit on non-critical forms
+Session not invalidated on logout
+Concurrent sessions allowed
+Internal IP in error message
+Missing cookie flags alone
+OAuth client_secret in mobile app (expected)
+OAuth client_id alone (public by design)
+OIDC discovery endpoint (public by design)
+SPA client-side config (API URLs, Segment keys)
+```
+
+## Rule 20: VERIFY DATA ISN'T ALREADY PUBLIC
+
+Before reporting an API "leak": check the web UI in incognito.
+If the same data is visible to any visitor, it's not a leak.
+
+## Rule 21: DEEP CHAINS PAY THE MOST
+
+Individual findings are often low/informational. Chains escalate severity exponentially.
+The Renwa chain went from Self-XSS ($0 alone) to Critical ATO ($$$) through 9 links.
+
+**Chain walk algorithm:**
+1. Confirm bug A
+2. Map what A GIVES you (capability)
+3. Search: what bug takes that capability as INPUT?
+4. Test it. If confirmed → it becomes the new A
+5. Repeat until terminal impact (ATO, RCE, data exfil) or dead end
+
+**Capability → Next Link (most common transitions):**
+- JS execution → read cookies/tokens, forge requests, inject into postMessage
+- Text injection → code execution (eval, template, SQL), stored XSS
+- URL/redirect control → OAuth code theft, iframe content control
+- Cookie control → cookie bomb (block callbacks), session fixation
+- Cross-origin window ref → URL theft (tokens in URL), postMessage injection
+- SSRF → cloud metadata, internal services, IP allowlist bypass
+- IDOR read → steal tokens/creds → impersonate → ATO
+- File write → web shell → RCE
+
+**Always run `/chain` when you confirm ANY finding.** Even Self-XSS can become Critical ATO.

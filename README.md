@@ -1,0 +1,163 @@
+# Pentest Agent Suite for Claude Code
+
+**139 files · 22,285 lines · 40 agents · 26 commands · 14 CLI tools · 5 skills · 2 MCP servers (16 platforms + writeup search) · 325 payload lines**
+
+A complete bug bounty framework for Claude Code. Battle-tested hunting methodology with concrete payloads, 7-Question Gate validation, autonomous hunt loops, A→B exploit chain building, persistent brain with endpoint tracking, writeup search across 10K+ disclosed reports, automatic cost tracking via CC hooks, and live platform integration.
+
+## Quick Start
+
+```bash
+pip install mcp
+export HACKERONE_USERNAME=you HACKERONE_TOKEN=your_token
+python3 tools/scaffold.py hackerone tesla --type web-app
+cd ~/bounties/hackerone-tesla && claude
+/model claude-sonnet-4-20250514
+/sync hackerone tesla
+/brain init && /status
+/hunt tesla.com
+```
+
+## Workflow
+
+```
+New program:   /new → /sync → /brain init → /analyze → /surface → /hunt
+Returning:     /resume <target> → /hunt or /autopilot
+After finding: /validate → /chain → /report → /dupcheck → /submit → /learn
+Batch triage:  /triage (7-Question Gate on all findings)
+```
+
+## MCP Servers (2)
+
+### bounty-platforms (16 platforms)
+HackerOne (full API), Bugcrowd, Intigriti, Immunefi (public), YesWeHack + 11 stubs.
+7 MCP tools: list_platforms, get_program_scope, get_program_policy, search_hacktivity, sync_program, draft_report, submit_report.
+
+### writeup-search (10K+ writeups)
+Searchable knowledge base that agents query during hunting and validation.
+4 MCP tools:
+- `search_writeups` — semantic search (FAISS) or keyword search for prior art
+- `get_writeup` — full writeup content by ID
+- `search_techniques` — exploitation techniques by vuln class
+- `search_payloads` — curated payloads from docs/payloads.md
+
+**Three search modes** (graceful degradation):
+1. **FAISS** — semantic vector search (requires `faiss-cpu` + `sentence-transformers` + your metadata.db/index.faiss)
+2. **SQLite** — keyword search (requires only metadata.db)
+3. **Local** — searches docs/payloads.md + skills/ (always works, zero deps)
+
+Enable FAISS: `pip install faiss-cpu sentence-transformers`, place files in `~/.local/share/pentest-writeups/`
+
+## CC Hooks (automatic cost tracking)
+
+Configured in settings.json, fires automatically:
+- **SubagentStop** → `cost_hook.py` logs agent name + session to `cost-tracking.json`
+- **Stop** → logs session end
+- **SessionStart** → welcome message
+
+Statusline shows live cost from session token data: `$0.57`
+
+## Commands (26)
+
+### Hunting & Analysis
+| Command | Description |
+|---------|-------------|
+| `/hunt <target> [--vuln-class]` | Active hunting — searches writeup DB for techniques first, then tests with concrete payloads |
+| `/autopilot <target>` | Autonomous loop with --paranoid/--normal/--yolo checkpoints |
+| `/surface <target>` | P1/P2/Kill ranked attack surface |
+| `/chain` | Build A→B→C exploit chains (12 patterns, 6 high-value templates) |
+| `/analyze <target>` | AI analysis: crown jewels, attack paths, blind spots |
+| `/mindmap <target>` | Attack surface tree with brain status |
+
+### Validation & Reporting
+| Command | Description |
+|---------|-------------|
+| `/validate <finding>` | 7-Question Gate → PASS/KILL/DOWNGRADE/CHAIN REQUIRED |
+| `/triage` | Batch-validate ALL findings, kill weak ones |
+| `/quality <draft>` | Score report 1-10 (blocks below 7) |
+| `/report [format]` | Reports (hard gate: requires /validate PASS) |
+| `/dupcheck <desc>` | Hacktivity + writeup DB for duplicates |
+| `/submit <finding>` | Submit (hard gate: /validate PASS + /quality ≥ 7) |
+
+### Session & Memory
+| Command | Description |
+|---------|-------------|
+| `/resume <target>` | Resume — untested endpoints + suggestions |
+| `/remember` | Log finding/pattern for cross-target learning |
+| `/learn <id> <status>` | Record response — auto-boosts paid techniques |
+| `/brain` | init, brief, status, endpoint, endpoints, record, exhausted |
+
+### Infrastructure
+| Command | Description |
+|---------|-------------|
+| `/new`, `/sync`, `/status` | Setup + dashboard |
+| `/pipeline`, `/quickscan`, `/fullscan` | Scanning pipelines |
+| `/correlate` | Chain discovery across findings |
+| `/evidence`, `/cost`, `/monitor` | Evidence, cost, monitoring |
+
+## Agents (40)
+
+### H1 Weakness Specialists (18)
+xss-reflected (#60), xss-stored (#61), xss-dom (#62), sqli-hunter (#67), csrf-hunter (#57), ssrf-hunter (#75), idor-hunter (#55), auth-tester (#27), info-disclosure (#18), open-redirect (#38), rce-hunter (#70), xxe-hunter (#63), file-upload (#39), cors-hunter (#58), subdomain-takeover (#145), business-logic (#28), race-condition (#29), privilege-escalation (#26)
+
+### Hunting & Analysis (4)
+- **validator** — 7-Question Gate + never-submit list (PASS/KILL/DOWNGRADE/CHAIN)
+- **chain-builder** — A→B chain table, searches writeup DB for proven chains
+- **recon-ranker** — P1/P2/Kill surface ranking
+- **autopilot** — Autonomous loop with circuit breaker + context checkpoints
+
+### Infrastructure (8)
+recon, vuln-scanner, config-auditor, cloud-recon, js-analyzer, waf-profiler, graphql-audit, nuclei-writer
+
+### Meta (9)
+brain, correlator, quality-check, escalator, monitor, browser-agent (Burp MCP), poc-builder, report-writer, scope-check
+
+### Specialized (1)
+web3-auditor — Solidity grep arsenal, Foundry PoC, DeFi patterns
+
+## CLI Tools (14)
+
+| Tool | Purpose |
+|------|---------|
+| brain.py | Brain with endpoint tracking + circuit breaker |
+| intel_engine.py | Hacktivity patterns + tech→vuln mapping |
+| journal.py | JSONL session journal for /resume |
+| target_selector.py | Program ROI ranking |
+| cost_hook.py | CC hook: auto-logs agent completions via SubagentStop |
+| statusline.py | Dashboard (--compact/--watch/--json) |
+| scope_check.py | Scope validation with --list |
+| dedup_findings.py | Dedup + hacktivity cross-reference |
+| global_brain.py | Cross-engagement knowledge (incremental hash-based sync) |
+| response_tracker.py | Response learning + auto-boost paid techniques |
+| scaffold.py | Workspace scaffolding with update mode |
+| capture.py | Screenshots + video (WSL2) |
+| cost.py | Token cost tracking + ROI |
+| pentest-statusline.sh | CC statusline: findings, brain, context, cost |
+
+## Payload Database (docs/payloads.md — 325 lines)
+
+XSS (basic + WAF bypass + context-specific + impact proof), SSRF (internal targets + IP bypass), SQLi (detection + error-based), IDOR (ID manipulation + method variation + version downgrade), OAuth (redirect_uri bypass), File Upload (extension + content-type + magic bytes), Race Conditions, **SSTI** (Jinja2, Twig, EJS, Velocity with filter bypass), **Deserialization** (pickle, PHP, Java ysoserial, Node.js), **JWT** (alg:none, RS256→HS256 confusion, weak secret), **LFI** (PHP wrappers, log poisoning→RCE, bypass filters), **Prototype Pollution** (detection + RCE escalation), **NoSQL Injection** (auth bypass + data extraction), **DeFi** (reentrancy, flash loan, oracle manipulation)
+
+## Key Features
+
+- **Writeup search MCP**: Agents query 10K+ writeups for techniques during hunting (FAISS semantic or local fallback)
+- **CC hooks**: SubagentStop/Stop auto-log costs, statusline shows live `$X.XX` from token data
+- **7-Question Gate**: Every finding validated — first NO = KILL
+- **Circuit breaker**: 5× consecutive 403/429 → auto-backoff 60s
+- **Endpoint tracking**: Brain records every endpoint tested per target
+- **Hard validation gates**: /report and /submit refuse without /validate PASS
+- **Never-submit filter**: Pipeline auto-kills informational findings
+- **Incremental sync**: Global brain hash-based, skips unchanged files
+- **Feedback loop**: /learn auto-boosts paid techniques globally
+- **Session journal**: JSONL log for /resume continuity
+
+## Requirements
+
+- Python 3.10+, `pip install mcp`
+- Optional: `pip install faiss-cpu sentence-transformers` (for writeup semantic search)
+- Security tools: nmap, httpx, subfinder, nuclei, ffuf, katana, sqlmap
+- Evidence: grim/scrot, wf-recorder/ffmpeg
+- jq (for statusline)
+
+## License
+
+For authorized security testing only. Follow responsible disclosure.

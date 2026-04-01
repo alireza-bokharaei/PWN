@@ -1,0 +1,34 @@
+# Scan output (may contain sensitive target data)
+recon/
+scans/
+js-analysis/
+poc/
+evidence/
+
+# Findings database (contains vulnerability details)
+findings.json
+findings.csv
+
+# Environment and credentials
+.env
+*.key
+*.pem
+tokens.txt
+
+# Tool caches
+.nuclei/
+.httpx/
+__pycache__/
+*.pyc
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Reports (commit only sanitized versions)
+reports/drafts/
+
+# Scope file with active targets (use .example versions for git)
+# Uncomment if your scope contains sensitive internal targets:
+# .scope.txt
+# scope.yaml

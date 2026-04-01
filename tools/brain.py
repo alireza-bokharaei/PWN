@@ -1,0 +1,464 @@
+#!/usr/bin/env python3
+"""
+brain.py — Persistent engagement knowledge base manager.
+
+Initializes, queries, and maintains the Brain's knowledge base
+for the pentest agent suite.
+
+Usage:
+    python3 tools/brain.py init                          # Initialize brain structure
+    python3 tools/brain.py brief <target>                # Get pre-flight brief
+    python3 tools/brain.py record <target> <status> <technique> <details>  # Record result
+    python3 tools/brain.py exhausted <target>             # List exhausted techniques
+    python3 tools/brain.py status                         # Show engagement status
+    python3 tools/brain.py log <message>                  # Append to today's session log
+"""
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+def get_brain_dir() -> Path:
+    """Find or create the brain's memory directory."""
+    # Check for Claude Code agent memory directory
+    candidates = [
+        Path(".claude/agent-memory-local/brain"),
+        Path(".claude/agent-memory/brain"),
+        Path("brain-memory"),  # Fallback for non-Claude-Code usage
+    ]
+    for d in candidates:
+        if d.exists():
+            return d
+    # Default to first candidate
+    return candidates[0]
+
+
+def slugify(target: str) -> str:
+    """Convert a target name to a filename-safe slug."""
+    return target.replace("://", "-").replace("/", "-").replace(".", "-").replace(":", "-").strip("-")
+
+
+def today() -> str:
+    return datetime.now().strftime("%Y-%m-%d")
+
+
+def timestamp() -> str:
+    return datetime.now().strftime("%Y-%m-%d %H:%M")
+
+
+def init_brain(brain_dir: Path):
+    """Initialize the brain directory structure."""
+    dirs = [
+        brain_dir / "targets",
+        brain_dir / "techniques",
+        brain_dir / "patterns",
+        brain_dir / "sessions",
+    ]
+    for d in dirs:
+        d.mkdir(parents=True, exist_ok=True)
+
+    # Create MEMORY.md if it doesn't exist
+    memory_md = brain_dir / "MEMORY.md"
+    if not memory_md.exists():
+        memory_md.write_text(f"""# Engagement Brain — Master Index
+Created: {today()}
+
+## Active Targets
+(none yet)
+
+## Key Findings
+(none yet)
+
+## Exhausted Areas
+(none yet)
+
+## Active Investigation
+(none yet)
+
+## Recent Sessions
+- {today()}: Brain initialized
+""")
+
+    # Create technique tracking files
+    for fname, title in [
+        ("exhausted.md", "Exhausted Techniques"),
+        ("effective.md", "Effective Techniques"),
+        ("waf-bypasses.md", "WAF Behavior & Bypasses"),
+    ]:
+        fpath = brain_dir / "techniques" / fname
+        if not fpath.exists():
+            fpath.write_text(f"# {title}\n\n")
+
+    # Create pattern files
+    for fname, title in [
+        ("tech-stack-vulns.md", "Tech Stack → Vulnerability Patterns"),
+        ("false-positives.md", "Known False Positive Patterns"),
+    ]:
+        fpath = brain_dir / "patterns" / fname
+        if not fpath.exists():
+            fpath.write_text(f"# {title}\n\n")
+
+    # Create today's session log
+    log = brain_dir / "sessions" / f"{today()}.md"
+    if not log.exists():
+        log.write_text(f"# Session Log — {today()}\n\n- {timestamp()} Brain initialized\n")
+
+    print(f"✅ Brain initialized at {brain_dir}")
+    print(f"   Structure:")
+    for d in sorted(brain_dir.rglob("*")):
+        rel = d.relative_to(brain_dir)
+        indent = "  " * len(rel.parts)
+        if d.is_dir():
+            print(f"   {indent}📁 {d.name}/")
+        else:
+            print(f"   {indent}📄 {d.name}")
+
+
+def get_target_file(brain_dir: Path, target: str) -> Path:
+    return brain_dir / "targets" / f"{slugify(target)}.md"
+
+
+def ensure_target_file(brain_dir: Path, target: str) -> Path:
+    """Create target file if it doesn't exist."""
+    fpath = get_target_file(brain_dir, target)
+    fpath.parent.mkdir(parents=True, exist_ok=True)
+    if not fpath.exists():
+        fpath.write_text(f"""---
+target: {target}
+first_seen: {today()}
+last_updated: {today()}
+status: active
+---
+# {target}
+
+## Tech Stack
+(not yet identified)
+
+## Tested Vectors
+(none yet)
+
+## Open Questions
+(none yet)
+""")
+    return fpath
+
+
+def brief_target(brain_dir: Path, target: str):
+    """Generate a pre-flight briefing for a target."""
+    target_file = get_target_file(brain_dir, target)
+    exhausted_file = brain_dir / "techniques" / "exhausted.md"
+    effective_file = brain_dir / "techniques" / "effective.md"
+    waf_file = brain_dir / "techniques" / "waf-bypasses.md"
+
+    print(f"\n🧠 Brain Briefing: {target}")
+    print("=" * 60)
+
+    # Target knowledge
+    if target_file.exists():
+        content = target_file.read_text()
+        print(f"\n📋 Target File: {target_file}")
+        print(content)
+    else:
+        print(f"\n⚠  No prior knowledge of {target}")
+        print("   This is a fresh target — no constraints on testing approach.")
+
+    # Exhausted techniques for this target
+    if exhausted_file.exists():
+        lines = exhausted_file.read_text().splitlines()
+        relevant = [l for l in lines if target in l.lower() or slugify(target).replace("-", ".") in l.lower()]
+        if relevant:
+            print(f"\n🚫 EXHAUSTED — Do NOT retry:")
+            for line in relevant:
+                print(f"   {line}")
+        else:
+            print(f"\n✅ No exhausted techniques for this target")
+
+    # Effective techniques
+    if effective_file.exists():
+        lines = effective_file.read_text().splitlines()
+        relevant = [l for l in lines if target in l.lower() or slugify(target).replace("-", ".") in l.lower()]
+        if relevant:
+            print(f"\n🎯 WORKING — Active vectors:")
+            for line in relevant:
+                print(f"   {line}")
+
+    # WAF info
+    if waf_file.exists():
+        content = waf_file.read_text()
+        if target in content.lower() or slugify(target).replace("-", ".") in content.lower():
+            print(f"\n🛡️ WAF Behavior:")
+            for line in content.splitlines():
+                if target in line.lower() or slugify(target).replace("-", ".") in line.lower():
+                    print(f"   {line}")
+
+    print("\n" + "=" * 60)
+
+
+def record_result(brain_dir: Path, target: str, status: str, technique: str, details: str):
+    """Record a technique result."""
+    valid_statuses = ("exhausted", "confirmed", "potential", "active")
+    if status not in valid_statuses:
+        print(f"ERROR: status must be one of: {', '.join(valid_statuses)}", file=sys.stderr)
+        sys.exit(1)
+
+    entry = f"[{today()}] {target} | {technique} | {details}"
+
+    if status == "exhausted":
+        fpath = brain_dir / "techniques" / "exhausted.md"
+    elif status in ("confirmed", "active"):
+        fpath = brain_dir / "techniques" / "effective.md"
+    else:
+        # Potential findings go to the target file
+        fpath = ensure_target_file(brain_dir, target)
+        with open(fpath, "a") as f:
+            f.write(f"\n### {technique}\n- Status: POTENTIAL\n- {details}\n")
+        print(f"📝 Recorded potential finding in {fpath}")
+        append_session_log(brain_dir, f"Recorded {status}: {target} | {technique}")
+        return
+
+    with open(fpath, "a") as f:
+        f.write(entry + "\n")
+
+    # Also update target file
+    target_file = ensure_target_file(brain_dir, target)
+    with open(target_file, "a") as f:
+        status_tag = {"exhausted": "EXHAUSTED", "confirmed": "CONFIRMED", "active": "ACTIVE"}[status]
+        f.write(f"\n- [{status_tag}] {technique} — {details}\n")
+
+    # Update last_updated in target frontmatter
+    content = target_file.read_text()
+    content = content.replace(
+        f"last_updated: {content.split('last_updated: ')[1].split(chr(10))[0] if 'last_updated: ' in content else ''}",
+        f"last_updated: {today()}"
+    )
+    target_file.write_text(content)
+
+    icon = {"exhausted": "🚫", "confirmed": "🎯", "active": "🔄"}[status]
+    print(f"{icon} Recorded {status}: {target} | {technique}")
+    append_session_log(brain_dir, f"Recorded {status}: {target} | {technique}")
+
+
+def list_exhausted(brain_dir: Path, target: str = None):
+    """List exhausted techniques."""
+    fpath = brain_dir / "techniques" / "exhausted.md"
+    if not fpath.exists():
+        print("No exhausted techniques recorded yet.")
+        return
+
+    lines = fpath.read_text().splitlines()
+    entries = [l for l in lines if l.startswith("[")]
+
+    if target:
+        entries = [l for l in entries if target.lower() in l.lower()]
+
+    if not entries:
+        print(f"No exhausted techniques{f' for {target}' if target else ''}.")
+        return
+
+    print(f"🚫 Exhausted Techniques{f' for {target}' if target else ''}:")
+    for entry in entries:
+        print(f"   {entry}")
+
+
+def show_status(brain_dir: Path):
+    """Show overall engagement status."""
+    print("\n🧠 Engagement Brain Status")
+    print("=" * 60)
+
+    # Count targets
+    targets_dir = brain_dir / "targets"
+    if targets_dir.exists():
+        targets = list(targets_dir.glob("*.md"))
+        print(f"\n📎 Targets: {len(targets)}")
+        for t in targets:
+            name = t.stem.replace("-", ".")
+            print(f"   - {name}")
+
+    # Count exhausted
+    exhausted = brain_dir / "techniques" / "exhausted.md"
+    if exhausted.exists():
+        count = sum(1 for l in exhausted.read_text().splitlines() if l.startswith("["))
+        print(f"\n🚫 Exhausted techniques: {count}")
+
+    # Count effective
+    effective = brain_dir / "techniques" / "effective.md"
+    if effective.exists():
+        count = sum(1 for l in effective.read_text().splitlines() if l.startswith("["))
+        print(f"\n🎯 Confirmed findings: {count}")
+
+    # Memory index
+    memory_md = brain_dir / "MEMORY.md"
+    if memory_md.exists():
+        lines = len(memory_md.read_text().splitlines())
+        print(f"\n📋 MEMORY.md: {lines} lines")
+
+    # Session logs
+    sessions = brain_dir / "sessions"
+    if sessions.exists():
+        logs = list(sessions.glob("*.md"))
+        print(f"\n📓 Session logs: {len(logs)}")
+
+    print("\n" + "=" * 60)
+
+
+def append_session_log(brain_dir: Path, message: str):
+    """Append to today's session log."""
+    log_dir = brain_dir / "sessions"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log = log_dir / f"{today()}.md"
+    if not log.exists():
+        log.write_text(f"# Session Log — {today()}\n\n")
+    with open(log, "a") as f:
+        f.write(f"- {timestamp()} {message}\n")
+
+
+def record_endpoint(brain_dir: Path, target: str, endpoint: str, status: str, vuln_class: str = "", details: str = ""):
+    """Track individual endpoint test status (I1)."""
+    target_file = ensure_target_file(brain_dir, target)
+    content = target_file.read_text()
+    entry = f"[{timestamp()}] [{status.upper()}] {endpoint} ({vuln_class}) — {details}"
+    if "## Tested Endpoints" not in content:
+        content += "\n## Tested Endpoints\n"
+    content += f"\n{entry}"
+    target_file.write_text(content)
+    print(f"📍 Endpoint recorded: {endpoint} → {status}")
+
+
+def list_endpoints(brain_dir: Path, target: str, status_filter: str = ""):
+    """List tested/untested endpoints for a target (I1)."""
+    target_file = get_target_file(brain_dir, target)
+    if not target_file.exists():
+        print(f"No data for {target}")
+        return
+    content = target_file.read_text()
+    in_section = False
+    tested = []
+    for line in content.splitlines():
+        if line.strip() == "## Tested Endpoints":
+            in_section = True
+            continue
+        if in_section and line.startswith("## "):
+            break
+        if in_section and line.strip().startswith("["):
+            if not status_filter or status_filter.upper() in line:
+                tested.append(line.strip())
+    if tested:
+        print(f"Tested endpoints for {target} ({len(tested)}):")
+        for t in tested:
+            print(f"  {t}")
+    else:
+        print(f"No endpoints recorded for {target}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Pentest engagement brain manager")
+    sub = parser.add_subparsers(dest="command")
+
+    sub.add_parser("init", help="Initialize brain directory structure")
+    sub.add_parser("status", help="Show engagement status")
+
+    brief_p = sub.add_parser("brief", help="Get pre-flight briefing for a target")
+    brief_p.add_argument("target")
+
+    record_p = sub.add_parser("record", help="Record a technique result")
+    record_p.add_argument("target")
+    record_p.add_argument("status", choices=["exhausted", "confirmed", "potential", "active"])
+    record_p.add_argument("technique")
+    record_p.add_argument("details")
+
+    exhaust_p = sub.add_parser("exhausted", help="List exhausted techniques")
+    exhaust_p.add_argument("target", nargs="?")
+
+    log_p = sub.add_parser("log", help="Append to session log")
+    log_p.add_argument("message")
+
+    # I1: Endpoint tracking
+    ep_p = sub.add_parser("endpoint", help="Record an endpoint test result")
+    ep_p.add_argument("target")
+    ep_p.add_argument("ep_path", help="Endpoint path (e.g. /api/users/123)")
+    ep_p.add_argument("ep_status", choices=["tested", "vulnerable", "exhausted", "skipped"])
+    ep_p.add_argument("--vuln-class", default="")
+    ep_p.add_argument("--details", default="")
+
+    eps_p = sub.add_parser("endpoints", help="List tested endpoints for a target")
+    eps_p.add_argument("target")
+    eps_p.add_argument("--filter", default="", help="Filter by status")
+
+    args = parser.parse_args()
+    if not args.command:
+        parser.print_help()
+        sys.exit(0)
+
+    brain_dir = get_brain_dir()
+
+    if args.command == "init":
+        init_brain(brain_dir)
+    elif args.command == "status":
+        if not brain_dir.exists():
+            print("Brain not initialized. Run: python3 tools/brain.py init")
+            sys.exit(1)
+        show_status(brain_dir)
+    elif args.command == "brief":
+        brief_target(brain_dir, args.target)
+    elif args.command == "record":
+        record_result(brain_dir, args.target, args.status, args.technique, args.details)
+    elif args.command == "exhausted":
+        list_exhausted(brain_dir, args.target)
+    elif args.command == "log":
+        append_session_log(brain_dir, args.message)
+        print(f"📝 Logged to {brain_dir}/sessions/{today()}.md")
+    elif args.command == "endpoint":
+        record_endpoint(brain_dir, args.target, args.ep_path, args.ep_status, args.vuln_class, args.details)
+    elif args.command == "endpoints":
+        list_endpoints(brain_dir, args.target, args.filter)
+
+
+if __name__ == "__main__":
+    main()
+
+
+# --- Circuit breaker (I2) ---
+
+def check_circuit(brain_dir: Path, host: str) -> bool:
+    """Check if circuit breaker is tripped for a host. Returns True if safe to proceed."""
+    cb_file = brain_dir / "circuit-breaker.json"
+    if not cb_file.exists():
+        return True
+    import json as _json
+    data = _json.loads(cb_file.read_text())
+    entry = data.get(host, {})
+    fails = entry.get("consecutive_fails", 0)
+    if fails >= 5:
+        backoff_until = entry.get("backoff_until", "")
+        if backoff_until and datetime.now().isoformat() < backoff_until:
+            print(f"⚡ Circuit OPEN for {host} — {fails} consecutive failures. Backoff until {backoff_until}")
+            return False
+        # Reset after backoff
+        entry["consecutive_fails"] = 0
+        data[host] = entry
+        cb_file.write_text(_json.dumps(data, indent=2))
+    return True
+
+
+def record_circuit(brain_dir: Path, host: str, success: bool):
+    """Record a request result for circuit breaker tracking."""
+    import json as _json
+    cb_file = brain_dir / "circuit-breaker.json"
+    data = _json.loads(cb_file.read_text()) if cb_file.exists() else {}
+    entry = data.get(host, {"consecutive_fails": 0, "total_requests": 0})
+    entry["total_requests"] = entry.get("total_requests", 0) + 1
+    if success:
+        entry["consecutive_fails"] = 0
+    else:
+        entry["consecutive_fails"] = entry.get("consecutive_fails", 0) + 1
+        if entry["consecutive_fails"] >= 5:
+            # Backoff 60 seconds
+            from datetime import timedelta
+            entry["backoff_until"] = (datetime.now() + timedelta(seconds=60)).isoformat()
+            print(f"⚡ Circuit TRIPPED for {host} — backing off 60s")
+    data[host] = entry
+    cb_file.write_text(_json.dumps(data, indent=2))

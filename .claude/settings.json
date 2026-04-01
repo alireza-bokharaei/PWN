@@ -1,0 +1,112 @@
+{
+  "statusLine": {
+    "type": "command",
+    "command": "bash tools/pentest-statusline.sh"
+  },
+  "hooks": {
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 tools/cost_hook.py",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 tools/cost_hook.py",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '🎯 Bug Bounty Session. Check scope FIRST. /status for dashboard, /hunt to start, /resume to continue.'",
+            "async": true
+          }
+        ]
+      }
+    ]
+  },
+  "mcpServers": {
+    "bounty-platforms": {
+      "command": "python3",
+      "args": ["mcp-bounty-server/server.py"],
+      "env": {}
+    },
+    "writeup-search": {
+      "command": "python3",
+      "args": ["mcp-writeup-server/server.py"],
+      "env": {}
+    }
+  },
+  "permissions": {
+    "allow": [
+      "Bash(nmap:*)",
+      "Bash(httpx:*)",
+      "Bash(subfinder:*)",
+      "Bash(nuclei:*)",
+      "Bash(ffuf:*)",
+      "Bash(katana:*)",
+      "Bash(curl:*)",
+      "Bash(python3 tools/*)",
+      "Bash(dig:*)",
+      "Bash(whois:*)",
+      "Bash(host:*)",
+      "Bash(wafw00f:*)",
+      "Bash(testssl*)",
+      "Bash(nikto:*)",
+      "Bash(wpscan:*)",
+      "Bash(arjun:*)",
+      "Bash(gau:*)",
+      "Bash(waybackurls:*)",
+      "Bash(subjack:*)",
+      "Bash(feroxbuster:*)",
+      "Bash(amass:*)",
+      "Bash(masscan:*)",
+      "Bash(rustscan:*)",
+      "Bash(gowitness:*)",
+      "Bash(jwt_tool:*)",
+      "Bash(jq:*)",
+      "Bash(grep:*)",
+      "Bash(sort:*)",
+      "Bash(uniq:*)",
+      "Bash(wc:*)",
+      "Bash(cat:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(mkdir:*)",
+      "Bash(ls:*)",
+      "Bash(git:*)",
+      "Bash(gh:*)",
+      "Read(*)",
+      "Write(recon/*)",
+      "Write(scans/*)",
+      "Write(js-analysis/*)",
+      "Write(poc/*)",
+      "Write(reports/*)",
+      "Write(findings.json)",
+      "Write(.scope.txt)",
+      "Write(scope.yaml)",
+      "Write(policy.md)",
+      "Write(hacktivity.md)",
+      "Edit(*)"
+    ],
+    "deny": [
+      "Bash(rm -rf /)",
+      "Bash(rm -rf ~)",
+      "Bash(> /dev/sd*)",
+      "Bash(dd if=*of=/dev/*)"
+    ]
+  }
+}

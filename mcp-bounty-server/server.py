@@ -1,0 +1,478 @@
+#!/usr/bin/env python3
+"""
+Bug Bounty Platform MCP Server
+
+Exposes bug bounty platform APIs as MCP tools for Claude Code.
+
+Setup:
+    bash mcp-bounty-server/setup-mcp.sh          # Install deps + test
+    python3 mcp-bounty-server/server.py --test    # Quick self-test
+
+Configure via environment variables:
+    HACKERONE_USERNAME, HACKERONE_TOKEN
+    BUGCROWD_TOKEN
+    INTIGRITI_TOKEN
+    YESWEHACK_TOKEN
+"""
+
+import asyncio
+import json
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+
+# Ensure the server's own directory is on the import path,
+# regardless of what CWD the parent process uses.
+SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
+if SERVER_DIR not in sys.path:
+    sys.path.insert(0, SERVER_DIR)
+
+# --- Import our modules (these don't need mcp) ---
+try:
+    from models import (
+        Platform, ProgramScope, Severity, hacktivity_to_brain, scope_to_txt, scope_to_yaml,
+    )
+    from providers import build_registry, get_provider, list_platforms
+    from submissions import ReportSubmission
+    from submit_handlers import SUBMIT_HANDLERS, save_draft
+except ImportError as e:
+    print(f"FATAL: Failed to import server modules: {e}", file=sys.stderr)
+    print(f"  Server directory: {SERVER_DIR}", file=sys.stderr)
+    print(f"  sys.path: {sys.path[:3]}", file=sys.stderr)
+    sys.exit(1)
+
+# --- Quick self-test mode ---
+if "--test" in sys.argv:
+    print("=== MCP Bounty Server Self-Test ===")
+    print(f"  Server dir: {SERVER_DIR}")
+    print(f"  ✅ Internal modules imported OK")
+
+    try:
+        from mcp.server import Server
+        from mcp.server.stdio import stdio_server
+        from mcp.types import TextContent, Tool
+        print(f"  ✅ MCP SDK imported OK")
+    except ImportError as e:
+        print(f"  ❌ MCP SDK missing: {e}")
+        print(f"     Fix: pip install mcp")
+        sys.exit(1)
+
+    registry = build_registry()
+    platforms = list_platforms(registry)
+    configured = sum(1 for p in platforms if p["configured"])
+    print(f"  ✅ {len(platforms)} platforms registered ({configured} configured)")
+
+    for p in platforms:
+        status = "✅" if p["configured"] else "⚠ "
+        print(f"     {status} {p['name']} ({p['platform']})")
+
+    print(f"\n  Server is ready. Add to .claude/settings.json:")
+    print(f'    "mcpServers": {{')
+    print(f'      "bounty-platforms": {{')
+    print(f'        "command": "python3",')
+    print(f'        "args": ["{SERVER_DIR}/server.py"]')
+    print(f'      }}')
+    print(f'    }}')
+    sys.exit(0)
+
+# --- Import MCP SDK ---
+try:
+    from mcp.server import Server
+    from mcp.server.stdio import stdio_server
+    from mcp.types import TextContent, Tool
+except ImportError:
+    print(
+        "FATAL: MCP SDK not installed.\n"
+        "  Fix: pip install mcp\n"
+        "  Or run: bash mcp-bounty-server/setup-mcp.sh",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+server = Server("bounty-platforms")
+registry = build_registry()
+
+
+@server.list_tools()
+async def list_tools() -> list[Tool]:
+    return [
+        Tool(
+            name="list_platforms",
+            description="List all supported bug bounty platforms and their configuration status.",
+            inputSchema={"type": "object", "properties": {}},
+        ),
+        Tool(
+            name="get_program_scope",
+            description=(
+                "Fetch the in-scope and out-of-scope assets for a bug bounty program. "
+                "Returns structured scope data including asset types, eligibility, and bounty ranges. "
+                "Use this BEFORE testing any target to populate scope files."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "platform": {
+                        "type": "string",
+                        "description": "Platform ID: hackerone, bugcrowd, intigriti, immunefi, yeswehack, etc.",
+                    },
+                    "program": {
+                        "type": "string",
+                        "description": "Program handle/slug as it appears in the platform URL.",
+                    },
+                },
+                "required": ["platform", "program"],
+            },
+        ),
+        Tool(
+            name="get_program_policy",
+            description=(
+                "Fetch the program policy, testing guidelines, disclosure rules, and special instructions. "
+                "Returns safe harbor status, testing restrictions, and the full policy text."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "platform": {"type": "string", "description": "Platform ID"},
+                    "program": {"type": "string", "description": "Program handle/slug"},
+                },
+                "required": ["platform", "program"],
+            },
+        ),
+        Tool(
+            name="search_hacktivity",
+            description=(
+                "Search disclosed reports and hacktivity for a program. "
+                "Use this to check for duplicate vulnerabilities before submitting. "
+                "Returns report titles, severity, state, bounty amounts, and vulnerability types."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "platform": {"type": "string", "description": "Platform ID"},
+                    "program": {"type": "string", "description": "Program handle/slug"},
+                    "query": {
+                        "type": "string",
+                        "description": "Search query to filter reports (e.g., 'XSS', 'IDOR', 'authentication'). Leave empty for all recent.",
+                        "default": "",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Max number of reports to return.",
+                        "default": 30,
+                    },
+                },
+                "required": ["platform", "program"],
+            },
+        ),
+        Tool(
+            name="sync_program",
+            description=(
+                "Fetch scope, policy, and hacktivity from a platform and write them to local files. "
+                "Creates .scope.txt, scope.yaml, policy.md, and hacktivity.md in the target directory. "
+                "Also updates the brain's target knowledge if a brain directory exists. "
+                "Run this when starting a new engagement to auto-populate everything."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "platform": {"type": "string", "description": "Platform ID"},
+                    "program": {"type": "string", "description": "Program handle/slug"},
+                    "target_dir": {
+                        "type": "string",
+                        "description": "Directory to write files to. Defaults to current directory.",
+                        "default": ".",
+                    },
+                },
+                "required": ["platform", "program"],
+            },
+        ),
+        Tool(
+            name="draft_report",
+            description=(
+                "Create a local draft report ready for review before submission. "
+                "Formats the report for the target platform (HackerOne, Bugcrowd, etc.) "
+                "and saves it as a markdown file. Review the draft before using submit_report."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "platform": {"type": "string", "description": "Target platform ID"},
+                    "program": {"type": "string", "description": "Program handle/slug"},
+                    "title": {"type": "string", "description": "Report title: [Vuln Type] in [Component] allows [Impact]"},
+                    "severity": {"type": "string", "description": "Severity: critical, high, medium, low, informational", "enum": ["critical", "high", "medium", "low", "informational"]},
+                    "vulnerability_type": {
+                        "type": "string",
+                        "description": "Vulnerability type key: XSS, XSS-Stored, XSS-DOM, SQLI, CSRF, SSRF, IDOR, Auth-Bypass, Info-Disclosure, Open-Redirect, RCE, XXE, CORS, Subdomain-Takeover, Business-Logic, Race-Condition, Privilege-Escalation",
+                    },
+                    "asset": {"type": "string", "description": "The affected in-scope asset (URL or identifier)"},
+                    "description": {"type": "string", "description": "Full vulnerability description"},
+                    "steps_to_reproduce": {"type": "string", "description": "Numbered reproduction steps"},
+                    "impact": {"type": "string", "description": "Impact statement"},
+                    "cvss_vector": {"type": "string", "description": "CVSS 4.0 vector string", "default": ""},
+                    "remediation": {"type": "string", "description": "Fix recommendation", "default": ""},
+                    "poc_files": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Paths to PoC files (HTML, scripts, etc.)",
+                        "default": [],
+                    },
+                    "evidence_files": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Paths to evidence files (screenshots, recordings, etc.)",
+                        "default": [],
+                    },
+                },
+                "required": ["platform", "program", "title", "severity", "vulnerability_type", "asset", "description", "steps_to_reproduce", "impact"],
+            },
+        ),
+        Tool(
+            name="submit_report",
+            description=(
+                "Submit a vulnerability report to a bug bounty platform. "
+                "IMPORTANT: Always use draft_report first and get user confirmation before submitting. "
+                "Supports HackerOne, Bugcrowd, Intigriti, and YesWeHack. "
+                "Handles platform-specific formatting, weakness taxonomy, and PoC/evidence file attachments."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "platform": {"type": "string", "description": "Target platform ID"},
+                    "program": {"type": "string", "description": "Program handle/slug"},
+                    "title": {"type": "string", "description": "Report title"},
+                    "severity": {"type": "string", "enum": ["critical", "high", "medium", "low", "informational"]},
+                    "vulnerability_type": {"type": "string", "description": "Vulnerability type key"},
+                    "asset": {"type": "string", "description": "Affected in-scope asset"},
+                    "description": {"type": "string", "description": "Full vulnerability description"},
+                    "steps_to_reproduce": {"type": "string", "description": "Numbered reproduction steps"},
+                    "impact": {"type": "string", "description": "Impact statement"},
+                    "cvss_vector": {"type": "string", "default": ""},
+                    "remediation": {"type": "string", "default": ""},
+                    "poc_files": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Paths to PoC files to attach",
+                        "default": [],
+                    },
+                    "evidence_files": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Paths to screenshots/recordings to attach",
+                        "default": [],
+                    },
+                },
+                "required": ["platform", "program", "title", "severity", "vulnerability_type", "asset", "description", "steps_to_reproduce", "impact"],
+            },
+        ),
+    ]
+
+
+@server.call_tool()
+async def call_tool(name: str, arguments: dict) -> list[TextContent]:
+    if name == "list_platforms":
+        platforms = list_platforms(registry)
+        lines = ["# Supported Bug Bounty Platforms\n"]
+        for p in platforms:
+            status = "✅ configured" if p["configured"] else "❌ not configured"
+            ptype = "API" if p["type"] == "api" else "stub (manual only)"
+            lines.append(f"- **{p['name']}** ({p['platform']}): {status} [{ptype}]")
+        lines.append("\nConfigure API keys via environment variables (see server.py header).")
+        return [TextContent(type="text", text="\n".join(lines))]
+
+    platform_id = arguments.get("platform", "")
+    program = arguments.get("program", "")
+    provider = get_provider(registry, platform_id)
+
+    if not provider:
+        return [TextContent(type="text", text=f"Unknown platform: {platform_id}. Run list_platforms to see available options.")]
+    if not provider.is_configured:
+        return [TextContent(type="text", text=f"{provider.platform_name} is not configured. Set the required environment variables.")]
+
+    try:
+        if name == "get_program_scope":
+            scope = await provider.get_scope(program)
+            if not scope:
+                return [TextContent(type="text", text=f"Program '{program}' not found on {provider.platform_name}.")]
+            text = scope_to_yaml(scope)
+            summary = f"# Scope: {scope.program_name}\n\nIn scope: {len(scope.in_scope)} assets, Out of scope: {len(scope.out_of_scope)} assets\n\n```yaml\n{text}```"
+            return [TextContent(type="text", text=summary)]
+
+        elif name == "get_program_policy":
+            policy = await provider.get_policy(program)
+            if not policy:
+                return [TextContent(type="text", text=f"Policy not found for '{program}' on {provider.platform_name}.")]
+            lines = [
+                f"# Policy: {program} ({provider.platform_name})\n",
+                f"Safe harbor: {'Yes' if policy.safe_harbor else 'No/Unknown'}",
+            ]
+            if policy.testing_restrictions:
+                lines.append("\n## Testing Restrictions")
+                for r in policy.testing_restrictions:
+                    lines.append(f"- {r}")
+            if policy.policy_text:
+                lines.append(f"\n## Full Policy\n{policy.policy_text[:3000]}")
+            return [TextContent(type="text", text="\n".join(lines))]
+
+        elif name == "search_hacktivity":
+            query = arguments.get("query", "")
+            limit = arguments.get("limit", 30)
+            entries = await provider.search_hacktivity(program, query, limit)
+            if not entries:
+                return [TextContent(type="text", text=f"No disclosed reports found for '{program}' on {provider.platform_name}.")]
+            lines = [f"# Hacktivity: {program} ({len(entries)} reports)\n"]
+            for e in entries:
+                bounty = f" ${int(e.bounty_amount)}" if e.bounty_amount else ""
+                lines.append(f"- [{e.severity.value.upper()}]{bounty} {e.title} ({e.state})")
+                if e.asset:
+                    lines.append(f"  Asset: {e.asset}")
+            return [TextContent(type="text", text="\n".join(lines))]
+
+        elif name == "sync_program":
+            target_dir = Path(arguments.get("target_dir", "."))
+            target_dir.mkdir(parents=True, exist_ok=True)
+
+            results = []
+
+            # Fetch scope
+            scope = await provider.get_scope(program)
+            if scope:
+                (target_dir / ".scope.txt").write_text(scope_to_txt(scope))
+                (target_dir / "scope.yaml").write_text(scope_to_yaml(scope))
+                results.append(f"✅ Scope written ({len(scope.in_scope)} in-scope, {len(scope.out_of_scope)} out-of-scope)")
+            else:
+                results.append("⚠  Scope not available")
+
+            # Fetch policy
+            policy = await provider.get_policy(program)
+            if policy:
+                policy_lines = [
+                    f"# Program Policy: {program}\n",
+                    f"Platform: {provider.platform_name}",
+                    f"Safe harbor: {'Yes' if policy.safe_harbor else 'No/Unknown'}",
+                ]
+                if policy.testing_restrictions:
+                    policy_lines.append("\n## Restrictions")
+                    for r in policy.testing_restrictions:
+                        policy_lines.append(f"- {r}")
+                if policy.policy_text:
+                    policy_lines.append(f"\n## Policy\n{policy.policy_text[:5000]}")
+                (target_dir / "policy.md").write_text("\n".join(policy_lines))
+                results.append("✅ Policy written")
+
+            # Fetch hacktivity
+            entries = await provider.search_hacktivity(program, limit=50)
+            if entries:
+                program_name = scope.program_name if scope else program
+                hacktivity_md = hacktivity_to_brain(entries, program_name)
+                (target_dir / "hacktivity.md").write_text(hacktivity_md)
+                results.append(f"✅ Hacktivity written ({len(entries)} reports)")
+
+                # Update brain if it exists
+                brain_dir = target_dir / ".claude" / "agent-memory-local" / "brain"
+                if brain_dir.exists():
+                    targets_dir = brain_dir / "targets"
+                    targets_dir.mkdir(parents=True, exist_ok=True)
+                    slug = program.replace("/", "-").replace(".", "-")
+                    (targets_dir / f"{slug}-hacktivity.md").write_text(hacktivity_md)
+                    results.append("✅ Brain updated with hacktivity data")
+            else:
+                results.append("⚠  No hacktivity available")
+
+            return [TextContent(type="text", text=f"# Sync: {program} ({provider.platform_name})\n\n" + "\n".join(results))]
+
+        elif name == "draft_report":
+            sev_map = {"critical": Severity.CRITICAL, "high": Severity.HIGH, "medium": Severity.MEDIUM, "low": Severity.LOW, "informational": Severity.INFO}
+            report = ReportSubmission(
+                title=arguments["title"],
+                severity=sev_map.get(arguments["severity"], Severity.MEDIUM),
+                description=arguments["description"],
+                steps_to_reproduce=arguments["steps_to_reproduce"],
+                impact=arguments["impact"],
+                vulnerability_type=arguments.get("vulnerability_type", ""),
+                asset=arguments.get("asset", ""),
+                cvss_vector=arguments.get("cvss_vector", ""),
+                remediation=arguments.get("remediation", ""),
+            )
+            draft_path = save_draft(report, platform_id, program)
+            return [TextContent(type="text", text=(
+                f"# Draft Report Saved\n\n"
+                f"File: `{draft_path}`\n"
+                f"Platform: {provider.platform_name}\n"
+                f"Program: {program}\n"
+                f"Severity: {arguments['severity']}\n\n"
+                f"**Review the draft file before submitting.** "
+                f"When ready, use `submit_report` with the same parameters."
+            ))]
+
+        elif name == "submit_report":
+            handler = SUBMIT_HANDLERS.get(platform_id)
+            if not handler:
+                return [TextContent(type="text", text=(
+                    f"Report submission is not yet supported for {provider.platform_name}. "
+                    f"Supported platforms: {', '.join(SUBMIT_HANDLERS.keys())}. "
+                    f"Use `draft_report` to create a local draft, then submit manually."
+                ))]
+
+            sev_map = {"critical": Severity.CRITICAL, "high": Severity.HIGH, "medium": Severity.MEDIUM, "low": Severity.LOW, "informational": Severity.INFO}
+            report = ReportSubmission(
+                title=arguments["title"],
+                severity=sev_map.get(arguments["severity"], Severity.MEDIUM),
+                description=arguments["description"],
+                steps_to_reproduce=arguments["steps_to_reproduce"],
+                impact=arguments["impact"],
+                vulnerability_type=arguments.get("vulnerability_type", ""),
+                asset=arguments.get("asset", ""),
+                cvss_vector=arguments.get("cvss_vector", ""),
+                remediation=arguments.get("remediation", ""),
+            )
+
+            # Build platform-specific kwargs
+            import os as _os
+            kwargs = {"report": report, "program_handle": program}
+            if platform_id == "hackerone":
+                kwargs["username"] = _os.environ.get("HACKERONE_USERNAME", "")
+                kwargs["token"] = _os.environ.get("HACKERONE_TOKEN", "")
+            elif platform_id == "bugcrowd":
+                kwargs["token"] = _os.environ.get("BUGCROWD_TOKEN", "")
+            elif platform_id == "intigriti":
+                kwargs["token"] = _os.environ.get("INTIGRITI_TOKEN", "")
+            elif platform_id == "yeswehack":
+                kwargs["token"] = _os.environ.get("YESWEHACK_TOKEN", "")
+
+            result = handler(**kwargs)
+
+            if result.success:
+                text = (
+                    f"# ✅ Report Submitted\n\n"
+                    f"Platform: {provider.platform_name}\n"
+                    f"Report ID: {result.report_id}\n"
+                    f"URL: {result.report_url or 'N/A'}\n"
+                    f"Status: {result.status}\n\n"
+                    f"{result.message}"
+                )
+            else:
+                text = (
+                    f"# ❌ Submission Failed\n\n"
+                    f"Platform: {provider.platform_name}\n"
+                    f"Error: {result.message}\n\n"
+                    f"The report was NOT submitted. Check credentials and try again, "
+                    f"or use `draft_report` to save locally and submit manually."
+                )
+            return [TextContent(type="text", text=text)]
+
+    except PermissionError as e:
+        return [TextContent(type="text", text=f"Authentication error: {e}")]
+    except Exception as e:
+        return [TextContent(type="text", text=f"Error: {type(e).__name__}: {e}")]
+
+    return [TextContent(type="text", text=f"Unknown tool: {name}")]
+
+
+async def main():
+    async with stdio_server() as (read_stream, write_stream):
+        await server.run(read_stream, write_stream, server.create_initialization_options())
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

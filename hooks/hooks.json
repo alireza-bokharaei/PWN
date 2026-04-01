@@ -1,0 +1,16 @@
+{
+  "hooks": [
+    {
+      "event": "SessionStart",
+      "command": "echo '🎯 Bug Bounty Session Started. Check scope FIRST. Run /status for dashboard, /hunt to start, or /resume to continue.'"
+    },
+    {
+      "event": "SessionStop",
+      "command": "echo '🛑 Session ended. Checklist: findings saved? scope verified? Run /validate on unvalidated leads before next session.'"
+    },
+    {
+      "event": "Stop",
+      "command": "echo '✅ Hunt complete. Run: /validate on leads, /remember to log patterns, /brain status to review.'"
+    }
+  ]
+}
