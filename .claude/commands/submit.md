@@ -9,7 +9,7 @@ Workflow:
 2. Read the finding details from brain/findings/poc directory matching "$ARGUMENTS".
 3. Use MCP tool `draft_report` to create a platform-formatted draft:
    - Format title as: `[Vuln Type] in [Component] allows [Impact] via [Vector]`
-   - Include CVSS 4.0 vector string
+   - Include CVSS vector string (CVSS 3.1 for HackerOne, CVSS 4.0 for all others)
    - Map vulnerability type to platform-specific taxonomy (H1 weakness IDs, Bugcrowd VRT)
    - Include all reproduction steps, impact, and remediation
 4. Show the draft to the user and ASK FOR CONFIRMATION before submitting.

@@ -23,17 +23,23 @@ Look in evidence/ directory. If no screenshots/recordings exist:
 - Do NOT hallucinate file paths — verify files exist with `ls` before referencing them
 - Tell the user: "No evidence captured yet. Run /evidence screenshot to capture, or note 'evidence pending' in the report."
 
-### 2c: Draft the report
+### 2c: Determine CVSS version
+Read `scope.yaml` to check the `platform:` field.
+- If `platform: hackerone` → use **CVSS 3.1** (HackerOne does not support CVSS 4.0)
+- All other platforms → use **CVSS 4.0**
+
+### 2d: Draft the report
 Launch `report-writer` agent:
 "Write a bug bounty report for: [finding details]. Format: $ARGUMENTS.
+Platform: [platform from scope.yaml]. CVSS version: [3.1 if hackerone, 4.0 otherwise].
 CRITICAL INSTRUCTIONS:
 1. You MUST write the report to reports/drafts/<finding-slug>.md using the Write tool. Do NOT just output to terminal.
-2. Use CVSS 4.0 ONLY. NEVER use CVSS 3.1 — it is deprecated.
+2. Use the CVSS version specified above. HackerOne requires CVSS 3.1. All other platforms use CVSS 4.0.
 3. Title formula: [Vuln] in [Component] Enables [Impact].
 4. Only reference PoC files and screenshots that ACTUALLY EXIST on disk — verify with ls before citing.
 5. Include PoC at [path] and evidence at [path] ONLY if those files exist."
 
-### 2d: Quality check
+### 2e: Quality check
 Launch `quality-check` agent on the draft. If score < 7, show issues and ask user if they want to fix and re-check.
 
 ## Step 3: Summary

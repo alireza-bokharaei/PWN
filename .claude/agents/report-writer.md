@@ -85,15 +85,52 @@ Every report MUST include:
 3. **Video recording** — screen recording demonstrating the full attack chain (use `python3 tools/capture.py record`)
 4. Save all evidence to `evidence/` and `poc/` directories
 
-## CVSS 4.0 Scoring Guide
-For each finding, produce a CVSS 4.0 vector string and justify each metric.
+## CVSS Version Policy — Platform-Dependent
+
+**Check `scope.yaml` for the `platform:` field before scoring.**
+- `platform: hackerone` → **CVSS 3.1** (HackerOne does not support CVSS 4.0)
+- All other platforms → **CVSS 4.0**
+
+If the platform is passed in the agent prompt (e.g. "Platform: hackerone"), use that.
+
+---
+
+## CVSS 3.1 Scoring Guide (HackerOne)
+
+Use this when submitting to HackerOne.
+
+### Base Metrics
+- Attack Vector (AV): Network, Adjacent, Local, Physical
+- Attack Complexity (AC): Low, High
+- Privileges Required (PR): None, Low, High
+- User Interaction (UI): None, Required
+- Scope (S): Unchanged, Changed — Changed means impact extends beyond the vulnerable component
+- Confidentiality (C): None, Low, High
+- Integrity (I): None, Low, High
+- Availability (A): None, Low, High
+
+### Vector String Format
+`CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N`
+
+### Severity Ranges
+- None: 0.0
+- Low: 0.1–3.9
+- Medium: 4.0–6.9
+- High: 7.0–8.9
+- Critical: 9.0–10.0
+
+---
+
+## CVSS 4.0 Scoring Guide (All Other Platforms)
+
+Use this for Bugcrowd, Intigriti, YesWeHack, Immunefi, and all others.
 
 ### Base Metrics (Exploitability)
 - Attack Vector (AV): Network, Adjacent, Local, Physical
 - Attack Complexity (AC): Low, High
-- Attack Requirements (AT): None, Present — NEW in 4.0: prerequisites beyond attacker control (race conditions, specific config)
+- Attack Requirements (AT): None, Present — prerequisites beyond attacker control (race conditions, specific config)
 - Privileges Required (PR): None, Low, High
-- User Interaction (UI): None, Passive, Active — 4.0 splits "Required" into Passive (clicking a link) vs Active (filling a form, dismissing a warning)
+- User Interaction (UI): None, Passive, Active — Passive (clicking a link) vs Active (filling a form, dismissing a warning)
 
 ### Base Metrics (Vulnerable System Impact)
 - Confidentiality (VC): None, Low, High
@@ -106,27 +143,16 @@ For each finding, produce a CVSS 4.0 vector string and justify each metric.
 - Subsequent Availability (SA): None, Low, High
 
 ### Threat Metrics (optional, refines score)
-- Exploit Maturity (E): Unreported, Proof-of-Concept, Attacked — reflects real-world exploitation status
+- Exploit Maturity (E): Unreported, Proof-of-Concept, Attacked
 
 ### Vector String Format
 `CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N`
 
 ### Key Differences from CVSS 3.1
-- Scope (S) is removed — replaced by Subsequent System impact metrics (SC/SI/SA) which are more granular
-- User Interaction now has three levels instead of two
-- Attack Requirements (AT) is new — captures environmental prerequisites
-- Scoring produces five severity ratings: None, Low, Medium, High, Critical (same scale, different calculation)
-- When a vuln impacts systems beyond the vulnerable component, use SC/SI/SA to capture that blast radius
-
-## CRITICAL: CVSS 4.0 ONLY — NEVER USE CVSS 3.1
-
-CVSS 3.1 is DEPRECATED. Every score in every report MUST use CVSS 4.0.
-If you catch yourself writing "CVSS:3.1/" — STOP and rewrite as "CVSS:4.0/".
-Key 4.0 differences to remember:
-- Scope (S) is GONE — replaced by SC/SI/SA (Subsequent System impact)
-- User Interaction has THREE levels: None, Passive, Active
-- Attack Requirements (AT) is NEW: None or Present
-- Vector format: `CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N`
+- Scope (S) removed — replaced by SC/SI/SA (more granular)
+- User Interaction has three levels instead of two
+- Attack Requirements (AT) is new
+- When a vuln impacts systems beyond the vulnerable component, use SC/SI/SA
 
 ## CRITICAL: NEVER HALLUCINATE FILE PATHS
 
