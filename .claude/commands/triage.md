@@ -4,7 +4,7 @@ description: "Batch-validate ALL findings through the 7-Question Gate. Kills wea
 ---
 Batch triage all findings.
 
-IMPORTANT: If the current model is Opus, STOP and tell the user to switch: /model claude-sonnet-4-20250514
+ALL validator agents dispatched by this command MUST use `model: "sonnet"`.
 
 ## Process
 

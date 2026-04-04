@@ -1,31 +1,37 @@
 ---
 name: chain
-description: "Build deep exploit chains — given bug A, recursively walk the chain graph. No depth limit. Supports 2-link to 10+ link chains. Usage: /chain (then describe bug A)"
+description: "Build deep exploit chains — dispatches chain-builder agent. Given bug A, recursively walks the chain graph. Usage: /chain (then describe bug A)"
 ---
-Build a deep exploit chain from a confirmed finding.
+Build exploit chain from: $ARGUMENTS
 
 ## Process
-1. Ask user to describe bug A (or read from latest brain confirmed finding)
-2. Launch `chain-builder` agent:
-   "Given this confirmed bug: [A details].
-   Walk the capability→next-bug table. At each step:
-   - Map what you HAVE (capabilities from all confirmed links so far)
-   - Search for the next link where your current capability is the input
-   - Test the top candidate
-   - If confirmed, extend the chain and keep walking
-   - Stop when you reach a terminal impact (ATO, RCE, mass data exfil) or 3 candidates fail"
-3. If writeup-search MCP is available, also instruct:
-   "Use search_writeups at each chain step to find proven extensions from real-world reports"
-4. Show the full chain with depth, capabilities at each link, and terminal impact
-5. If chain reaches terminal impact: suggest `/validate` then `/report`
-6. If chain is partial: show what's confirmed, what's needed to extend
 
-## Deep Chain Examples
-- 2-link: IDOR GET → IDOR DELETE (same path) = High
-- 3-link: Open redirect → OAuth code theft → token exchange = Critical ATO
-- 4-link: S3 listing → JS bundle → OAuth secret → PKCE bypass = Critical ATO
-- 9-link: Self-XSS → drag-drop → postMessage → cookie bomb → ATO (Renwa 2026)
+1. Read brain for current target context:
+   `python3 tools/brain.py brief <target>`
 
-The chain-builder has no depth limit. It walks the graph until it hits a terminal impact or runs out of candidates. Each link's output feeds the next link's input.
+2. Get bug A description:
+   - If `$ARGUMENTS` contains a bug description → use it
+   - Else if brain has a recent confirmed finding → use that
+   - Else → ask user to describe the confirmed bug
 
-Time-box: 20 minutes per link. If 3 candidates fail at any depth, report the chain so far.
+3. Read `rules/chain-table.md` — the capability→next-bug table
+
+4. Read `policy.md` — extract policy preamble for the agent
+
+5. **ALWAYS dispatch `chain-builder` agent** (model: sonnet) with:
+   - The confirmed bug A description (exact HTTP request/response)
+   - The full chain table from `rules/chain-table.md`
+   - Policy preamble (scope + required headers + restrictions)
+   - Brain context (tech stack, tested endpoints, known capabilities)
+   - Writeup intelligence: call `search_writeups "chain <bug class> escalation"` if MCP available
+
+6. After agent returns:
+   - If chain found:
+     - `python3 tools/brain.py record <target> confirmed "chain: <summary>" "<full chain>"`
+     - Show chain to user with combined impact and CVSS
+     - Suggest: `/validate` then `/report`
+   - If dead end:
+     - `python3 tools/brain.py record <target> exhausted "chain from <bug A>" "<candidates tried>"`
+     - Show what was tried and why it failed
+
+No inline chain logic. No capability table. The chain-builder agent does all the work.

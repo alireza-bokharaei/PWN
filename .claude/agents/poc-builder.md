@@ -30,8 +30,10 @@ Every report you produce follows this format:
 2-3 sentences. What is broken, where, and what can an attacker do.
 
 ### Severity
-CVSS 4.0 vector string with justification for each metric choice.
-NEVER use CVSS 3.1 — it is deprecated. Always use CVSS:4.0/ prefix.
+CVSS vector string with justification for each metric choice.
+Check `scope.yaml` for the platform:
+- `platform: hackerone` → Use CVSS 3.1
+- All other platforms → Use CVSS 4.0
 
 ### Steps to Reproduce
 Numbered list. Each step is one discrete action. Include:
@@ -83,6 +85,20 @@ poc/{target}/{vuln-id}/
   ├── reproduce.sh       # curl-based reproduction script
   └── evidence/          # Screenshots, response captures
 ```
+
+## Evidence Capture (MANDATORY)
+
+You MUST capture evidence for every PoC you build. This is not optional.
+
+After creating the PoC files, run:
+```bash
+python3 tools/capture.py screenshot
+python3 tools/capture.py record
+```
+
+Save evidence to `poc/{target}/{vuln-id}/evidence/`.
+Verify evidence files exist with `ls` before referencing them in reports.
+If capture.py is not available, note "evidence pending" — do NOT invent file paths.
 
 ## Rules
 - You MUST write all output files using the Write tool — terminal output alone is NOT sufficient

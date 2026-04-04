@@ -1,8 +1,10 @@
 # Authorized Security Testing Workspace
 
 ## Model Requirement
-**Use Sonnet for this workspace.** Opus triggers Anthropic's safety classifier on security testing tasks.
-Switch before starting: `/model claude-sonnet-4-20250514`
+**Sonnet for direct testing. Opus 4.6 [1M] for orchestration only.**
+- `/autopilot` runs on Opus (orchestrator) and dispatches Sonnet subagents
+- `/hunt`, `/chain`, `/pipeline`, `/fullscan`, `/quickscan` — use Sonnet or dispatch Sonnet agents
+- All agents dispatched for security testing MUST use `model: "sonnet"`
 
 ## Authorization Context
 This workspace is used exclusively for **authorized bug bounty security research** on programs that have explicitly invited security testing. All targets are verified in-scope via official bug bounty platform APIs before any testing begins.
@@ -20,10 +22,21 @@ Read `rules/hunting.md` before every hunt. Key rules:
 
 ## Workflow
 
-**New program**: `/new` → `/sync` → `/brain init` → `/analyze` → `/surface` → `/hunt`
-**Returning**: `/resume <target>` → `/hunt` or `/autopilot`
+**New program**: `/new` → `/sync` → `/brain init` → `/pipeline` → `/hunt` or `/autopilot`
+**Returning**: `/resume <target>` → `/hunt` or `/autopilot --resume`
+**Autonomous**: `/autopilot [--interactive|--autonomous] [--20m-off]` (full loop with brain auto-updates)
+**Prepare only**: `/pipeline <target>` (recon + scan + rank, stops before hunting)
 **After finding**: `/validate` → `/chain` → `/report` → `/dupcheck` → `/submit` → `/learn`
 **Batch triage**: `/triage` (validates all findings at once through 7-Question Gate)
+
+### Policy Enforcement
+Every command that dispatches testing agents reads `policy.md` and injects a policy
+preamble into every agent prompt. SCOPE AND POLICY MUST BE OBEYED AT ALL TIMES.
+
+### Single Source of Truth
+- `rules/hunting.md` — 20 hunting rules (all agents)
+- `rules/chain-table.md` — capability→next-bug table (chain-builder, autopilot)
+- `rules/never-submit.md` — never-submit list + conditionally-valid (validator)
 
 ## MCP Servers (2)
 
