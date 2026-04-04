@@ -1,87 +1,54 @@
 ---
 name: pipeline
-description: "Execute security assessment phases 0-4 (recon through testing). Reporting and submission are separate commands. Usage: /pipeline or /pipeline <target>"
+description: "Prepare the battlefield — recon, scanning, and surface ranking. Stops before hunting. Run /hunt or /autopilot after. Usage: /pipeline or /pipeline <target>"
 ---
-Run an authorized security assessment for the current bug bounty program.
+Prepare the battlefield for: $ARGUMENTS
 
-## Pre-flight Check
+This command runs recon, scanning, and surface ranking — everything needed BEFORE hunting.
+It does NOT hunt, validate, or report. Use `/hunt` or `/autopilot` for that.
 
-Before doing anything else: check the current model. If the model is Opus (claude-opus-*), STOP and tell the user:
-"⚠ Opus triggers safety classifier blocks on security testing. Switch to Sonnet first:
-  /model claude-sonnet-4-20250514
-Then re-run /pipeline."
+## Phase 0: SETUP
 
-Do NOT proceed on Opus.
+1. Read `scope.yaml` — resolve and verify targets
+   - If `$ARGUMENTS` is empty: `python3 tools/scope_check.py --list`
+   - If `$ARGUMENTS` is a domain: `python3 tools/scope_check.py $ARGUMENTS`
+2. Read `policy.md` — extract policy preamble for all agent dispatches
+3. Brain init or brief:
+   - If no brain exists: `python3 tools/brain.py init`
+   - If brain exists: `python3 tools/brain.py brief <target>`
 
-IMPORTANT: This pipeline runs Phases 0-4 (setup → recon → scan → test → correlate). When complete, it outputs a checklist of next commands for reporting and submission. It does NOT attempt reporting or submission itself — those require separate commands with fresh context.
+## Phase 1: RECON
 
-## Step 0: Resolve Targets
+4. Dispatch `recon` agent (model: sonnet) with policy preamble and scope
+5. After recon: dispatch `config-auditor` agent (model: sonnet) for header/TLS/cookie review
+6. After config: dispatch `js-analyzer` agent (model: sonnet) for JavaScript analysis
+7. Brain update: `python3 tools/brain.py record <target> recon "<results summary>"`
 
-If "$ARGUMENTS" is empty or matches the program name:
-  → Run `python3 tools/scope_check.py --list` to get all in-scope assets
-  → Group by type: wildcard domains, specific URLs, IPs
+## Phase 2: SCANNING (parallel, max 3)
 
-If "$ARGUMENTS" is a specific domain/URL:
-  → Validate with `python3 tools/scope_check.py $ARGUMENTS`
+8. Dispatch in parallel (all model: sonnet, all with policy preamble):
+   - `vuln-scanner` agent with nuclei on discovered hosts
+   - `waf-profiler` agent on primary targets
+9. Brain update with scan results
 
-Show the resolved target list and ask for confirmation.
+## Phase 3: RANK
 
-## Phase 1: Reconnaissance
+10. Dispatch `recon-ranker` agent (model: sonnet) with recon data + brain knowledge
+11. Output P1/P2/Kill list
 
-1. `python3 tools/global_brain.py sync-to-local`
-2. `python3 tools/brain.py brief <primary-target>`
-3. Launch `recon` agent for subdomain enumeration and service discovery
-4. After recon: launch `config-auditor` for header/TLS/cookie review
-5. After config: launch `js-analyzer` for JavaScript analysis
-6. Record results: `python3 tools/brain.py log "Phase 1 complete"`
-
-## Phase 1.5: Rank Surface
-
-After Phase 1 recon completes, launch `recon-ranker` agent to produce P1/P2/Kill ranking.
-Use the ranking to focus Phase 2 and Phase 3 on P1 targets only.
-
-## Phase 2: Scanning
-
-1. Launch `vuln-scanner` agent with nuclei on discovered hosts
-2. Launch `waf-profiler` agent on primary targets
-3. Record results to brain
-
-## Phase 3: Targeted Testing
-
-Based on findings so far, launch agents ONE AT A TIME for relevant vulnerability classes. Skip brain-exhausted areas. After each agent, record results.
-
-## Phase 4: Correlation
-
-Launch `correlator` agent to find attack chains across all findings.
-
-## Phase 4.5: Never-Submit Filter
-
-Before handing off to reporting, check ALL findings against the never-submit list in rules/hunting.md Rule 19.
-Any finding on the never-submit list without a confirmed chain → KILL it and remove from the findings list.
-Tell the user which findings were killed and why.
-
-## Pipeline Complete — Hand Off
-
-When Phase 4 is done, output this checklist:
+## Complete
 
 ```
-Pipeline complete. Run these commands next:
+Battlefield ready.
 
-REPORTING:
-  /validate <finding>    — verify a finding is real and reproducible
-  /report bounty         — generate platform-ready reports with PoC + evidence
+P1 targets: [list]
+P2 targets: [list]
+Kill list:  [list]
 
-SUBMISSION:
-  /dupcheck <finding>    — check hacktivity for duplicates
-  /quality <draft>       — score report quality (blocks below 7/10)
-  /submit <finding>      — draft → review → submit (requires your approval)
-
-HOUSEKEEPING:
-  /status                — engagement dashboard
-  /brain status          — knowledge base overview
-  /cost                  — cost tracking and ROI
-  /learn <id> <status>   — record platform response after submission
-  /monitor check         — detect target changes
+Next steps:
+  /hunt <target>     — manual hunting on a specific target
+  /autopilot         — autonomous hunting across all P1 targets
+  /surface           — re-rank surface with current brain knowledge
 ```
 
-DO NOT attempt to run reporting, quality checks, PoC building, or submission inside this pipeline. Those need fresh context.
+Sync brain: `python3 tools/global_brain.py sync-from-local`

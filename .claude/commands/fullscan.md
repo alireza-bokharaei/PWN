@@ -3,7 +3,7 @@ name: fullscan
 description: "Full security assessment with brain coordination. Multi-phase, skips known-exhausted areas, builds on prior knowledge."
 ---
 
-IMPORTANT: If the current model is Opus, STOP and tell the user to switch: /model claude-sonnet-4-20250514 — Opus triggers safety classifier blocks on security testing.
+ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent tool call.
 
 Full security assessment on: $ARGUMENTS
 

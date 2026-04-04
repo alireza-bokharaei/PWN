@@ -57,23 +57,15 @@ Check rules/hunting.md Rule 19. If on the list → KILL Q7 or CHAIN REQUIRED.
 
 ## Never-Submit List (instant kill without chain)
 
-Missing headers, GraphQL introspection alone, banner/version without exploit,
-clickjacking without PoC, self-XSS, open redirect alone, SSRF DNS-only,
-CORS wildcard without credentialed exfil, logout CSRF, rate limit on non-critical,
-missing cookie flags alone, OAuth client_id alone (public by design),
-OIDC discovery endpoints, SPA client-side config.
+Read `rules/never-submit.md` for the full list. Key items:
+Missing headers, GraphQL introspection alone, self-XSS, open redirect alone,
+SSRF DNS-only, CORS wildcard without credentialed exfil, logout CSRF,
+missing cookie flags alone, SPA client-side config.
 
 ## Conditionally Valid (chain required)
 
-| You Have | Chain Needed |
-|---|---|
-| Open redirect | + OAuth code theft → ATO |
-| SSRF DNS-only | + internal service data exfil |
-| CORS wildcard | + credentialed data theft PoC |
-| GraphQL introspection | + auth bypass on mutations |
-| S3 listing | + secrets in bundles → OAuth chain |
-| Prompt injection | + IDOR via chatbot (other user data) |
-| Subdomain takeover | + OAuth redirect_uri at that subdomain |
+Read `rules/never-submit.md` for the full table mapping each finding
+to the chain needed for it to become valid.
 
 ## 4 Gates (check AFTER 7 questions pass)
 

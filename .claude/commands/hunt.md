@@ -4,7 +4,7 @@ description: "Active vulnerability hunting on a target. Loads scope, reads brain
 ---
 Active hunting on: $ARGUMENTS
 
-IMPORTANT: If the current model is Opus, STOP and tell the user to switch: /model claude-sonnet-4-20250514 — Opus triggers safety classifier blocks on security testing.
+ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent tool call.
 
 Read rules/hunting.md FIRST. These rules are always active.
 
@@ -14,6 +14,20 @@ Read rules/hunting.md FIRST. These rules are always active.
 2. Read brain: `python3 tools/brain.py brief <target>` — what's tested, what's exhausted
 3. Read hacktivity.md — what has been reported and paid for this program
 4. `python3 tools/scope_check.py <target>` — hard validation
+
+## Phase 1.5: Policy Enforcement (MANDATORY)
+
+Read `policy.md` and extract ALL actionable constraints into a policy preamble.
+This preamble MUST be included in every agent dispatch from this command.
+
+```
+POLICY CONSTRAINTS (VIOLATION = DISQUALIFICATION/BAN):
+SCOPE AND POLICY MUST BE OBEYED AT ALL TIMES.
+[constraints extracted from policy.md]
+```
+
+Failure to include policy constraints in agent dispatches may result in
+disqualification from the program or account ban.
 
 ## Phase 2: Tech Stack Detection
 
@@ -65,6 +79,11 @@ If the writeup-search MCP is not available, read `docs/payloads.md` as fallback.
 
 This is NOT optional — prior art saves hours and reveals techniques you wouldn't think of.
 Skip this step = guaranteed duplicate or missed opportunity.
+
+Include the writeup intelligence results in every hunter agent prompt you dispatch.
+If a hunter signals a different vuln class mid-hunt:
+1. Call `search_techniques` + `search_payloads` for the new class
+2. Dispatch the appropriate specialized hunter with the fresh intelligence
 
 ## Phase 3: Active Testing
 
@@ -143,6 +162,11 @@ curl -s -X POST https://$TARGET/graphql -H "Content-Type: application/json" \
 seq 1 20 | xargs -P 20 -I {} curl -s "https://$TARGET/api/apply-coupon" \
   -H "Authorization: Bearer TOKEN" -d '{"code":"DISCOUNT50"}'
 ```
+
+### Brain Update After Each Hunter
+
+After each hunter agent completes:
+`python3 tools/brain.py record <target> <status> "<technique>" "<details>"`
 
 ## Phase 4: The A→B Signal Method
 
