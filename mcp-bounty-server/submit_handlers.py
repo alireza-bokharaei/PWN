@@ -12,11 +12,11 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 from urllib.parse import quote
 
-from models import Platform, Severity
+from models import Platform
 from submissions import (
     ReportSubmission, SubmissionResult,
-    H1_WEAKNESS_MAP, BC_VRT_MAP, SEVERITY_TO_H1,
-    format_h1_report_body, format_bc_report_body, format_generic_report_body,
+    H1_WEAKNESS_MAP, SEVERITY_TO_H1,
+    format_h1_report_body, format_generic_report_body,
 )
 
 
@@ -56,9 +56,15 @@ def submit_hackerone(
                 "title": report.title,
                 "vulnerability_information": format_h1_report_body(report),
                 "severity_rating": SEVERITY_TO_H1.get(report.severity, "medium"),
-                "weakness_id": int(weakness_id),
-                "structured_scope_id": None,  # Would need scope ID lookup
                 "impact": report.impact,
+            },
+            "relationships": {
+                "weakness": {
+                    "data": {
+                        "type": "weakness",
+                        "id": int(weakness_id),
+                    }
+                },
             },
         }
     }
@@ -94,49 +100,24 @@ def submit_hackerone(
 def submit_bugcrowd(
     report: ReportSubmission,
     program_handle: str,
-    token: str,
+    token: str = "",
 ) -> SubmissionResult:
-    """Submit a report to Bugcrowd via their API.
+    """Bugcrowd does not have a public researcher submission API.
 
-    POST https://api.bugcrowd.com/programs/{handle}/submissions
+    Saves a draft report locally and returns the manual submission
+    URL where the researcher can paste the report content.
     """
-    vrt_id = BC_VRT_MAP.get(report.vulnerability_type, "other")
-
-    body = {
-        "data": {
-            "type": "submission",
-            "attributes": {
-                "title": report.title,
-                "description": format_bc_report_body(report),
-                "severity": report.severity.value if report.severity != Severity.INFO else "informational",
-                "vrt_id": vrt_id,
-                "bug_url": report.asset,
-            },
-        }
-    }
-
-    result = _post_json(
-        f"https://api.bugcrowd.com/programs/{quote(program_handle)}/submissions",
-        {"Authorization": f"Token {token}", "Accept": "application/vnd.bugcrowd+json"},
-        body,
-    )
-
-    if result.get("error"):
-        return SubmissionResult(
-            success=False,
-            status="error",
-            message=f"Bugcrowd API error {result.get('status')}: {result.get('message', '')}",
-            platform=Platform.BUGCROWD,
-        )
-
-    sub_data = result.get("data", {})
-    sub_id = sub_data.get("id", "")
+    draft_path = save_draft(report, "bugcrowd", program_handle)
+    submit_url = f"https://bugcrowd.com/{program_handle}/submissions/new"
     return SubmissionResult(
-        success=True,
-        report_id=sub_id,
-        report_url=f"https://bugcrowd.com/{program_handle}/submissions/{sub_id}",
-        status="submitted",
-        message="Report submitted successfully to Bugcrowd",
+        success=False,
+        status="draft_saved",
+        message=(
+            f"Bugcrowd has no researcher submission API.\n"
+            f"Draft saved to: {draft_path}\n"
+            f"Submit manually at: {submit_url}\n"
+            f"Copy the report content from the draft file."
+        ),
         platform=Platform.BUGCROWD,
     )
 

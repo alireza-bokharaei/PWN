@@ -129,10 +129,12 @@ Cost is displayed live in the statusline: `$0.57` (calculated from session token
 
 ## Global Rules (ALL agents and commands MUST follow)
 
-### CVSS 4.0 ONLY
-CVSS 3.1 is deprecated. Every vulnerability score everywhere in this workspace uses CVSS 4.0.
-If any agent outputs "CVSS:3.1/" — that is a bug. Correct to "CVSS:4.0/" immediately.
-Key 4.0 changes: Scope removed (use SC/SI/SA), UI has 3 levels, AT is new.
+### CVSS Version Policy
+- **HackerOne**: Use **CVSS 3.1** — H1 does not support CVSS 4.0
+- **All other platforms**: Use **CVSS 4.0**
+
+Check `scope.yaml` for the `platform:` field before scoring.
+Key CVSS 4.0 vs 3.1 differences: Scope removed (use SC/SI/SA), UI has 3 levels, AT is new.
 
 ### NEVER HALLUCINATE FILES
 Before referencing any file path (screenshots, PoCs, evidence, reports):

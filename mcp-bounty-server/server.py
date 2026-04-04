@@ -10,7 +10,7 @@ Setup:
 
 Configure via environment variables:
     HACKERONE_USERNAME, HACKERONE_TOKEN
-    BUGCROWD_TOKEN
+    BUGCROWD_EMAIL, BUGCROWD_PASSWORD, BUGCROWD_TOTP_SECRET
     INTIGRITI_TOKEN
     YESWEHACK_TOKEN
 """
@@ -209,7 +209,7 @@ async def list_tools() -> list[Tool]:
                     "description": {"type": "string", "description": "Full vulnerability description"},
                     "steps_to_reproduce": {"type": "string", "description": "Numbered reproduction steps"},
                     "impact": {"type": "string", "description": "Impact statement"},
-                    "cvss_vector": {"type": "string", "description": "CVSS 4.0 vector string", "default": ""},
+                    "cvss_vector": {"type": "string", "description": "CVSS vector string (use CVSS:3.1/ for HackerOne, CVSS:4.0/ for others)", "default": ""},
                     "remediation": {"type": "string", "description": "Fix recommendation", "default": ""},
                     "poc_files": {
                         "type": "array",
@@ -449,6 +449,12 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                     f"Report ID: {result.report_id}\n"
                     f"URL: {result.report_url or 'N/A'}\n"
                     f"Status: {result.status}\n\n"
+                    f"{result.message}"
+                )
+            elif result.status == "draft_saved":
+                text = (
+                    f"# 📝 Draft Saved (Manual Submission Required)\n\n"
+                    f"Platform: {provider.platform_name}\n\n"
                     f"{result.message}"
                 )
             else:

@@ -47,10 +47,14 @@ def build_registry() -> dict:
     else:
         registry["hackerone"] = _StubProvider("HackerOne", "hackerone")
 
-    # Bugcrowd
+    # Bugcrowd (public scraping + optional login with credentials)
     mod = _try_import("bugcrowd")
-    if mod and os.environ.get("BUGCROWD_TOKEN"):
-        registry["bugcrowd"] = mod.BugcrowdProvider(api_key=os.environ["BUGCROWD_TOKEN"])
+    if mod:
+        registry["bugcrowd"] = mod.BugcrowdProvider(
+            email=os.environ.get("BUGCROWD_EMAIL", ""),
+            password=os.environ.get("BUGCROWD_PASSWORD", ""),
+            totp_secret=os.environ.get("BUGCROWD_TOTP_SECRET", ""),
+        )
     else:
         registry["bugcrowd"] = _StubProvider("Bugcrowd", "bugcrowd")
 

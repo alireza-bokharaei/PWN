@@ -100,27 +100,26 @@ def format_h1_report_body(report: ReportSubmission) -> str:
         body += "\n\n## References\n" + "\n".join(f"- {r}" for r in report.references)
 
     if report.cvss_vector:
-        body += f"\n\n## CVSS 4.0\n`{report.cvss_vector}`"
+        # HackerOne uses CVSS 3.1; version is in the vector prefix
+        body += f"\n\n## CVSS\n`{report.cvss_vector}`"
 
     return body
 
 
 def format_bc_report_body(report: ReportSubmission) -> str:
     """Format report body for Bugcrowd's submission format."""
-    return f"""**Description**
-{report.description}
-
-**Steps to Reproduce**
-{report.steps_to_reproduce}
-
-**Impact**
-{report.impact}
-
-**Proof of Concept**
-{'See attached files.' if report.poc_files else 'Included in steps above.'}
-
-{f'**Remediation**\n{report.remediation}' if report.remediation else ''}
-{f'**CVSS 4.0**: `{report.cvss_vector}`' if report.cvss_vector else ''}"""
+    poc_line = "See attached files." if report.poc_files else "Included in steps above."
+    body = (
+        f"**Description**\n{report.description}\n\n"
+        f"**Steps to Reproduce**\n{report.steps_to_reproduce}\n\n"
+        f"**Impact**\n{report.impact}\n\n"
+        f"**Proof of Concept**\n{poc_line}"
+    )
+    if report.remediation:
+        body += f"\n\n**Remediation**\n{report.remediation}"
+    if report.cvss_vector:
+        body += f"\n\n**CVSS**: `{report.cvss_vector}`"
+    return body
 
 
 def format_generic_report_body(report: ReportSubmission) -> str:
