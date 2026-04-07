@@ -186,3 +186,24 @@ The Renwa chain went from Self-XSS ($0 alone) to Critical ATO ($$$) through 9 li
 - File write → web shell → RCE
 
 **Always run `/chain` when you confirm ANY finding.** Even Self-XSS can become Critical ATO.
+
+## Rule 22: PERMISSIONS-FIRST VOLUME STRATEGY
+
+Medium-severity permission bugs at $500-1000/pop, found 1-3/day, is more reliable income than chasing criticals.
+
+**The approach:**
+1. Read ALL product documentation — every feature, every role, every permission level
+2. Map the permission model — who can do what, where are the boundaries
+3. Test every API action against every role — look for discrepancies between UI restrictions and API enforcement
+4. Apply the Sibling Rule across the permission model — if one action leaks, the whole class leaks
+5. Focus on APIs — they're the most broken surface. UI may enforce permissions client-side while API doesn't
+
+**Priority order for permissions hunting:**
+1. BAC (Broken Access Control) — horizontal and vertical privilege escalation
+2. IDOR — object-level access control failures
+3. Permission model gaps — actions available via API but hidden in UI
+4. Role boundary violations — lower role accessing higher role functionality
+
+**Key insight:** Developers make CLASS mistakes. If they forgot auth on one endpoint, they forgot it on 20 others. One bug = signal that the whole product is broken in that class. Don't report and move on — map the entire class first.
+
+**"Broken product" recognition:** When you find your first bug on a product and it was easy, the whole product is likely broken. These products can yield $200K+ in a month. Train yourself to recognize them by the quality of their code, the age of their stack, and the number of features they ship.
