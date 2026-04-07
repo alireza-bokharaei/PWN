@@ -250,4 +250,15 @@ grep -rh "oauth\|authorize\|callback\|redirect_uri" recon/ js-analysis/ 2>/dev/n
 # Send auth request WITHOUT code_challenge — if it works, PKCE bypass
 ```
 
+## Report Extension Convention
+
+When you discover additional impact that extends an already-submitted report:
+1. Create `reports/drafts/COMMENT-<original-slug>.md` with the chain extension
+2. NEVER edit the original submitted report draft
+3. Use the COMMENT file to document:
+   - What new capability was discovered
+   - How it chains with the original finding
+   - Updated impact and CVSS
+   - New PoC steps
+
 

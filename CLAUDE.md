@@ -37,6 +37,7 @@ preamble into every agent prompt. SCOPE AND POLICY MUST BE OBEYED AT ALL TIMES.
 - `rules/hunting.md` — 20 hunting rules (all agents)
 - `rules/chain-table.md` — capability→next-bug table (chain-builder, autopilot)
 - `rules/never-submit.md` — never-submit list + conditionally-valid (validator)
+- `rules/techniques.md` — proven attack techniques from real engagements (all hunters)
 
 ## MCP Servers (2)
 

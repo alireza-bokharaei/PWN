@@ -78,6 +78,44 @@ GOOD: `Missing CSP Header Allows Script Injection via User-Controlled SVG Upload
 BAD: `SQL injection found`
 GOOD: `Blind SQL Injection in Search Filter Enables Full Database Extraction`
 
+## Required Report Sections (all platforms)
+
+Every report MUST include these sections:
+
+1. **Summary** — 2-3 sentences: what's broken, where, impact
+2. **Affected Asset/Host** — primary + contributing hosts
+3. **Vulnerable Component** — exact endpoint(s)
+4. **Steps To Reproduce** — numbered, exact HTTP requests with headers
+5. **Impact** — concrete attack scenario, what attacker gains
+6. **Remediation** — developer-actionable fix, 1-2 sentences
+7. **Supporting Material** — PoC files, screenshots, references
+8. **Security Headers Used** — include any required testing headers (X-Bug-Bounty, etc.)
+9. **Test Account** — email/account used during testing
+10. **CVSS Score** — vector string + score + per-metric justification
+11. **CWE/CAPEC References** — primary CWE, secondary CWE, CAPEC ID
+
+### CWE/CAPEC Quick Reference
+
+| Vuln Type | Primary CWE | CAPEC |
+|-----------|-------------|-------|
+| Missing auth on endpoint | CWE-306 | CAPEC-115 |
+| IDOR / broken access control | CWE-284 | CAPEC-212 |
+| OAuth code in URL / analytics leak | CWE-522 + CWE-598 | CAPEC-560 |
+| SAML assertion forgery | CWE-306 + CWE-347 | CAPEC-194 |
+| Rate limit / brute force | CWE-307 | CAPEC-49 |
+| CORS misconfiguration | CWE-942 | CAPEC-62 |
+| User enumeration oracle | CWE-204 | CAPEC-383 |
+| Error message info disclosure | CWE-209 | CAPEC-54 |
+| XSS (reflected) | CWE-79 | CAPEC-86 |
+| XSS (stored) | CWE-79 | CAPEC-86 |
+| SSRF | CWE-918 | CAPEC-664 |
+| SQLi | CWE-89 | CAPEC-66 |
+| SSTI | CWE-1336 | CAPEC-242 |
+| Path traversal | CWE-22 | CAPEC-126 |
+| Insecure deserialization | CWE-502 | CAPEC-586 |
+
+**NEVER use CWE-200 (Exposure of Sensitive Information) as the primary CWE.** Always use the most specific child CWE that describes the root cause. CWE-200 is a category, not a weakness.
+
 ## Evidence Requirements
 Every report MUST include:
 1. **PoC files** — self-contained HTML for client-side, shell script for server-side

@@ -102,6 +102,23 @@ Kill immediately without running full gate:
 - "API returns extra fields" that aren't sensitive → KILL Q6
 - Any item from Rule 19 (never-submit list) without chain → KILL Q7
 
+## Real Killed Findings (learn from these)
+
+These findings were killed in real engagements. Study WHY to avoid wasting time:
+
+| Finding | Kill | Lesson |
+|---------|------|--------|
+| Vercel subdomain takeovers | Q1 — TXT gate blocks all hijacks | Always check `_vercel.<parent>` TXT record before reporting |
+| emulate mutation "auth bypass" | Q6 — resolver returns 404, not exploitable | 404 from backend ≠ auth bypass; could be resolver-level catch |
+| Open redirect (standalone) | Q7 — never-submit list | Only report with chain (+ OAuth code theft) |
+| GraphQL introspection alone | Q7 — never-submit list | Only report with auth bypass on mutations |
+| SPA client config (Okta client_id, API URLs) | Q7 — public by design | SPAs must expose these to function |
+| Internal URLs in production JS | Q6 — not exploitable externally | Unless SSRF exists to reach them |
+| jQuery 1.7.1 / Next.js 10.2.3 | Q7 — version without exploit | Must have working CVE exploit |
+| KYC field mutation on test account | Q6 — test account not KYC-verified | Fields locked on real verified accounts |
+| 2FA bypass (needs valid creds) | Informative — requires valid credentials | Rate limit bypass alone ≠ 2FA bypass without creds |
+| EU JWT "RBAC bypass" | Q6 — empty list, no cross-account proof | Needs 2nd account data to prove IDOR |
+
 ## Output Format
 
 ```
