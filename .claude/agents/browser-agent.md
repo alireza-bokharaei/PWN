@@ -70,3 +70,16 @@ If a `burp` MCP server is available:
 If Burp MCP is NOT available:
 - Use curl for requests (provide auth headers manually)
 - Use Interactsh or webhook.site for OOB
+
+## When to hand off to `browser-stealth-agent`
+
+If you encounter any of the following while testing, stop and dispatch `browser-stealth-agent` instead:
+
+- The target returns a Cloudflare interstitial, Turnstile widget, Akamai bot challenge, Google reCAPTCHA Enterprise, DataDome, or PerimeterX challenge page
+- Vanilla chromedriver / Claude-in-Chrome returns the challenge HTML instead of the app HTML
+- `httpx -title` on the target reports "Just a moment..." or "Attention Required!"
+- You need to capture a screenshot of the vulnerable page for a report and the browser is showing the challenge page
+
+`browser-stealth-agent` drives a local Camoufox (C++-patched Firefox) server at `http://localhost:9377` that survives these bot-detection checks. See `docs/stealth-browsing.md` for the full reference.
+
+Both agents can be used in the same hunt. Typical pattern: use `browser-agent` (Burp MCP) to discover and verify the bug via HTTP-level inspection and replay, then hand off to `browser-stealth-agent` to capture evidence screenshots that actually show the vulnerable page instead of the challenge.
