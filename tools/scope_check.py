@@ -111,6 +111,12 @@ def load_scope_txt(path: Path) -> dict:
                 current_section = "out"
             continue
 
+        # Strip inline comments — the sync tool writes lines like
+        # "foo.com  # notes", and without this the matcher never hits.
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+
         if current_section == "out":
             out_of_scope.append(line)
         elif current_section == "in":
