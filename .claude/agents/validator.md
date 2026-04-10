@@ -1,7 +1,7 @@
 ---
 name: validator
 description: "Finding validator. Runs 7-Question Gate + 4-gate checklist. Kills weak/theoretical findings FAST before any report writing. Output: PASS, KILL, DOWNGRADE, or CHAIN REQUIRED."
-tools: Bash, Read, Glob, Grep, WebFetch
+tools: Bash, Read, Glob, Grep, WebFetch, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
 model: sonnet
 color: red
 memory: local
@@ -131,9 +131,12 @@ ACTION:
   CHAIN REQUIRED → "Build [specific chain], prove end-to-end, then report"
 ```
 
-## Writeup Intelligence (if writeup-search MCP is available)
+## MANDATORY: Writeup Research (not optional)
 
-At Gate 2 (Dedup), also search the writeup database:
-- Use `search_writeups` with the finding description
-- If the exact pattern appears in multiple writeups, it may be a known/expected behavior
-- Use this to strengthen the KILL decision at Q5 (already known)
+At Gate 2 (Dedup) you MUST call:
+- `search_writeups` with the finding description — check for prior disclosures
+- `search_techniques` with the vuln class — confirm the technique is real, not theoretical
+
+If the pattern appears in multiple writeups, this strengthens Q5 (already known)
+and usually means KILL. If the technique isn't in the writeup DB at all, that's
+a weak signal the bug might be theoretical — check your evidence harder.

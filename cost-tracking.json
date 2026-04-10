@@ -321,10 +321,20 @@
       "ts": "2026-04-10T15:18:02.925422",
       "event": "session_end",
       "session_id": "5b1da44b-813c-4aea-9845-1957fdefda83"
+    },
+    {
+      "ts": "2026-04-10T15:38:00.363723",
+      "event": "session_end",
+      "session_id": "5b1da44b-813c-4aea-9845-1957fdefda83"
+    },
+    {
+      "ts": "2026-04-10T15:39:09.238175",
+      "event": "session_end",
+      "session_id": "5b1da44b-813c-4aea-9845-1957fdefda83"
     }
   ],
   "metadata": {
     "created": "2026-04-01T12:32:38.653285",
-    "updated": "2026-04-10T15:18:02.925479"
+    "updated": "2026-04-10T15:39:09.238185"
   }
 }
