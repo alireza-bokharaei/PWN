@@ -358,7 +358,15 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                 if policy.policy_text:
                     policy_lines.append(f"\n## Policy\n{policy.policy_text[:5000]}")
                 (target_dir / "policy.md").write_text("\n".join(policy_lines))
-                results.append("✅ Policy written")
+                if policy.policy_text:
+                    results.append("✅ Policy written")
+                else:
+                    results.append(
+                        "⚠  Policy fetched but text was empty — "
+                        "populate policy.md manually from the program page"
+                    )
+            else:
+                results.append("⚠  Policy not available")
 
             # Fetch hacktivity
             entries = await provider.search_hacktivity(program, limit=50)

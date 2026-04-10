@@ -107,6 +107,7 @@ def list_platforms(registry: dict) -> list[dict]:
             "platform": p.platform_id,
             "name": p.platform_name,
             "configured": getattr(p, "is_configured", False),
+            "type": "stub" if isinstance(p, _StubProvider) else "api",
         }
         for p in registry.values()
     ]

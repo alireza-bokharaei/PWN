@@ -11,6 +11,8 @@ Key endpoints (Hacker API v1):
 """
 
 import json
+import re
+import sys
 from base64 import b64encode
 from typing import Optional
 from urllib.request import Request, urlopen
@@ -155,17 +157,133 @@ class HackerOneProvider(PlatformProvider):
 
         attrs = data.get("data", {}).get("attributes", {})
 
+        policy_text = attrs.get("policy") or ""
+
+        # API sometimes returns empty policy for programs using structured
+        # policy sections. Fall back to scraping the public program page.
+        if not policy_text:
+            for inc in data.get("included", []):
+                inc_type = inc.get("type", "")
+                if "policy" in inc_type:
+                    content = inc.get("attributes", {}).get("content", "")
+                    if content:
+                        policy_text += f"\n\n{content}"
+            policy_text = policy_text.strip()
+
+        if not policy_text:
+            policy_text = self._fetch_policy_from_page(program_handle)
+
         restrictions = []
-        if attrs.get("submission_state") != "open":
-            restrictions.append(f"Submission state: {attrs.get('submission_state', 'unknown')}")
+        submission_state = attrs.get("submission_state")
+        if submission_state and submission_state != "open":
+            restrictions.append(f"Submission state: {submission_state}")
 
         return ProgramPolicy(
             platform=Platform.HACKERONE,
             program_handle=program_handle,
-            policy_text=attrs.get("policy", ""),
+            policy_text=policy_text,
             safe_harbor=attrs.get("gold_standard_safe_harbor", False),
             testing_restrictions=restrictions,
         )
+
+    def _fetch_policy_from_page(self, program_handle: str) -> str:
+        """Fallback: extract policy from HackerOne's public program page.
+
+        H1 is a Next.js app that embeds initial page data in a
+        <script id="__NEXT_DATA__"> JSON blob. We parse that first,
+        then fall back to a regex scan of inline JSON.
+        """
+        url = f"https://hackerone.com/{quote(program_handle, safe='')}"
+        req = Request(url, headers={
+            "User-Agent": (
+                "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) "
+                "Gecko/20100101 Firefox/128.0"
+            ),
+            "Accept": "text/html,application/xhtml+xml",
+        })
+        try:
+            with urlopen(req, timeout=30) as resp:
+                html = resp.read().decode("utf-8", errors="replace")
+        except Exception as exc:
+            print(
+                f"HackerOne page fallback failed for {program_handle}: {exc}",
+                file=sys.stderr,
+            )
+            return ""
+
+        # Try 1: __NEXT_DATA__ JSON blob
+        match = re.search(
+            r'<script\s+id="__NEXT_DATA__"[^>]*>\s*(.*?)\s*</script>',
+            html,
+            re.DOTALL,
+        )
+        if match:
+            try:
+                next_data = json.loads(match.group(1))
+                result = self._find_policy_in_json(next_data)
+                if result:
+                    return result
+            except (json.JSONDecodeError, ValueError):
+                pass
+
+        # Try 2: scan for a "policy":"<long text>" in any inline JSON
+        for m in re.finditer(
+            r'"policy"\s*:\s*"((?:[^"\\]|\\.){200,})"', html
+        ):
+            try:
+                return json.loads(f'"{m.group(1)}"')
+            except (json.JSONDecodeError, ValueError):
+                continue
+
+        return ""
+
+    def _find_policy_in_json(self, data, depth: int = 0) -> str:
+        """Recursively search nested JSON for a policy string >200 chars."""
+        if depth > 15:
+            return ""
+        if isinstance(data, dict):
+            val = data.get("policy")
+            if isinstance(val, str) and len(val) > 200:
+                return val
+
+            # Structured policy sections (multiple key conventions)
+            sp = data.get(
+                "structured_policy", data.get("structuredPolicy")
+            )
+            if isinstance(sp, dict):
+                sections = sp.get("sections", sp.get("nodes", []))
+                if isinstance(sections, list) and sections:
+                    return self._format_structured_sections(sections)
+
+            for v in data.values():
+                if isinstance(v, (dict, list)):
+                    result = self._find_policy_in_json(v, depth + 1)
+                    if result:
+                        return result
+        elif isinstance(data, list):
+            for item in data:
+                if isinstance(item, (dict, list)):
+                    result = self._find_policy_in_json(item, depth + 1)
+                    if result:
+                        return result
+        return ""
+
+    @staticmethod
+    def _format_structured_sections(sections: list[dict]) -> str:
+        """Join structured policy sections into markdown."""
+        parts: list[str] = []
+        ordered = sorted(
+            sections,
+            key=lambda s: s.get("order", s.get("position", 0)),
+        )
+        for section in ordered:
+            title = section.get("title", section.get("name", ""))
+            content = section.get("content", section.get("body", ""))
+            if title and content:
+                parts.append(f"## {title}\n\n{content}")
+            elif content:
+                parts.append(content)
+        return "\n\n".join(parts)
 
     async def search_hacktivity(
         self, program_handle: str, query: str = "", limit: int = 50
