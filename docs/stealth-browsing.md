@@ -99,6 +99,14 @@ curl -sS -X POST "http://localhost:9377/tabs/$TAB/type" \
   -d '{"userId":"hunter","ref":"e2","text":"attacker@example.com"}'
 ```
 
+### Wait for page to settle
+```bash
+curl -sS -X POST "http://localhost:9377/tabs/$TAB/wait" \
+  -H 'Content-Type: application/json' \
+  -d '{"userId":"hunter","timeout":10000,"waitForNetwork":true}'
+```
+Use this after clicks/navigations that trigger SPA hydration or async network activity.
+
 ### Screenshot (binary PNG)
 ```bash
 curl -sS "http://localhost:9377/tabs/$TAB/screenshot?userId=hunter&fullPage=true" \
@@ -106,22 +114,35 @@ curl -sS "http://localhost:9377/tabs/$TAB/screenshot?userId=hunter&fullPage=true
 ```
 
 ### Cookie import (authenticated browsing)
-Requires `CAMOFOX_API_KEY` env var set before `start`. Netscape-format cookie file.
+The endpoint takes an array of Playwright-shaped cookie objects. Required fields per cookie: `name`, `value`, `domain`. Optional: `path`, `expires`, `httpOnly`, `secure`, `sameSite`. Max 500 cookies per request.
+
+Auth: set `CAMOFOX_API_KEY` before `start` and pass it as `Authorization: Bearer ...`. Without the API key the endpoint still accepts loopback requests when `NODE_ENV != production` (see `server.js:185-192`); in production or non-loopback, it returns 403.
+
 ```bash
-# 1. Generate a key once:
+# 1. Generate a key once and persist it:
 export CAMOFOX_API_KEY="$(openssl rand -hex 32)"
 # 2. Restart the server so it picks up the key:
 ./tools/camofox_ctl.sh stop && ./tools/camofox_ctl.sh start
-# 3. Drop your Netscape cookies file:
-mkdir -p ~/.camofox/cookies
-cp ~/Downloads/target_cookies.txt ~/.camofox/cookies/target.txt
-# 4. Import (userId must match the session you'll use):
+# 3. Import a cookie array (userId must match the session you'll use):
 curl -sS -X POST "http://localhost:9377/sessions/hunter/cookies" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $CAMOFOX_API_KEY" \
-  -d '{"cookies":[]}'  # or parse the Netscape file into Playwright cookie objects
+  -d '{
+    "cookies": [
+      {
+        "name": "session",
+        "value": "abc123...",
+        "domain": ".target.example.com",
+        "path": "/",
+        "httpOnly": true,
+        "secure": true,
+        "sameSite": "Lax"
+      }
+    ]
+  }'
 ```
-Without `CAMOFOX_API_KEY`, the server rejects cookie requests with 403. This is by design — cookies are secrets.
+
+To convert a Netscape-format `cookies.txt` file to this JSON shape, parse it with `awk` / `jq` or a one-liner Python script — the server does not accept the raw Netscape format.
 
 ### Close tab (cleanup)
 ```bash
@@ -130,14 +151,20 @@ curl -sS -X DELETE "http://localhost:9377/tabs/$TAB?userId=hunter"
 
 ## Residential proxy + GeoIP
 
-For BB engagements against targets with IP reputation scoring, route camofox through a residential proxy. The server picks up proxy config from env vars at launch:
+For BB engagements against targets with IP reputation scoring, route camofox through a residential proxy. The server reads proxy config directly from `process.env` at launch (via `lib/config.js`); `tools/camofox_ctl.sh` just inherits your environment, so export these BEFORE calling `start`:
 
 ```bash
-export CAMOFOX_PROXY_MODE="rotating"   # or "sticky"
-export CAMOFOX_PROXY_SERVER="http://user:pass@proxy.provider.com:8080"
-export CAMOFOX_GEOIP="true"            # enable GeoLite2 lookups for locale/timezone match
+export PROXY_STRATEGY="rotating"         # "rotating" | "sticky" | "static"
+export PROXY_PROVIDER="decodo"           # or your provider name
+export PROXY_HOST="proxy.provider.com"
+export PROXY_PORT="8080"
+export PROXY_USERNAME="user"
+export PROXY_PASSWORD="pass"
+export PROXY_COUNTRY="US"                # ISO country code — enables GeoIP locale/timezone match
 ./tools/camofox_ctl.sh stop && ./tools/camofox_ctl.sh start
 ```
+
+Optional narrowing: `PROXY_STATE`, `PROXY_CITY`, `PROXY_ZIP`. For backconnect providers: `PROXY_BACKCONNECT_HOST` / `PROXY_BACKCONNECT_PORT` (default 7000). Session lifetime: `PROXY_SESSION_DURATION_MINUTES` (default 10).
 
 Verify the proxy took effect via `/health`:
 ```bash
