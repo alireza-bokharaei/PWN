@@ -32,3 +32,4 @@ reports/drafts/
 # Uncomment if your scope contains sensitive internal targets:
 # .scope.txt
 # scope.yaml
+cost-tracking.json
