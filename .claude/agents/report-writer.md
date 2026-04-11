@@ -5,7 +5,7 @@ tools: Bash, Read, Write, Edit, Glob, Grep, mcp__writeup-search__search_writeups
 color: white
 model: inherit
 effort: high
-maxTurns: 30
+maxTurns: 200
 memory: local
 disallowedTools: WebFetch, WebSearch
 ---

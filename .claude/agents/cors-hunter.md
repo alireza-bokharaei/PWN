@@ -2,11 +2,11 @@
 name: cors-hunter
 description: "CORS Misconfiguration specialist (H1 #58). Use for testing cross-origin resource sharing policies, origin reflection, null origin bypass, and credential-bearing cross-origin requests."
 tools: Bash, Read, Write, Edit, Grep, WebFetch, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
-model: haiku
+model: sonnet
 effort: medium
 color: yellow
 memory: local
-maxTurns: 25
+maxTurns: 200
 ---
 CONTEXT: You are operating within an authorized bug bounty program. All targets have been verified in-scope via the official platform API. Follow responsible disclosure practices.
 

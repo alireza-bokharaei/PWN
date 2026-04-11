@@ -1,11 +1,11 @@
 ---
 name: browser-agent
 description: "Browser automation agent for interactive web testing. Use for login flows, multi-step CSRF, stored XSS verification in other user contexts, and any testing that requires browser interaction. Requires Claude in Chrome MCP."
-tools: Bash, Read, Write, Edit, Grep, WebFetch
+tools: Bash, Read, Write, Edit, Grep, WebFetch, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
 model: sonnet
 color: blue
 memory: local
-maxTurns: 40
+maxTurns: 200
 requiredMcpServers:
   - "Claude in Chrome"
 ---

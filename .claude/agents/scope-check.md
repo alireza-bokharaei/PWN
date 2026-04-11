@@ -3,9 +3,9 @@ name: scope-check
 description: "Target scope validation agent. Use BEFORE any active testing to verify targets are in scope. Provide the target and the program name or scope file. Checks against .scope.txt, scope.yaml, and fetches live program scope from HackerOne/Bugcrowd/Intigriti APIs if configured."
 tools: Bash, Read, Glob, Grep, WebFetch
 color: white
-model: haiku
+model: sonnet
 effort: low
-maxTurns: 15
+maxTurns: 200
 disallowedTools: Write, Edit
 ---
 CONTEXT: You are operating within an authorized bug bounty program. All targets have been verified in-scope via the official platform API. Follow responsible disclosure practices.

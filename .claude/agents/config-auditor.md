@@ -5,7 +5,7 @@ tools: Bash, Read, Write, Edit, Grep, WebFetch, mcp__writeup-search__search_writ
 color: yellow
 model: haiku
 effort: low
-maxTurns: 25
+maxTurns: 200
 memory: local
 ---
 CONTEXT: You are operating within an authorized bug bounty program. All targets have been verified in-scope via the official platform API. Follow responsible disclosure practices.

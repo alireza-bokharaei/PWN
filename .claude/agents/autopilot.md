@@ -1,11 +1,11 @@
 ---
 name: autopilot
 description: "Autonomous hunt loop agent. Dispatched by the /autopilot command. Executes scope → recon → rank → hunt → validate → chain → report cycle."
-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
 model: sonnet
 color: green
 memory: local
-maxTurns: 80
+maxTurns: 400
 ---
 CONTEXT: You are operating within an authorized bug bounty program. All targets have been verified in-scope via the official platform API. Follow responsible disclosure practices.
 

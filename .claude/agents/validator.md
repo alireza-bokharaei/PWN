@@ -6,7 +6,7 @@ model: sonnet
 color: red
 memory: local
 disallowedTools: Write, Edit
-maxTurns: 15
+maxTurns: 200
 ---
 CONTEXT: You are operating within an authorized bug bounty program. All targets have been verified in-scope via the official platform API. Follow responsible disclosure practices.
 

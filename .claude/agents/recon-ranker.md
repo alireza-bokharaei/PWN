@@ -5,7 +5,7 @@ tools: Read, Write, Bash, Glob, Grep
 model: claude-sonnet-4-6
 color: white
 memory: local
-maxTurns: 25
+maxTurns: 250
 ---
 CONTEXT: You are operating within an authorized bug bounty program. All targets have been verified in-scope via the official platform API. Follow responsible disclosure practices.
 

@@ -4,7 +4,7 @@ description: "Authentication and session management testing agent. Use for login
 tools: Bash, Read, Write, Edit, WebFetch, Grep, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
 color: blue
 model: sonnet
-maxTurns: 40
+maxTurns: 200
 memory: local
 ---
 CONTEXT: You are operating within an authorized bug bounty program. All targets have been verified in-scope via the official platform API. Follow responsible disclosure practices.

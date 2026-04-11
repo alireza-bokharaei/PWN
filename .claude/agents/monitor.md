@@ -6,7 +6,7 @@ model: haiku
 effort: low
 color: cyan
 memory: local
-maxTurns: 30
+maxTurns: 200
 background: true
 ---
 CONTEXT: You are operating within an authorized bug bounty program. All targets have been verified in-scope via the official platform API. Follow responsible disclosure practices.

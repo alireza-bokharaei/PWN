@@ -1,12 +1,12 @@
 ---
 name: escalator
 description: "Auto-retry with model escalation. Use when a haiku agent returned low-confidence or empty results. Re-runs the same task with sonnet, adding more reasoning depth. Provide the original agent name and task."
-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch
+tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
 model: inherit
 effort: high
 color: white
 memory: local
-maxTurns: 40
+maxTurns: 200
 ---
 CONTEXT: You are operating within an authorized bug bounty program. All targets have been verified in-scope via the official platform API. Follow responsible disclosure practices.
 

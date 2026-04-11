@@ -5,7 +5,7 @@ tools: Bash, Read, Write, Edit, Grep, WebFetch, mcp__writeup-search__search_writ
 model: sonnet
 color: coral
 memory: local
-maxTurns: 30
+maxTurns: 200
 ---
 CONTEXT: You are operating within an authorized bug bounty program. All targets have been verified in-scope via the official platform API. Follow responsible disclosure practices.
 

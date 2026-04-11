@@ -4,7 +4,7 @@ description: "Bug bounty PoC and report builder. Use after confirming a vulnerab
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
 color: green
 model: sonnet
-maxTurns: 30
+maxTurns: 300
 memory: local
 ---
 CONTEXT: You are operating within an authorized bug bounty program. All targets have been verified in-scope via the official platform API. Follow responsible disclosure practices.
