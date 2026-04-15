@@ -311,7 +311,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                 for r in policy.testing_restrictions:
                     lines.append(f"- {r}")
             if policy.policy_text:
-                lines.append(f"\n## Full Policy\n{policy.policy_text[:3000]}")
+                lines.append(f"\n## Full Policy\n{policy.policy_text}")
             return [TextContent(type="text", text="\n".join(lines))]
 
         elif name == "search_hacktivity":
@@ -356,7 +356,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                     for r in policy.testing_restrictions:
                         policy_lines.append(f"- {r}")
                 if policy.policy_text:
-                    policy_lines.append(f"\n## Policy\n{policy.policy_text[:5000]}")
+                    policy_lines.append(f"\n## Policy\n{policy.policy_text}")
                 (target_dir / "policy.md").write_text("\n".join(policy_lines))
                 if policy.policy_text:
                     results.append("✅ Policy written")
