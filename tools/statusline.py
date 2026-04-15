@@ -49,24 +49,48 @@ def get_program_info() -> dict:
 
 
 def get_scope_stats() -> dict:
-    """Count in-scope and out-of-scope assets."""
-    scope_file = Path(".scope.txt")
-    if not scope_file.exists():
-        scope_file = Path("scope.yaml")
-    if not scope_file.exists():
+    """Count in-scope and out-of-scope assets.
+
+    Prefers scope.yaml (structured) over .scope.txt (free-text). For YAML,
+    counts `- asset:` entries per top-level section. For free-text, treats
+    only bare `# In Scope` / `# Out of Scope` headers as section markers
+    (never trailing comments on asset lines).
+    """
+    yaml_file = Path("scope.yaml")
+    if yaml_file.exists():
+        in_scope = 0
+        out_scope = 0
+        section = None
+        for line in yaml_file.read_text().splitlines():
+            stripped = line.rstrip()
+            if stripped == "in_scope:":
+                section = "in"
+            elif stripped == "out_of_scope:":
+                section = "out"
+            elif line.lstrip().startswith("- asset:"):
+                if section == "in":
+                    in_scope += 1
+                elif section == "out":
+                    out_scope += 1
+        return {"in_scope": in_scope, "out_scope": out_scope, "status": "loaded"}
+
+    txt_file = Path(".scope.txt")
+    if not txt_file.exists():
         return {"in_scope": 0, "out_scope": 0, "status": "no scope file"}
 
-    text = scope_file.read_text()
     in_scope = 0
     out_scope = 0
     section = None
-    for line in text.splitlines():
-        lower = line.lower().strip()
-        if "in scope" in lower or "in_scope" in lower:
+    for line in txt_file.read_text().splitlines():
+        stripped = line.strip()
+        header = stripped.lstrip("#").strip().lower() if stripped.startswith("#") else None
+        if header in ("in scope", "in-scope", "in_scope"):
             section = "in"
-        elif "out of scope" in lower or "out_of_scope" in lower or "out_scope" in lower:
+            continue
+        if header in ("out of scope", "out-of-scope", "out_of_scope", "out scope"):
             section = "out"
-        elif line.strip() and not line.strip().startswith("#") and not line.strip().startswith("---"):
+            continue
+        if stripped and not stripped.startswith("#") and not stripped.startswith("---"):
             if section == "in":
                 in_scope += 1
             elif section == "out":
