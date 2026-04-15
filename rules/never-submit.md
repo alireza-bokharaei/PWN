@@ -25,6 +25,7 @@ These findings are ALWAYS rejected unless accompanied by a working exploit chain
 - OAuth client_id alone (public by design)
 - OIDC discovery endpoint (public by design)
 - SPA client-side config (API URLs, Segment keys)
+- Subdomain takeover claim on `*.azurewebsites.net` (Microsoft reserves deprovisioned App Service hostnames — not exploitable; do not test, do not report)
 
 ## Conditionally Valid (chain required)
 
