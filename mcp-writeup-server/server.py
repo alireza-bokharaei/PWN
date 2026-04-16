@@ -2,14 +2,21 @@
 """
 Writeup Search MCP Server
 
-Searches 10,000+ bug bounty and CTF writeups via FAISS vector search
-or SQLite full-text fallback. Agents query this for techniques, payloads,
+Searches a bring-your-own bug-bounty / CTF writeup corpus via FAISS vector
+search or SQLite keyword fallback. Agents query this for techniques, payloads,
 and prior art during hunting and validation.
 
+No writeup corpus is bundled with this repo (bulk-redistributing scraped
+hacktivity violates most platform ToS). The `search_payloads` /
+`search_techniques` tools work out of the box against the repo's
+docs/payloads.md + skills/; `search_writeups` activates once you point the
+server at your own metadata.db (+ optional index.faiss).
+
 Setup:
-    pip install mcp faiss-cpu sentence-transformers
-    # Place metadata.db and index.faiss in the data directory
-    # Or set WRITEUP_DB_DIR environment variable
+    pip install mcp faiss-cpu sentence-transformers      # optional for semantic
+    # Drop metadata.db (+ optionally index.faiss) into
+    #   ~/.local/share/pentest-writeups/
+    # or set WRITEUP_DB_DIR=/path/to/dir
 
 Usage:
     python3 mcp-writeup-server/server.py --test     # Self-test

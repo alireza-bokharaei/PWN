@@ -18,9 +18,9 @@
 
 ---
 
-**139 files · 22,285 lines · 40 agents · 26 commands · 14 CLI tools · 5 skills · 2 MCP servers (16 platforms + writeup search) · 325 payload lines**
+**139 files · 22,285 lines · 40 agents · 26 commands · 14 CLI tools · 5 skills · 2 MCP servers (16 bug-bounty platforms + BYO writeup search) · 325 payload lines**
 
-A complete bug bounty framework for Claude Code. Battle-tested hunting methodology with concrete payloads, 7-Question Gate validation, autonomous hunt loops, A→B exploit chain building, persistent brain with endpoint tracking, writeup search across 10K+ disclosed reports, automatic cost tracking via CC hooks, and live platform integration.
+A complete bug bounty framework for Claude Code. Battle-tested hunting methodology with concrete payloads, 7-Question Gate validation, autonomous hunt loops, A→B exploit chain building, persistent brain with endpoint tracking, optional semantic writeup search (bring your own index), automatic cost tracking via CC hooks, and live platform integration.
 
 ## Quick Start
 
@@ -50,20 +50,27 @@ Batch triage:  /triage (7-Question Gate on all findings)
 HackerOne (full API), Bugcrowd, Intigriti, Immunefi (public), YesWeHack + 11 stubs.
 7 MCP tools: list_platforms, get_program_scope, get_program_policy, search_hacktivity, sync_program, draft_report, submit_report.
 
-### writeup-search (10K+ writeups)
-Searchable knowledge base that agents query during hunting and validation.
+### writeup-search (BYO index)
+Searchable knowledge base agents query during hunting and validation.
 4 MCP tools:
 - `search_writeups` — semantic search (FAISS) or keyword search for prior art
 - `get_writeup` — full writeup content by ID
 - `search_techniques` — exploitation techniques by vuln class
-- `search_payloads` — curated payloads from docs/payloads.md
+- `search_payloads` — curated payloads from `docs/payloads.md`
 
-**Three search modes** (graceful degradation):
-1. **FAISS** — semantic vector search (requires `faiss-cpu` + `sentence-transformers` + your metadata.db/index.faiss)
-2. **SQLite** — keyword search (requires only metadata.db)
-3. **Local** — searches docs/payloads.md + skills/ (always works, zero deps)
+> **The writeup index is not bundled.** Bulk-redistributing scraped hacktivity violates most platform ToS, so this repo ships the server only. The `search_payloads` + `search_techniques` fallback works out of the box; the semantic/keyword layers activate once you point the server at your own index.
 
-Enable FAISS: `pip install faiss-cpu sentence-transformers`, place files in `~/.local/share/pentest-writeups/`
+**Three search modes** (auto-detected, graceful fallback):
+
+| Mode | Requires | Searches |
+|------|----------|----------|
+| **FAISS** (semantic) | `faiss-cpu`, `sentence-transformers`, your `metadata.db` + `index.faiss` | Your writeup corpus via vector embeddings |
+| **SQLite** (keyword) | Your `metadata.db` only | Your writeup corpus via `LIKE` over the text column |
+| **Local** (default) | Nothing — zero deps | `docs/payloads.md` + `skills/` shipped in this repo |
+
+Point the server at your index by dropping `metadata.db` (+ optionally `index.faiss`) into `~/.local/share/pentest-writeups/`, or set `WRITEUP_DB_DIR=/path/to/dir`.
+
+**Expected schema** (`metadata.db`): a SQLite file with at least one table containing columns `id`, `title`, `url`, and one text column (`content` / `text` / `body` / `writeup`). Row order in the table must match vector order in `index.faiss` when using semantic mode. A builder script is on the roadmap.
 
 ## CC Hooks (automatic cost tracking)
 
@@ -157,7 +164,7 @@ XSS (basic + WAF bypass + context-specific + impact proof), SSRF (internal targe
 
 ## Key Features
 
-- **Writeup search MCP**: Agents query 10K+ writeups for techniques during hunting (FAISS semantic or local fallback)
+- **Writeup search MCP**: Agents query prior art during hunting — bring your own FAISS/SQLite writeup index, or fall back to the shipped payload/technique library
 - **CC hooks**: SubagentStop/Stop auto-log costs, statusline shows live `$X.XX` from token data
 - **7-Question Gate**: Every finding validated — first NO = KILL
 - **Circuit breaker**: 5× consecutive 403/429 → auto-backoff 60s
