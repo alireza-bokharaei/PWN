@@ -1,2 +1,0 @@
-# Known False Positive Patterns
-

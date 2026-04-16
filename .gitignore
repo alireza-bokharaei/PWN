@@ -33,3 +33,6 @@ reports/drafts/
 # .scope.txt
 # scope.yaml
 cost-tracking.json
+
+# Local agent memory (target-specific notes, sessions, techniques)
+.claude/agent-memory-local/
