@@ -1,67 +1,78 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Pentest Agent Suite logo">
   <title>Pentest Agent Suite</title>
   <defs>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0"   stop-color="#ff7a5c"/>
-      <stop offset="1"   stop-color="#d14a2a"/>
+    <linearGradient id="neon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"    stop-color="#ff2d95"/>
+      <stop offset="0.55" stop-color="#ff5e3a"/>
+      <stop offset="1"    stop-color="#ffd75c"/>
     </linearGradient>
-    <radialGradient id="coreGlow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0"   stop-color="#ff7a5c" stop-opacity="0.55"/>
-      <stop offset="1"   stop-color="#ff7a5c" stop-opacity="0"/>
-    </radialGradient>
+    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="1" fill="#000" fill-opacity="0.18"/>
+    </pattern>
+
+    <!-- Pixel-invader shape. 11 cols x 8 rows, 14px per pixel. -->
+    <symbol id="invader" overflow="visible">
+      <g shape-rendering="crispEdges">
+        <!-- row 0 -->
+        <rect x="28"  y="0"   width="14" height="14"/>
+        <rect x="112" y="0"   width="14" height="14"/>
+        <!-- row 1 -->
+        <rect x="42"  y="14"  width="14" height="14"/>
+        <rect x="98"  y="14"  width="14" height="14"/>
+        <!-- row 2 -->
+        <rect x="28"  y="28"  width="98" height="14"/>
+        <!-- row 3 -->
+        <rect x="14"  y="42"  width="28" height="14"/>
+        <rect x="56"  y="42"  width="42" height="14"/>
+        <rect x="112" y="42"  width="28" height="14"/>
+        <!-- row 4 -->
+        <rect x="0"   y="56"  width="154" height="14"/>
+        <!-- row 5 -->
+        <rect x="0"   y="70"  width="14" height="14"/>
+        <rect x="28"  y="70"  width="98" height="14"/>
+        <rect x="140" y="70"  width="14" height="14"/>
+        <!-- row 6 -->
+        <rect x="0"   y="84"  width="14" height="14"/>
+        <rect x="28"  y="84"  width="14" height="14"/>
+        <rect x="112" y="84"  width="14" height="14"/>
+        <rect x="140" y="84"  width="14" height="14"/>
+        <!-- row 7 -->
+        <rect x="42"  y="98"  width="28" height="14"/>
+        <rect x="84"  y="98"  width="28" height="14"/>
+      </g>
+    </symbol>
   </defs>
 
-  <!-- HUD corner brackets -->
-  <g fill="none" stroke="url(#accent)" stroke-width="5" stroke-linecap="square" stroke-linejoin="miter">
-    <path d="M18 54 L18 18 L54 18"/>
-    <path d="M186 18 L222 18 L222 54"/>
-    <path d="M18 186 L18 222 L54 222"/>
-    <path d="M186 222 L222 222 L222 186"/>
+  <!-- Soft dark card so the glyph pops on both light and dark themes -->
+  <rect x="6" y="6" width="228" height="228" rx="24" ry="24"
+        fill="#0d1117" fill-opacity="0.92"/>
+
+  <!-- Glitch RGB split: cyan + magenta ghosts, plus bright core -->
+  <g transform="translate(43 64)">
+    <use href="#invader" x="-5" y="2" fill="#00e5ff" opacity="0.9">
+      <animate attributeName="x" values="-5;-7;-5;-4;-5" dur="2.2s" repeatCount="indefinite"/>
+    </use>
+    <use href="#invader" x="5" y="-2" fill="#ff2d95" opacity="0.9">
+      <animate attributeName="x" values="5;7;5;4;5" dur="2.2s" repeatCount="indefinite"/>
+    </use>
+    <use href="#invader" fill="url(#neon)"/>
   </g>
 
-  <!-- Scan-line slash (diagonal trace) -->
-  <line x1="34" y1="206" x2="206" y2="34"
-        stroke="#ff7a5c" stroke-width="1.2" stroke-opacity="0.22" stroke-dasharray="3 4"/>
+  <!-- Scanlines overlay -->
+  <rect x="6" y="6" width="228" height="228" rx="24" ry="24" fill="url(#scan)"/>
 
-  <!-- Ambient glow at bullseye -->
-  <circle cx="120" cy="120" r="58" fill="url(#coreGlow)"/>
-
-  <!-- Outer reticle ring, broken at the 4 cardinal points -->
-  <g fill="none" stroke="url(#accent)" stroke-width="3.4" stroke-linecap="round">
-    <path d="M133 56 A66 66 0 0 1 184 107"/>
-    <path d="M184 133 A66 66 0 0 1 133 184"/>
-    <path d="M107 184 A66 66 0 0 1 56 133"/>
-    <path d="M56 107 A66 66 0 0 1 107 56"/>
-  </g>
-
-  <!-- Crosshair tick marks extending through the break -->
-  <g stroke="url(#accent)" stroke-width="3.4" stroke-linecap="round">
-    <line x1="120" y1="34"  x2="120" y2="68"/>
-    <line x1="120" y1="172" x2="120" y2="206"/>
-    <line x1="34"  y1="120" x2="68"  y2="120"/>
-    <line x1="172" y1="120" x2="206" y2="120"/>
-  </g>
-
-  <!-- Inner ring -->
-  <circle cx="120" cy="120" r="30" fill="none"
-          stroke="#ff7a5c" stroke-width="1.6" stroke-opacity="0.75"/>
-
-  <!-- Bullseye: small orange dot with bright center -->
-  <circle cx="120" cy="120" r="7" fill="#d14a2a"/>
-  <circle cx="120" cy="120" r="3" fill="#fff3ee"/>
-
-  <!-- LOCK tag (tiny HUD readout, top-right bracket) -->
+  <!-- Terminal sigil, bottom-right -->
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-     font-size="10" font-weight="700" fill="#ff7a5c">
-    <text x="170" y="40">LOCK</text>
-    <circle cx="162" cy="36" r="2.6" fill="#3fb950">
-      <animate attributeName="opacity" values="1;0.15;1" dur="0.9s" repeatCount="indefinite"/>
-    </circle>
+     font-size="13" font-weight="800">
+    <text x="184" y="222" fill="#00e5ff" opacity="0.9">&gt;_</text>
   </g>
 
-  <!-- Terminal prompt glyph, bottom-left bracket -->
+  <!-- Micro HUD tag, top-left -->
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-     font-size="16" font-weight="800" fill="#ff7a5c">
-    <text x="32" y="214">&gt;_</text>
+     font-size="9" font-weight="700" letter-spacing="1.2">
+    <text x="20" y="28" fill="#ff2d95" opacity="0.85">ROOT@</text>
+    <rect x="55" y="20" width="6" height="10" fill="#39ff14">
+      <animate attributeName="opacity" values="1;0.1;1" dur="0.85s" repeatCount="indefinite"/>
+    </rect>
   </g>
 </svg>
