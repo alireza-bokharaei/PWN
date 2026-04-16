@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" alt="Pentest Agent Suite" width="180"/>
+  <img src="docs/assets/logo.svg" alt="Pentest Agent Suite" width="440"/>
 </p>
 
 <h1 align="center">Pentest Agent Suite for Claude Code</h1>
