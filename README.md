@@ -1,4 +1,22 @@
-# Pentest Agent Suite for Claude Code
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="Pentest Agent Suite" width="180"/>
+</p>
+
+<h1 align="center">Pentest Agent Suite for Claude Code</h1>
+
+<p align="center">
+  <em>A bug-bounty framework for Claude Code — 40 agents, 26 commands, 14 CLI tools, 2 MCP servers.</em>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white" alt="Python 3.10+"/>
+  <img src="https://img.shields.io/badge/Claude-Code-d97757" alt="Claude Code"/>
+  <img src="https://img.shields.io/badge/MCP-servers%20%C3%97%202-2ea043" alt="MCP servers"/>
+  <img src="https://img.shields.io/badge/agents-40-8957e5" alt="40 agents"/>
+  <img src="https://img.shields.io/badge/payloads-325%20lines-f85149" alt="Payloads"/>
+</p>
+
+---
 
 **139 files · 22,285 lines · 40 agents · 26 commands · 14 CLI tools · 5 skills · 2 MCP servers (16 platforms + writeup search) · 325 payload lines**
 
