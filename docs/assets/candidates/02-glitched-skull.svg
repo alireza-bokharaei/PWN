@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Glitched Skull">
+  <title>02 — Glitched Skull</title>
+  <defs>
+    <linearGradient id="skullFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0f0ff"/>
+      <stop offset="1" stop-color="#9aa8c4"/>
+    </linearGradient>
+    <pattern id="scan2" width="3" height="3" patternUnits="userSpaceOnUse">
+      <rect width="3" height="1" fill="#000" fill-opacity="0.25"/>
+    </pattern>
+    <symbol id="skull" overflow="visible">
+      <!-- Pixelated skull silhouette, 11 cols x 10 rows, 12px pixels -->
+      <g shape-rendering="crispEdges">
+        <!-- row 0: top -->
+        <rect x="36"  y="0"   width="60" height="12"/>
+        <!-- row 1 -->
+        <rect x="24"  y="12"  width="84" height="12"/>
+        <!-- row 2 -->
+        <rect x="12"  y="24"  width="108" height="12"/>
+        <!-- row 3: start eye sockets -->
+        <rect x="12"  y="36"  width="24" height="12"/>
+        <rect x="60"  y="36"  width="12" height="12"/>
+        <rect x="96"  y="36"  width="24" height="12"/>
+        <!-- row 4: eye sockets deeper -->
+        <rect x="12"  y="48"  width="24" height="12"/>
+        <rect x="60"  y="48"  width="12" height="12"/>
+        <rect x="96"  y="48"  width="24" height="12"/>
+        <!-- row 5: nose + bridge -->
+        <rect x="12"  y="60"  width="108" height="12"/>
+        <!-- row 6: triangular nose gap -->
+        <rect x="12"  y="72"  width="48" height="12"/>
+        <rect x="72"  y="72"  width="48" height="12"/>
+        <!-- row 7: jaw start -->
+        <rect x="24"  y="84"  width="84" height="12"/>
+        <!-- row 8: teeth -->
+        <rect x="24"  y="96"  width="12" height="12"/>
+        <rect x="48"  y="96"  width="12" height="12"/>
+        <rect x="72"  y="96"  width="12" height="12"/>
+        <rect x="96"  y="96"  width="12" height="12"/>
+        <!-- row 9: chin -->
+        <rect x="36"  y="108" width="60" height="12"/>
+      </g>
+    </symbol>
+  </defs>
+  <rect x="6" y="6" width="228" height="228" rx="24" ry="24" fill="#0a0a12"/>
+  <!-- scan sweep -->
+  <rect x="6" y="90" width="228" height="3" fill="#39ff14" opacity="0.35"/>
+
+  <g transform="translate(54 55)">
+    <use href="#skull" x="-5" y="2" fill="#00e5ff" opacity="0.85"/>
+    <use href="#skull" x="5"  y="-2" fill="#ff2d95" opacity="0.85"/>
+    <use href="#skull" fill="url(#skullFill)"/>
+  </g>
+
+  <!-- crosshair dots in eye sockets -->
+  <g fill="#39ff14">
+    <rect x="72"  y="108" width="6" height="6"/>
+    <rect x="156" y="108" width="6" height="6"/>
+  </g>
+
+  <rect x="6" y="6" width="228" height="228" rx="24" ry="24" fill="url(#scan2)"/>
+
+  <g font-family="ui-monospace, Menlo, monospace" font-weight="800">
+    <text x="20" y="28" font-size="9" letter-spacing="1.5" fill="#ff2d95">PWN.SH</text>
+    <text x="188" y="224" font-size="13" fill="#39ff14">&gt;_</text>
+  </g>
+</svg>

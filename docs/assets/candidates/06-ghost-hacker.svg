@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Pac-Man Ghost Hacker">
+  <title>06 — Ghost Hacker (retro gaming + cyber)</title>
+  <defs>
+    <linearGradient id="ghostFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a45bff"/>
+      <stop offset="1" stop-color="#ff2d95"/>
+    </linearGradient>
+    <pattern id="binary" width="40" height="14" patternUnits="userSpaceOnUse">
+      <text x="0" y="11" font-family="ui-monospace, Menlo, monospace"
+            font-size="11" fill="#fff" fill-opacity="0.25">10110 01101</text>
+    </pattern>
+    <clipPath id="ghostClip">
+      <path d="M50 120 Q50 58 120 58 Q190 58 190 120 L190 198
+               L172 184 L154 198 L136 184 L120 198 L104 184 L86 198 L68 184 L50 198 Z"/>
+    </clipPath>
+  </defs>
+
+  <rect x="6" y="6" width="228" height="228" rx="24" ry="24" fill="#0a0316"/>
+
+  <!-- pellets floating -->
+  <g fill="#ffd75c">
+    <circle cx="32"  cy="40"  r="3"/>
+    <circle cx="208" cy="48"  r="3"/>
+    <circle cx="24"  cy="210" r="3"/>
+    <circle cx="214" cy="200" r="3"/>
+  </g>
+
+  <!-- ghost body -->
+  <g>
+    <path d="M50 120 Q50 58 120 58 Q190 58 190 120 L190 198
+             L172 184 L154 198 L136 184 L120 198 L104 184 L86 198 L68 184 L50 198 Z"
+          fill="url(#ghostFill)"/>
+    <!-- binary pattern inside -->
+    <g clip-path="url(#ghostClip)">
+      <rect x="50" y="128" width="140" height="70" fill="url(#binary)"/>
+    </g>
+  </g>
+
+  <!-- hooded eye shadows (hacker hoodie vibe) -->
+  <path d="M50 120 Q120 50 190 120 L190 140 Q120 70 50 140 Z" fill="#0a0316" opacity="0.55"/>
+
+  <!-- eyes (two terminal cursors looking side-eye) -->
+  <g>
+    <rect x="80"  y="110" width="28" height="22" rx="3" fill="#fff"/>
+    <rect x="132" y="110" width="28" height="22" rx="3" fill="#fff"/>
+    <rect x="94"  y="116" width="10" height="12" fill="#00ff88"/>
+    <rect x="146" y="116" width="10" height="12" fill="#00ff88"/>
+    <rect x="94"  y="122" width="10" height="2" fill="#0a0316" opacity="0.4"/>
+    <rect x="146" y="122" width="10" height="2" fill="#0a0316" opacity="0.4"/>
+  </g>
+
+  <!-- tiny teeth/mouth -->
+  <rect x="104" y="150" width="4" height="8" fill="#fff"/>
+  <rect x="116" y="150" width="4" height="8" fill="#fff"/>
+  <rect x="128" y="150" width="4" height="8" fill="#fff"/>
+
+  <!-- tag -->
+  <g font-family="ui-monospace, Menlo, monospace" font-weight="800">
+    <text x="120" y="38" text-anchor="middle" font-size="10" letter-spacing="4" fill="#ffd75c">PLAYER_2</text>
+  </g>
+</svg>

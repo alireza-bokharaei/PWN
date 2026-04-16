@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Glitched Pixel Invader">
+  <title>01 — Glitched Pixel Invader</title>
+  <defs>
+    <linearGradient id="neon1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"    stop-color="#ff2d95"/>
+      <stop offset="0.55" stop-color="#ff5e3a"/>
+      <stop offset="1"    stop-color="#ffd75c"/>
+    </linearGradient>
+    <pattern id="scan1" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="1" fill="#000" fill-opacity="0.18"/>
+    </pattern>
+    <symbol id="invader1" overflow="visible">
+      <g shape-rendering="crispEdges">
+        <rect x="28"  y="0"   width="14" height="14"/>
+        <rect x="112" y="0"   width="14" height="14"/>
+        <rect x="42"  y="14"  width="14" height="14"/>
+        <rect x="98"  y="14"  width="14" height="14"/>
+        <rect x="28"  y="28"  width="98" height="14"/>
+        <rect x="14"  y="42"  width="28" height="14"/>
+        <rect x="56"  y="42"  width="42" height="14"/>
+        <rect x="112" y="42"  width="28" height="14"/>
+        <rect x="0"   y="56"  width="154" height="14"/>
+        <rect x="0"   y="70"  width="14" height="14"/>
+        <rect x="28"  y="70"  width="98" height="14"/>
+        <rect x="140" y="70"  width="14" height="14"/>
+        <rect x="0"   y="84"  width="14" height="14"/>
+        <rect x="28"  y="84"  width="14" height="14"/>
+        <rect x="112" y="84"  width="14" height="14"/>
+        <rect x="140" y="84"  width="14" height="14"/>
+        <rect x="42"  y="98"  width="28" height="14"/>
+        <rect x="84"  y="98"  width="28" height="14"/>
+      </g>
+    </symbol>
+  </defs>
+  <rect x="6" y="6" width="228" height="228" rx="24" ry="24" fill="#0d1117" fill-opacity="0.92"/>
+  <g transform="translate(43 64)">
+    <use href="#invader1" x="-5" y="2" fill="#00e5ff" opacity="0.9"/>
+    <use href="#invader1" x="5"  y="-2" fill="#ff2d95" opacity="0.9"/>
+    <use href="#invader1" fill="url(#neon1)"/>
+  </g>
+  <rect x="6" y="6" width="228" height="228" rx="24" ry="24" fill="url(#scan1)"/>
+  <g font-family="ui-monospace, Menlo, monospace" font-size="13" font-weight="800">
+    <text x="184" y="222" fill="#00e5ff" opacity="0.9">&gt;_</text>
+  </g>
+  <g font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="700" letter-spacing="1.2">
+    <text x="20" y="28" fill="#ff2d95" opacity="0.85">ROOT@</text>
+  </g>
+</svg>
