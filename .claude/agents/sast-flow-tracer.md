@@ -72,6 +72,22 @@ When a function call crosses file boundaries:
 
 You MUST read macro definitions. A macro like `SEQ_LEQ(a, b)` might expand to `((int)((a) - (b)) <= 0)` which has signed overflow implications. Grep for `#define <macro_name>` in header files.
 
+## PHP-Specific Tracing Notes
+
+PHP has no static types and aggressive type coercion, which changes how you trace:
+
+- **Superglobals are always tainted.** `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE`, `$_FILES`, `$_SERVER`, `$_ENV`, `php://input` are the roots of every taint chain. Never treat them as validated unless a specific check is on THIS request's data.
+- **`$_SESSION` is second-order tainted.** If any prior request wrote `$_POST['x']` into `$_SESSION['y']`, then `$_SESSION['y']` is tainted for all subsequent requests. Grep the whole project for `$_SESSION['y'] =` to find writers.
+- **Database reads are second-order tainted.** `SELECT ... FROM users WHERE id = $id` returning `name` → `echo $row['name']` is stored-XSS if `name` was ever populated from user input without escaping. Grep for `INSERT`/`UPDATE` that write to that column.
+- **Track variable renames across assignment, array unpacking, and extract().** `extract($_POST)` creates `$username`, `$password`, etc. from keys — every key in the assoc array becomes a local variable, all tainted. This is a notorious footgun — always flag `extract()` on any user-controlled array.
+- **Include/require merges scopes.** `include 'config.php'` — any var set in the caller is visible inside the included file and vice versa. Follow the include to see if it reads/writes the variable.
+- **Magic methods run on deserialize.** When `unserialize($x)` runs, PHP invokes `__wakeup()`, `__destruct()` on reconstructed objects, and `__toString()` when the object is coerced to string later. A flow from `$_POST` → `unserialize()` reaches EVERY `__wakeup`/`__destruct`/`__toString` in every autoloadable class — those are all dangerous operations for that flow. Grep for `function __wakeup`, `function __destruct`, `function __toString` across the project and any vendored libs.
+- **Phar triggers unserialize.** Any file op with attacker-controlled path that reaches `phar://` stream wrapper triggers full deserialization of Phar metadata. `file_exists($user_path)`, `is_file($user_path)`, `fopen`, `include` — all of them. PHP 8+ made this safer but not fully gone.
+- **Stream wrapper chains.** `file_get_contents('php://filter/convert.base64-decode/resource=data://text/plain,<b64>')` decodes attacker-provided data. Track filter wrapper chains.
+- **Framework routing.** For Laravel/Symfony, a URL like `/user/{id}` has `$id` injected as a controller argument. Treat controller method parameters as entry points when they come from the route/request binding.
+- **Composer autoload expands the gadget class pool.** Read `composer.json` → note all loaded vendor libs. Any class in `vendor/` with `__wakeup`/`__destruct` is a potential POP gadget.
+- **No macros, but include cascades and dynamic method calls matter.** `$obj->$method($arg)` — `$method` could be any method name. If `$method` comes from input, the caller picks the callee. `call_user_func([$obj, $method], $arg)` is equivalent.
+
 ## Output
 
 Write to `sast-work/<file_hash>-flows.json`:

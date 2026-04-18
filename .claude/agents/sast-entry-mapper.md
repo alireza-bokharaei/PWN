@@ -33,6 +33,23 @@ Read the assigned source file and identify every point where data from outside t
 - **Java**: `HttpServletRequest` params, `ObjectInputStream.readObject()`, JNDI lookups
 - **Python**: `request.args`, `sys.stdin`, `pickle.loads()` input, `eval()` input
 - **Go**: `http.Request` fields, `io.Reader` implementations, CGo pointer args
+- **PHP** — ALL of these are tainted by default:
+  - **Superglobals**: `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE`, `$_FILES`, `$_SERVER` (note: `$_SERVER['HTTP_*']` and `$_SERVER['PHP_SELF']`/`QUERY_STRING`/`REQUEST_URI` are attacker-controlled; `$_SERVER['REMOTE_ADDR']` is semi-trusted)
+  - **Raw body**: `file_get_contents('php://input')`, `fopen('php://input')`, `$HTTP_RAW_POST_DATA`
+  - **Session**: `$_SESSION[...]` — tainted if any prior request wrote user input into it (second-order)
+  - **Env**: `$_ENV[...]`, `getenv(...)` — tainted in web contexts if set from request headers
+  - **Framework request objects** (treat as direct input):
+    - Laravel: `$request->input()`, `$request->get()`, `$request->all()`, `$request->only()`, `$request->query()`, `$request->json()`, `$request->header()`, `$request->cookie()`, `$request->file()`, `request()->...`, route parameters (`$id` in `Route::get('/u/{id}', fn($id)=>...)`)
+    - Symfony: `$request->get()`, `$request->query->get()`, `$request->request->get()`, `$request->headers->get()`, `$request->files->get()`, `ParamConverter` bound entities
+    - CodeIgniter: `$this->input->get()`, `$this->input->post()`, `$this->input->cookie()`, `$this->input->server()`
+    - WordPress: `$_REQUEST` in `admin-ajax.php` handlers, `$_POST` in `wp_ajax_*` callbacks, shortcode/hook callback args
+    - Drupal: `\Drupal::request()->query->get()`, `Drupal::request()->request->get()`, form state values
+    - Yii: `Yii::$app->request->get()`, `$this->request->post()`
+  - **Database-sourced taint (second-order)**: Any `SELECT` that returns data originally written from a superglobal (stored XSS/SQLi). Mark as `indirect` and name the write-path function if visible.
+  - **File upload metadata**: `$_FILES['x']['name']` (attacker-chosen filename — never trust extension from this), `$_FILES['x']['type']` (client-provided MIME — forgeable), `$_FILES['x']['tmp_name']` (trusted), `$_FILES['x']['size']` (trusted)
+  - **Deserialization surface**: Any call to `unserialize(...)` or any endpoint accepting a `phar://` URL in any file op is an entry point for POP-chain attacks — track classes with `__wakeup`/`__destruct`/`__toString`/`__call`.
+
+  PHP note on "trusted" values: **nothing from the client is trusted**. `$_SERVER['HTTP_HOST']` is attacker-controlled unless a reverse proxy strips it. `$_SERVER['SERVER_NAME']` depends on `UseCanonicalName` in Apache. When in doubt, mark as tainted.
 
 ## For Each Entry Point, Record
 

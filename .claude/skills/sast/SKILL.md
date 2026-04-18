@@ -1,6 +1,6 @@
 ---
 name: sast
-description: "Source code vulnerability hunting (SAST). Decomposes analysis into specialized passes: map entry points, map dangerous ops, trace flows, find gaps, adversarial validation, exploit. Usage: /sast <repo_path> [--lang c|cpp|rust|java|python|go] [--min-score 4] [--max-files 30] [--skip-static] [--best-of N]"
+description: "Source code vulnerability hunting (SAST). Decomposes analysis into specialized passes: map entry points, map dangerous ops, trace flows, find gaps, adversarial validation, exploit. Usage: /sast <repo_path> [--lang c|cpp|rust|java|python|go|php] [--min-score 4] [--max-files 30] [--skip-static] [--best-of N]"
 disable-model-invocation: true
 ---
 Source code hunt on: $ARGUMENTS
@@ -32,15 +32,15 @@ The synthesis happens through the PIPELINE, not inside one agent's head.
 2. `ls <repo_path>/`
 3. Auto-detect language:
    ```bash
-   find <repo_path> -name '*.c' -o -name '*.cpp' -o -name '*.h' -o -name '*.rs' -o -name '*.java' -o -name '*.py' -o -name '*.go' | head -20
+   find <repo_path> \( -name '*.c' -o -name '*.cpp' -o -name '*.h' -o -name '*.rs' -o -name '*.java' -o -name '*.py' -o -name '*.go' -o -name '*.php' -o -name '*.phtml' -o -name '*.inc' \) | head -20
    ```
-4. Check build: `ls <repo_path>/{Makefile,CMakeLists.txt,Cargo.toml,pom.xml,go.mod} 2>/dev/null`
+4. Check build: `ls <repo_path>/{Makefile,CMakeLists.txt,Cargo.toml,pom.xml,go.mod,composer.json} 2>/dev/null`
 5. Brain: `python3 tools/brain.py brief sast-<repo_name>`
 6. Create output dirs: `mkdir -p findings/sast poc/sast/exploits sast-work/`
 
 ## Phase 1: Build + Static Analysis
 
-### 1a: Build with sanitizers (best-effort)
+### 1a: Build with sanitizers (best-effort, C/C++/Rust/Go only)
 ```bash
 cd <repo_path>
 export CC="gcc" CFLAGS="-fsanitize=address,undefined -g -O1 -fno-omit-frame-pointer"
@@ -48,11 +48,19 @@ export CXX="g++" CXXFLAGS="$CFLAGS"
 ```
 If build fails → log and continue. Code review still works.
 
+**Skip 1a for PHP/Python/Java** — no native sanitizers. For PHP, ensure `php --version` works and, if `composer.json` exists, run `composer install --no-dev` best-effort for autoload/deps.
+
 ### 1b: Static analysis (unless --skip-static)
 Run available tools and collect warnings:
 ```bash
+# C/C++
 cppcheck --enable=all --xml <repo_path> 2> sast-work/cppcheck.xml
+# Universal
 semgrep --config auto <repo_path> -o sast-work/semgrep.json --json
+# PHP (run these when --lang php or .php files detected)
+semgrep --config p/php --config p/security-audit <repo_path> -o sast-work/semgrep-php.json --json
+psalm --taint-analysis --output-format=json <repo_path> > sast-work/psalm.json 2>/dev/null || true
+phpstan analyse --level=max --error-format=json <repo_path> > sast-work/phpstan.json 2>/dev/null || true
 ```
 Parse into `sast-work/static-warnings.json`.
 These feed into Phase 3d as additional candidates.
@@ -99,7 +107,7 @@ Dispatch `sast-devils-advocate` agent (model: sonnet):
 For each survivor:
 Dispatch `sast-hunter` agent (model: sonnet) in focused mode:
 - Receives the specific candidate with full context
-- Writes PoC, runs with ASan
+- Writes PoC, runs with ASan (C/C++/Rust/Go) OR PHP runtime/HTTP request (PHP) OR interpreter (Python/Java)
 - Verdict: CONFIRMED / REJECTED
 
 ### Best-of-N (if --best-of > 1)

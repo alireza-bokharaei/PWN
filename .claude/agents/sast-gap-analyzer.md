@@ -69,6 +69,36 @@ The check exists on the normal path but an error/cleanup path skips it.
 - Error return that doesn't clean up state
 - Fallthrough in switch/case that bypasses validation
 
+### 8. PHP-specific gap patterns
+
+When analyzing PHP flows, these patterns produce most real bugs:
+
+- **Loose comparison on secrets**: `if ($_GET['token'] == $real_token)`. If `$real_token` starts with `0e` followed by digits (e.g., `0e462097431906509019562988736854`), any other `"0e[digits]"` input compares equal (both parsed as `0 * 10^N`). `hash('md5', ...)` and `sha1(...)` occasionally produce such strings. Use `hash_equals` / `===`.
+- **`is_numeric` as security check**: allows `1e5`, `0x1A`, `+1`, `-1`, whitespace, `0b101` — NOT what you want for "positive integer only". `ctype_digit` is stricter but rejects negative numbers and `0` (returns true for `"0"` though). Best: `filter_var($x, FILTER_VALIDATE_INT)` with options.
+- **`in_array` loose mode**: `in_array("1abc", [1, 2, 3])` is TRUE (string `"1abc"` casts to int `1`). Always use the 3rd arg `true` for strict.
+- **`strcmp` with array (PHP < 8)**: `strcmp($_GET['p'], $secret)` — if attacker sends `?p[]=1`, strcmp receives array, returns NULL, `NULL == 0` → "passed". PHP 8+ throws TypeError instead.
+- **`preg_match` return check**: `preg_match(...)` returns `false` on error, `0` on no match, `1` on match. `if (preg_match(...) == false)` fails to distinguish no-match from error — but the real gap is `if (!preg_match(...))` treats error AND no-match the same. Use `=== false` for error, `=== 0` for no match.
+- **`substr($x, -N) == ".php"` extension check**: bypassed with `shell.php.jpg` (whitelist bypass) or with double-extension if the server is mis-configured. Always check via `pathinfo($x, PATHINFO_EXTENSION)` and normalize.
+- **`pathinfo` vs `basename` mismatch**: `basename("foo/../bar.php")` returns `"bar.php"` — `..` is stripped. But `file_get_contents("uploads/" . $name)` is still traversable if `$name` itself contains `..`. Check ordering: normalize BEFORE concat, then check prefix with `realpath`.
+- **Null-byte truncation** (PHP < 5.3.4): `include("/var/www/" . $_GET['p'] . ".php")` with `?p=../../etc/passwd%00` truncates at the null and includes passwd. Patched in modern PHP but custom code using `fopen` on filtered filesystems can still be affected.
+- **Path traversal via stream wrappers**: `include("php://filter/resource=" . $file)` — `$file` controls the resource. Attacker supplies `php://filter/convert.base64-decode/resource=data://text/plain,<base64-php-code>` to execute arbitrary PHP.
+- **URL allowlist via `strpos`**: `if (strpos($url, 'https://allowed.com') === 0)`. Bypass with `https://allowed.com@evil.com` (userinfo), `https://allowed.com.evil.com` (prefix match), or `https://allowed.commm` (suffix match). Use parsed host comparison.
+- **`filter_var(..., FILTER_VALIDATE_URL)` bypass**: accepts `http://allowed.com@evil.com` as valid URL (RFC-compliant), SSRF chains then resolve evil.com. Always parse, extract host, compare allowlist.
+- **`parse_url` with missing key**: if `parse_url($url, PHP_URL_HOST)` returns `null` for malformed URLs, and code treats null as "same origin" → bypass.
+- **`SELECT * FROM t WHERE id=$id`** where `$id` is cast to int via `(int)$_GET['id']` AT USE SITE but also written earlier into a log via `INSERT INTO log (url) VALUES ('$_SERVER[REQUEST_URI]')` — second-order SQLi possible via URI manipulation. Check EVERY place the column gets written.
+- **Prepared statement with concatenated identifier**: `$pdo->prepare("SELECT * FROM $table WHERE id = ?")` — `$table` is concatenated; prepared statements don't protect table/column names. Allowlist identifiers.
+- **Charset mismatch in `mysqli_real_escape_string`**: if client sends data as GBK but connection is declared latin1, multibyte chars like `0xBF5C` can escape `'`. Set charset with `mysqli_set_charset($conn, 'utf8mb4')` BEFORE any escaping — connection, not session.
+- **`escapeshellcmd` vs `escapeshellarg`**: `escapeshellcmd(system("ls $dir"))` where `$dir = "; cat /etc/passwd"` — escapes `;` and `|` but NOT `-`. Attacker uses `--flag=value` injection for utilities that accept flags anywhere. `escapeshellarg` on each arg is safer.
+- **Deserialize with magic method gadget**: flow reaches `unserialize($user)` → any autoloaded class with `__destruct`/`__wakeup` runs. Check if any class performs file ops, SQL, eval in those magic methods. `phpggc` library enumerates known gadget chains.
+- **Phar metadata deserialization**: `file_exists($user_path)`, `filesize($user_path)`, `fopen($user_path)` all trigger unserialize of Phar metadata if path starts with `phar://`. Any file op with user path is a deserialize sink indirectly.
+- **Mass assignment**: `$user->fill($_POST)` without `$fillable` defined, or with `$guarded = []`, lets attacker set `is_admin=1`, `role=admin`, etc. Find the Eloquent model class and check `$fillable`/`$guarded`.
+- **Open redirect via `header('Location: ' . $_GET['next'])`** — even "starts with `/`" check is bypassed with `//evil.com` (protocol-relative) or `/\evil.com` (backslash on some browsers). Must validate as path, not URL.
+- **CRLF injection**: `header("Set-Cookie: pref=" . $_GET['pref'])` with `?pref=a%0d%0aSet-Cookie:session=evil` splits response. PHP's `header()` blocks `\r\n` since 5.1.2, but `setcookie`'s name/value is the risk.
+- **Blade `{!! $x !!}` or Twig `{{ x|raw }}` on user data** — bypasses auto-escape.
+- **SSTI via Twig `Twig\Environment::createTemplate($user)`, Smarty `$smarty->display("string:$user")`** — full RCE via template engine.
+- **Password hash timing leak**: `if ($input_hash == $db_hash)` leaks char-by-char on short-circuit — use `hash_equals`.
+- **Session fixation**: `session_id($_GET['sess']); session_start();` accepts attacker-supplied session id.
+
 ## Process
 
 For each flow in `flows.json`:

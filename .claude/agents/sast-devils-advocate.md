@@ -88,6 +88,23 @@ If you have access to the codebase's existing CI warnings:
 
 **If intentionally suppressed with correct reasoning → KILLED: intentional design (see comment at line N)**
 
+### 9. PHP-specific disproval checks
+
+When the candidate is PHP, also run:
+
+- **Framework middleware**: Does the route have `auth`/`verified`/`signed`/`throttle`/`csrf` middleware in Laravel's `routes/*.php` or `Kernel.php`? In Symfony `security.yaml`? WordPress `check_ajax_referer` / `current_user_can`? If so, is the flow reachable without auth?
+- **`disable_functions` in php.ini**: Check `php.ini`/`.htaccess` for `disable_functions = ...`. If `system`, `exec`, etc. are disabled, a `system($user)` finding is weaker — still check if `disable_functions` applies to this SAPI (CLI vs FPM often differ).
+- **`open_basedir` restriction**: does `php.ini` set `open_basedir`? If yes, LFI scope is constrained.
+- **Prepared statement verification**: The candidate claims SQLi but you see `$pdo->prepare(...)` — read the ACTUAL call. Is the user input in the placeholder (`?`/`:name`)? Or is it concatenated INTO the query string (identifier or part of the literal)? Only concatenation into the query string is vulnerable; true bound params are safe.
+- **Sanitizer presence**: Grep for `htmlspecialchars`, `htmlentities`, `strip_tags`, `filter_var(..., FILTER_SANITIZE_*)`, `addslashes`, `mysqli_real_escape_string`, `escapeshellarg`, `basename`, `realpath` on the tainted variable. If applied with correct flags before the sink, the finding may be mitigated. Verify: flags (ENT_QUOTES), encoding (UTF-8), context-correctness.
+- **Input filter via Laravel request validation**: `$request->validate(['id' => 'integer'])`, `FormRequest::rules()`. If the field is validated to a safe type before reaching the sink, downgrade or kill.
+- **`$fillable` / `$guarded` on Eloquent**: Mass-assignment candidate claims attacker sets `is_admin`. Check the model: is `is_admin` in `$fillable`? Is `$guarded` set to exclude it? If protected → killed.
+- **Type-juggling `==` → strict `===`**: If the candidate claims `==` is exploitable, verify the comparison is actually `==` not `===`. Read the exact line.
+- **PHP version constraints**: Candidate uses `assert($user_string)` exec — verify PHP version is < 8.0 (after 8.0 assert with string was deprecated/removed). Check `composer.json` `require.php` constraint or `php -v`.
+- **Autoload reachability for unserialize gadgets**: Candidate claims `unserialize($user)` → POP chain via class `X`. Verify class `X` is actually autoloadable from this context. If it's in a `dev-only` Composer autoload block and the target is production → downgrade.
+- **Modern PHP hardening**: `libxml_disable_entity_loader` default changed in PHP 8.0, `phar://` unserialize was hardened, null-byte truncation was fixed in 5.3.4. Verify the version actually has the bug.
+- **WAF/CDN context**: Note if Cloudflare/Imperva is in front — it doesn't kill findings but affects exploit reliability (payload encoding, etc.).
+
 ## Output
 
 ```json

@@ -35,17 +35,42 @@ You rank source files by their likelihood of containing exploitable vulnerabilit
 
 **Go** — Score UP: `unsafe.Pointer`, `reflect`, CGo, manual slice header manipulation
 
+**PHP** — Score UP (in priority order):
+- Code exec: `eval(`, `assert(` with string arg, `create_function(`, `preg_replace(...,/e` flag, backticks `` `$var` ``
+- Deserialization: `unserialize(`, `phar://` stream wrapper, `__wakeup`/`__destruct`/`__toString` magic methods on classes reachable from unserialize
+- File inclusion: `include($var)`, `include_once($var)`, `require($var)`, `require_once($var)` — any dynamic path
+- Command exec: `system(`, `exec(`, `passthru(`, `shell_exec(`, `popen(`, `proc_open(`, `pcntl_exec(`
+- SQL: raw concatenation into `mysql_query`/`mysqli_query`/`pg_query`/`$pdo->query`/`$pdo->exec` (no `prepare`/bindParam)
+- File ops with user paths: `file_get_contents($var)`, `fopen($var)`, `file_put_contents($var, ...)`, `move_uploaded_file`, `copy`, `unlink`
+- SSRF: `curl_exec`, `file_get_contents("http...")`, `fsockopen`, `stream_socket_client` with user-controlled URL
+- LDAP/XPath/XML: `ldap_search`, `simplexml_load_string` (XXE if LIBXML_NOENT), `DOMDocument::loadXML`, `xpath()` with concat
+- Auth/crypto: `md5`/`sha1` for passwords, `==` comparison on hashes (timing + type juggling), `hash_equals` missing
+- Output: `echo $var`/`print $var`/`<?= $var` without escaping → XSS; `header("Location: $var")` → open redirect / response splitting
+- Type juggling hotspots: `==` / `in_array($x, $arr)` without strict mode, `is_numeric($var)` as a security check
+- File upload handlers: any file that reads `$_FILES[`
+
+Entry-point files (direct HTTP handlers) = score 4 minimum: files under `public/`, `web/`, `www/`, `htdocs/`, route controllers, `index.php`, files matching `*Controller.php`, `*Action.php`, `api/*.php`.
+
+Framework-specific boosts:
+- Laravel: `Eloquent::raw()`, `DB::raw()`, `DB::select($raw)`, `@php` in Blade, `Blade::directive`, Artisan commands taking `--`-args
+- Symfony: `$request->get()` flowing to DQL concat, `Twig\Environment::createTemplate($user)` (SSTI)
+- WordPress: `$wpdb->query("...")` without `prepare()`, `add_action` callbacks reading `$_REQUEST`, nonce-less admin_post handlers
+- CodeIgniter: `$this->db->query($raw)`, `$this->load->view($user)` with dynamic path
+- Drupal: `db_query($raw)`, `Render Array` with `#markup` from user input
+
 ## Staleness Bonus
 
 Check `git log --format='%ai' -1 -- <file>`. Files untouched 2+ years in active repos get +1 (capped at 5).
 
 ## Process
 
-1. List source files: `find <repo> -name '*.c' -o -name '*.cpp' ...`
-2. Skip files < 20 lines
+1. List source files: `find <repo> \( -name '*.c' -o -name '*.cpp' -o -name '*.rs' -o -name '*.java' -o -name '*.py' -o -name '*.go' -o -name '*.php' -o -name '*.phtml' -o -name '*.inc' \) -not -path '*/vendor/*' -not -path '*/node_modules/*' -not -path '*/.git/*'`
+2. Skip files < 20 lines (but: PHP entry points like `index.php` may be tiny bootstrappers — score them 4+ if they include other files with user input)
 3. Read each file (head -200 for large files), score based on content
 4. Check git age for staleness
 5. Sort by score descending
+
+**PHP vendor exclusion**: skip `vendor/` unless the target project IS a Composer library. Third-party deps are out of scope for source audits of application code.
 
 ## Output
 
