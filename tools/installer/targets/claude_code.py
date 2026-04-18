@@ -72,9 +72,14 @@ class ClaudeCode(Target):
             self._write_text(dest, text, ctx, result)
 
     def _install_commands(self, ctx, result, base: Path) -> None:
-        target_dir = base / "commands"
+        # Post-April-2026 Claude Code: commands and skills are unified.
+        # Write as .claude/skills/<name>/SKILL.md (preferred modern form),
+        # preserving the source's frontmatter (including
+        # disable-model-invocation so the model doesn't auto-invoke a
+        # user-only slash command).
+        skills_dir = base / "skills"
         for cmd in ctx.sources.commands:
-            dest = target_dir / f"{cmd.name}.md"
+            dest = skills_dir / cmd.name / "SKILL.md"
             if cmd.source_path is not None:
                 text = cmd.source_path.read_text(encoding="utf-8")
             else:

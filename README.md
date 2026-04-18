@@ -52,7 +52,7 @@ uvx pentest-agents install --targets all --scope project
 
 | Target | Agents | Commands | Rules | MCP | Scopes |
 |---|---|---|---|---|---|
-| **Claude Code** | native `.claude/agents/*.md` | `.claude/commands/*.md` | `CLAUDE.md` | `.mcp.json` / `~/.claude.json` | global + project |
+| **Claude Code** | native `.claude/agents/*.md` | `.claude/skills/<name>/SKILL.md` | `CLAUDE.md` | `.mcp.json` / `~/.claude.json` | global + project |
 | **OpenAI Codex** | native `.codex/agents/*.toml` | `.codex/commands/*.md` | `AGENTS.md` | `[mcp_servers.*]` in `config.toml` | global + project |
 | **Google Gemini** | native `.gemini/agents/*.md` | TOML in `.gemini/commands/` | `GEMINI.md` | `mcpServers` in `settings.json` | global + project |
 | **Cursor** | → Skills | → Skills | `.cursor/rules/*.mdc` + `AGENTS.md` | `.cursor/mcp.json` | global + project |

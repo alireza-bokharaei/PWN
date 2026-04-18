@@ -104,6 +104,9 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
     for stale in (
         workspace / "tools" / "installer",
         workspace / "docs" / "assets",
+        # Commands were migrated to skills in 2026-04 — remove the old dir
+        # on workspaces scaffolded before the migration.
+        workspace / ".claude" / "commands",
     ):
         if stale.exists() and stale.is_dir():
             shutil.rmtree(stale)
@@ -115,12 +118,13 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
     if agents_src.exists():
         shutil.copytree(agents_src, agents_dst, dirs_exist_ok=True)
 
-    # Copy commands (overwrite)
-    commands_src = suite_dir / ".claude" / "commands"
-    commands_dst = workspace / ".claude" / "commands"
-    commands_dst.mkdir(parents=True, exist_ok=True)
-    if commands_src.exists():
-        shutil.copytree(commands_src, commands_dst, dirs_exist_ok=True)
+    # Copy Claude Code skills (overwrite) — these are what used to live in
+    # .claude/commands/ pre-April-2026 plus any native skills.
+    claude_skills_src = suite_dir / ".claude" / "skills"
+    claude_skills_dst = workspace / ".claude" / "skills"
+    claude_skills_dst.mkdir(parents=True, exist_ok=True)
+    if claude_skills_src.exists():
+        shutil.copytree(claude_skills_src, claude_skills_dst, dirs_exist_ok=True)
 
     # Copy CLI tools (overwrite) — exclude the installer package and its tests
     tools_src = suite_dir / "tools"
@@ -148,7 +152,8 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
                 dirs_exist_ok=True, ignore=ignore,
             )
 
-    # Write settings.json with absolute paths
+    # Write .claude/settings.json with absolute paths (hooks + statusline;
+    # MCP servers now live in .mcp.json per current Claude Code docs).
     settings_src = suite_dir / ".claude" / "settings.json"
     settings_dst = workspace / ".claude" / "settings.json"
     if settings_src.exists():
@@ -167,16 +172,6 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
             except:
                 pass
 
-        # Fix paths to absolute
-        mcp_server_script = workspace / "mcp-bounty-server" / "server.py"
-        if "mcpServers" in settings and "bounty-platforms" in settings["mcpServers"]:
-            settings["mcpServers"]["bounty-platforms"]["args"] = [str(mcp_server_script)]
-
-        # Fix writeup-search MCP path
-        writeup_server_script = workspace / "mcp-writeup-server" / "server.py"
-        if "mcpServers" in settings and "writeup-search" in settings["mcpServers"]:
-            settings["mcpServers"]["writeup-search"]["args"] = [str(writeup_server_script)]
-
         statusline_script = workspace / "tools" / "pentest-statusline.sh"
         if "statusLine" in settings:
             settings["statusLine"]["command"] = f"bash {statusline_script}"
@@ -192,6 +187,20 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
 
         settings_dst.write_text(_json.dumps(settings, indent=2) + "\n")
 
+    # Write .mcp.json with absolute paths (project-scope MCP config — the
+    # current Claude Code spec; read by any project-scope MCP-aware client).
+    mcp_src = suite_dir / ".mcp.json"
+    mcp_dst = workspace / ".mcp.json"
+    if mcp_src.exists():
+        mcp = _json.loads(mcp_src.read_text())
+        for name, script in (
+            ("bounty-platforms", workspace / "mcp-bounty-server" / "server.py"),
+            ("writeup-search",   workspace / "mcp-writeup-server" / "server.py"),
+        ):
+            if name in mcp.get("mcpServers", {}):
+                mcp["mcpServers"][name]["args"] = [str(script)]
+        mcp_dst.write_text(_json.dumps(mcp, indent=2) + "\n")
+
     # Ensure statusline is executable
     statusline_sh = workspace / "tools" / "pentest-statusline.sh"
     if statusline_sh.exists():
@@ -199,9 +208,12 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
 
     # Count what was copied
     agent_count = len(list(agents_dst.glob("*.md"))) if agents_dst.exists() else 0
-    command_count = len(list(commands_dst.glob("*.md"))) if commands_dst.exists() else 0
+    skill_count = (
+        len([d for d in claude_skills_dst.iterdir() if d.is_dir() and (d / "SKILL.md").exists()])
+        if claude_skills_dst.exists() else 0
+    )
     tool_count = len(list((workspace / "tools").glob("*.py"))) + len(list((workspace / "tools").glob("*.sh"))) if (workspace / "tools").exists() else 0
-    return agent_count, command_count, tool_count
+    return agent_count, skill_count, tool_count
 
 
 def _generate_claude_md(workspace: Path, platform: str, program: str, template_type: str, template: dict) -> str:
@@ -286,7 +298,7 @@ def scaffold(platform: str, program: str, template_type: str, base_dir: str = No
 
         # Ensure all directories exist (recreate missing ones)
         dirs = [
-            ".claude/agents", ".claude/commands",
+            ".claude/agents", ".claude/skills",
             ".claude/agent-memory-local/brain/targets",
             ".claude/agent-memory-local/brain/techniques",
             ".claude/agent-memory-local/brain/patterns",
@@ -297,8 +309,8 @@ def scaffold(platform: str, program: str, template_type: str, base_dir: str = No
         for d in dirs:
             (workspace / d).mkdir(parents=True, exist_ok=True)
 
-        # Copy shared suite files (agents, commands, tools, MCP, settings, rules, etc.)
-        agent_count, command_count, tool_count = _copy_shared_files(workspace, suite_dir)
+        # Copy shared suite files (agents, skills, tools, MCP, settings, rules, etc.)
+        agent_count, skill_count, tool_count = _copy_shared_files(workspace, suite_dir)
 
         # Regenerate CLAUDE.md (suite boilerplate — always stays current)
         # Preserve any "## Custom Notes" section from existing file
@@ -343,7 +355,7 @@ def scaffold(platform: str, program: str, template_type: str, base_dir: str = No
                 preserved.append(f)
 
         print(f"\n✅ Workspace updated: {workspace}")
-        print(f"   Updated: {agent_count} agents, {command_count} commands, {tool_count} tools")
+        print(f"   Updated: {agent_count} agents, {skill_count} skills/commands, {tool_count} tools")
         print(f"   Updated: CLAUDE.md, .gitignore, settings.json")
         print(f"   MCP server: {'yes' if (workspace / 'mcp-bounty-server' / 'server.py').exists() else 'no'}")
         print(f"   Statusline: {'yes' if (workspace / 'tools' / 'pentest-statusline.sh').exists() else 'no'}")
@@ -357,7 +369,7 @@ def scaffold(platform: str, program: str, template_type: str, base_dir: str = No
     # Create directory structure
     dirs = [
         ".claude/agents",
-        ".claude/commands",
+        ".claude/skills",
         ".claude/agent-memory-local/brain/targets",
         ".claude/agent-memory-local/brain/techniques",
         ".claude/agent-memory-local/brain/patterns",
@@ -415,11 +427,11 @@ Created: {datetime.now().strftime('%Y-%m-%d')}
     )
 
     # Copy shared suite files
-    agent_count, command_count, tool_count = _copy_shared_files(workspace, suite_dir)
+    agent_count, skill_count, tool_count = _copy_shared_files(workspace, suite_dir)
 
     print(f"✅ Workspace created: {workspace}")
     print(f"   Template: {template_type} ({template['description']})")
-    print(f"   Copied: {agent_count} agents, {command_count} commands, {tool_count} tools")
+    print(f"   Copied: {agent_count} agents, {skill_count} skills/commands, {tool_count} tools")
     print(f"   MCP server: {'yes' if (workspace / 'mcp-bounty-server' / 'server.py').exists() else 'no'}")
     print(f"   Statusline: {'yes' if (workspace / 'tools' / 'pentest-statusline.sh').exists() else 'no'}")
     print(f"\n   Next steps:")

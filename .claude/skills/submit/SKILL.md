@@ -1,0 +1,21 @@
+---
+name: submit
+description: "Draft and submit a vulnerability report to the bug bounty platform. Reads scope.yaml for platform/program, uses brain + findings for content. Always drafts first for review."
+disable-model-invocation: true
+---
+Prepare and submit a report for finding: $ARGUMENTS
+
+Workflow:
+1. Read `scope.yaml` to determine the platform and program handle.
+2. Read the finding details from brain/findings/poc directory matching "$ARGUMENTS".
+3. Use MCP tool `draft_report` to create a platform-formatted draft:
+   - Format title as: `[Vuln Type] in [Component] allows [Impact] via [Vector]`
+   - Include CVSS vector string (CVSS 3.1 for HackerOne, CVSS 4.0 for all others)
+   - Map vulnerability type to platform-specific taxonomy (H1 weakness IDs, Bugcrowd VRT)
+   - Include all reproduction steps, impact, and remediation
+4. Show the draft to the user and ASK FOR CONFIRMATION before submitting.
+5. ONLY after explicit user approval, use MCP tool `submit_report` to submit.
+6. After submission, update the brain: `python3 tools/brain.py record <target> confirmed <technique> "Submitted as report #<id> on <platform>"`
+7. Update findings.json status to "reported".
+
+IMPORTANT: NEVER submit without showing the draft and getting explicit user confirmation.

@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "bounty-platforms": {
+      "command": "python3",
+      "args": [
+        "mcp-bounty-server/server.py"
+      ],
+      "env": {}
+    },
+    "writeup-search": {
+      "command": "python3",
+      "args": [
+        "mcp-writeup-server/server.py"
+      ],
+      "env": {}
+    }
+  }
+}
