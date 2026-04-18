@@ -5,22 +5,23 @@
 <h1 align="center">Pentest Agent Suite for Claude Code</h1>
 
 <p align="center">
-  <em>A bug-bounty framework for Claude Code — 40 agents, 26 commands, 14 CLI tools, 2 MCP servers.</em>
+  <em>Autonomous bug-bounty framework for Claude Code and 5 other AI coding tools — 50 agents, 27 commands, 15 CLI tools, 2 MCP servers.</em>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/Claude-Code-d97757" alt="Claude Code"/>
   <img src="https://img.shields.io/badge/MCP-servers%20%C3%97%202-2ea043" alt="MCP servers"/>
-  <img src="https://img.shields.io/badge/agents-40-8957e5" alt="40 agents"/>
-  <img src="https://img.shields.io/badge/payloads-325%20lines-f85149" alt="Payloads"/>
+  <img src="https://img.shields.io/badge/agents-50-8957e5" alt="50 agents"/>
+  <img src="https://img.shields.io/badge/payloads-545%20lines-f85149" alt="Payloads"/>
+  <img src="https://img.shields.io/badge/IDEs-6-1f6feb" alt="6 IDE targets"/>
 </p>
 
 ---
 
-**139 files · 22,285 lines · 40 agents · 26 commands · 14 CLI tools · 5 skills · 2 MCP servers (16 bug-bounty platforms + BYO writeup search) · 325 payload lines**
+**152 files · 39k+ lines · 50 agents · 27 commands · 15 CLI tools · 6 skills · 2 MCP servers (16 bug-bounty platforms + BYO writeup search) · 545 payload lines**
 
-A complete bug bounty framework for Claude Code. Battle-tested hunting methodology with concrete payloads, 7-Question Gate validation, autonomous hunt loops, A→B exploit chain building, persistent brain with endpoint tracking, optional semantic writeup search (bring your own index), automatic cost tracking via CC hooks, and live platform integration.
+A complete bug bounty framework. Battle-tested hunting methodology with concrete payloads, 7-Question Gate validation, autonomous hunt loops, A→B exploit chain building, persistent brain with endpoint tracking, optional semantic writeup search (bring your own index), automatic cost tracking via CC hooks, live platform integration, and a cross-IDE installer that emits the native format for Claude Code, Codex, Gemini, Cursor, Windsurf, and VS Code Copilot.
 
 ## Quick Start
 
@@ -29,7 +30,7 @@ pip install mcp
 export HACKERONE_USERNAME=you HACKERONE_TOKEN=your_token
 python3 tools/scaffold.py hackerone tesla --type web-app
 cd ~/bounties/hackerone-tesla && claude
-/model claude-sonnet-4-20250514
+/model sonnet           # Sonnet for testing; Opus for orchestration only
 /sync hackerone tesla
 /brain init && /status
 /hunt tesla.com
@@ -126,7 +127,7 @@ Configured in settings.json, fires automatically:
 
 Statusline shows live cost from session token data: `$0.57`
 
-## Commands (26)
+## Commands (27)
 
 ### Hunting & Analysis
 | Command | Description |
@@ -137,6 +138,7 @@ Statusline shows live cost from session token data: `$0.57`
 | `/chain` | Build A→B→C exploit chains (12 patterns, 6 high-value templates) |
 | `/analyze <target>` | AI analysis: crown jewels, attack paths, blind spots |
 | `/mindmap <target>` | Attack surface tree with brain status |
+| `/sast <repo>` | Source-code vulnerability hunting (entry → flow → gap → exploit pipeline) |
 
 ### Validation & Reporting
 | Command | Description |
@@ -164,27 +166,29 @@ Statusline shows live cost from session token data: `$0.57`
 | `/correlate` | Chain discovery across findings |
 | `/evidence`, `/cost`, `/monitor` | Evidence, cost, monitoring |
 
-## Agents (40)
+## Agents (50)
 
 ### H1 Weakness Specialists (18)
 xss-reflected (#60), xss-stored (#61), xss-dom (#62), sqli-hunter (#67), csrf-hunter (#57), ssrf-hunter (#75), idor-hunter (#55), auth-tester (#27), info-disclosure (#18), open-redirect (#38), rce-hunter (#70), xxe-hunter (#63), file-upload (#39), cors-hunter (#58), subdomain-takeover (#145), business-logic (#28), race-condition (#29), privilege-escalation (#26)
 
-### Hunting & Analysis (4)
+### Hunting & Analysis (3)
 - **validator** — 7-Question Gate + never-submit list (PASS/KILL/DOWNGRADE/CHAIN)
 - **chain-builder** — A→B chain table, searches writeup DB for proven chains
 - **recon-ranker** — P1/P2/Kill surface ranking
-- **autopilot** — Autonomous loop with circuit breaker + context checkpoints
 
-### Infrastructure (8)
-recon, vuln-scanner, config-auditor, cloud-recon, js-analyzer, waf-profiler, graphql-audit, nuclei-writer
+### Infrastructure / Recon (10)
+recon, vuln-scanner, config-auditor, cloud-recon, js-analyzer, waf-profiler, graphql-audit, nuclei-writer, browser-agent (Burp MCP), browser-stealth-agent (Camoufox)
 
-### Meta (9)
-brain, correlator, quality-check, escalator, monitor, browser-agent (Burp MCP), poc-builder, report-writer, scope-check
+### Meta / Validation (10)
+brain, correlator, quality-check, escalator, monitor, poc-builder, report-writer, scope-check, browser-verifier (client-side PoC proof), dast-devils-advocate (adversarial downgrade)
+
+### SAST Pipeline (8)
+sast-file-ranker, sast-entry-mapper, sast-danger-mapper, sast-flow-tracer, sast-gap-analyzer, sast-devils-advocate, sast-hunter, sast-exploit-builder
 
 ### Specialized (1)
 web3-auditor — Solidity grep arsenal, Foundry PoC, DeFi patterns
 
-## CLI Tools (14)
+## CLI Tools (15)
 
 | Tool | Purpose |
 |------|---------|
@@ -201,9 +205,10 @@ web3-auditor — Solidity grep arsenal, Foundry PoC, DeFi patterns
 | scaffold.py | Workspace scaffolding with update mode |
 | capture.py | Screenshots + video (WSL2) |
 | cost.py | Token cost tracking + ROI |
+| camofox_ctl.sh | Camoufox (stealth Firefox) lifecycle — Cloudflare/Akamai bypass |
 | pentest-statusline.sh | CC statusline: findings, brain, context, cost |
 
-## Payload Database (docs/payloads.md — 325 lines)
+## Payload Database (docs/payloads.md — 545 lines)
 
 XSS (basic + WAF bypass + context-specific + impact proof), SSRF (internal targets + IP bypass), SQLi (detection + error-based), IDOR (ID manipulation + method variation + version downgrade), OAuth (redirect_uri bypass), File Upload (extension + content-type + magic bytes), Race Conditions, **SSTI** (Jinja2, Twig, EJS, Velocity with filter bypass), **Deserialization** (pickle, PHP, Java ysoserial, Node.js), **JWT** (alg:none, RS256→HS256 confusion, weak secret), **LFI** (PHP wrappers, log poisoning→RCE, bypass filters), **Prototype Pollution** (detection + RCE escalation), **NoSQL Injection** (auth bypass + data extraction), **DeFi** (reentrancy, flash loan, oracle manipulation)
 
