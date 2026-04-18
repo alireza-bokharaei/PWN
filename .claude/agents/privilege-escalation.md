@@ -2,7 +2,7 @@
 name: privilege-escalation
 description: "Privilege Escalation specialist (H1 #26). Use for testing vertical and horizontal privilege escalation, role manipulation, admin endpoint access, and permission boundary violations."
 tools: Bash, Read, Write, Edit, Grep, WebFetch, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
-model: sonnet
+model: inherit
 color: red
 memory: local
 maxTurns: 300

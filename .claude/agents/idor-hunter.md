@@ -2,7 +2,7 @@
 name: idor-hunter
 description: "IDOR specialist (H1 #55). Use for testing insecure direct object references across all endpoints with user-specific resources. Provide API endpoints or web application URLs."
 tools: Bash, Read, Write, Edit, Grep, WebFetch, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
-model: sonnet
+model: inherit
 color: amber
 memory: local
 maxTurns: 200

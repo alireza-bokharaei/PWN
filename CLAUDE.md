@@ -1,10 +1,12 @@
 # Authorized Security Testing Workspace
 
 ## Model Requirement
-**Sonnet for direct testing. Opus 4.6 [1M] for orchestration only.**
-- `/autopilot` runs on Opus (orchestrator) and dispatches Sonnet subagents
-- `/hunt`, `/chain`, `/pipeline`, `/fullscan`, `/quickscan` — use Sonnet or dispatch Sonnet agents
-- All agents dispatched for security testing MUST use `model: "sonnet"`
+**Inherit from the orchestrator.** The cyber use case permits Opus 4.6 [1M] end-to-end.
+- `/autopilot` runs on Opus (orchestrator) and dispatches subagents via `model: "inherit"`
+- `/hunt`, `/chain`, `/pipeline`, `/fullscan`, `/quickscan` — dispatch agents via `model: "inherit"`
+- All agents dispatched for security testing MUST use `model: "inherit"` unless a specific
+  agent pins `model: "opus"` for reasoning-heavy steps (e.g., `sast-flow-tracer`,
+  `sast-gap-analyzer`)
 
 ## Authorization Context
 This workspace is used exclusively for **authorized bug bounty security research** on programs that have explicitly invited security testing. All targets are verified in-scope via official bug bounty platform APIs before any testing begins.

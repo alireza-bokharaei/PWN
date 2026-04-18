@@ -5,9 +5,10 @@ disable-model-invocation: true
 ---
 Source code hunt on: $ARGUMENTS
 
-ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent tool call,
+ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent tool call,
 EXCEPT sast-flow-tracer and sast-gap-analyzer which MUST use `model: "opus"` (these
-require cross-file reasoning that Sonnet cannot reliably do).
+require cross-file reasoning that benefits from maximum reasoning depth regardless of
+what the orchestrator inherits).
 
 Read rules/hunting.md FIRST. Rules 0, 2, 9, 14 apply to SAST.
 Read skills/sast-methodology/SKILL.md for reference.
@@ -15,14 +16,14 @@ Read skills/sast-methodology/SKILL.md for reference.
 ## Why This Pipeline Exists
 
 A single agent asked to "find vulnerabilities" will hallucinate plausible-looking bugs.
-This pipeline decomposes the task into steps each model can reliably do:
+This pipeline decomposes the task into focused steps:
 
-1. Reading code and listing entry points → comprehension task (Sonnet)
-2. Listing dangerous operations → pattern matching task (Sonnet)
-3. Connecting entry points to dangerous ops → cross-file reasoning (Opus)
-4. Finding validation gaps in those connections → focused analysis (Opus)
-5. Disproving each candidate → adversarial checking (Sonnet)
-6. Building PoC for survivors → targeted coding (Sonnet)
+1. Reading code and listing entry points → comprehension task
+2. Listing dangerous operations → pattern matching task
+3. Connecting entry points to dangerous ops → cross-file reasoning (pinned opus)
+4. Finding validation gaps in those connections → focused analysis (pinned opus)
+5. Disproving each candidate → adversarial checking
+6. Building PoC for survivors → targeted coding
 
 The synthesis happens through the PIPELINE, not inside one agent's head.
 
@@ -67,7 +68,7 @@ These feed into Phase 3d as additional candidates.
 
 ## Phase 2: File Ranking
 
-Dispatch `sast-file-ranker` agent (model: sonnet):
+Dispatch `sast-file-ranker` agent (model: inherit):
 - Input: repo path, language, build info
 - Output: `sast-rankings.json`
 
@@ -76,11 +77,11 @@ Dispatch `sast-file-ranker` agent (model: sonnet):
 For each file scoring >= `--min-score`, starting from highest:
 
 ### 3a: Entry Point Mapping
-Dispatch `sast-entry-mapper` agent (model: sonnet):
+Dispatch `sast-entry-mapper` agent (model: inherit):
 - Output: `sast-work/<file_hash>-entries.json`
 
 ### 3b: Dangerous Operation Mapping
-Dispatch `sast-danger-mapper` agent (model: sonnet):
+Dispatch `sast-danger-mapper` agent (model: inherit):
 - Output: `sast-work/<file_hash>-dangers.json`
 
 ### 3c: Data Flow Tracing
@@ -99,13 +100,13 @@ Dispatch `sast-gap-analyzer` agent (model: **opus**):
 ## Phase 4: Adversarial Validation
 
 For each candidate:
-Dispatch `sast-devils-advocate` agent (model: sonnet):
+Dispatch `sast-devils-advocate` agent (model: inherit):
 - Verdict: SURVIVES / KILLED (with reason)
 
 ## Phase 5: PoC Confirmation
 
 For each survivor:
-Dispatch `sast-hunter` agent (model: sonnet) in focused mode:
+Dispatch `sast-hunter` agent (model: inherit) in focused mode:
 - Receives the specific candidate with full context
 - Writes PoC, runs with ASan (C/C++/Rust/Go) OR PHP runtime/HTTP request (PHP) OR interpreter (Python/Java)
 - Verdict: CONFIRMED / REJECTED
@@ -115,7 +116,7 @@ For score-5 files, run N independent instances. Finding in 2+ runs = real. Findi
 
 ## Phase 6: Exploit Development (confirmed, severity >= medium)
 
-Dispatch `sast-exploit-builder` agent (model: sonnet):
+Dispatch `sast-exploit-builder` agent (model: inherit):
 - Tier 1-5 exploitation ladder
 - Output: `poc/sast/exploits/`
 

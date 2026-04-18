@@ -3,7 +3,7 @@ name: scope-check
 description: "Target scope validation agent. Use BEFORE any active testing to verify targets are in scope. Provide the target and the program name or scope file. Checks against .scope.txt, scope.yaml, and fetches live program scope from HackerOne/Bugcrowd/Intigriti APIs if configured."
 tools: Bash, Read, Glob, Grep, WebFetch
 color: white
-model: sonnet
+model: inherit
 effort: low
 maxTurns: 200
 disallowedTools: Write, Edit

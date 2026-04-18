@@ -2,7 +2,7 @@
 name: business-logic
 description: "Business Logic vulnerability specialist (H1 #28). Use for testing workflow bypasses, price manipulation, coupon abuse, feature restriction bypass, and application-specific logic flaws."
 tools: Bash, Read, Write, Edit, Grep, WebFetch, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
-model: sonnet
+model: inherit
 color: amber
 memory: local
 maxTurns: 200

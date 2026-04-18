@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 Active hunting on: $ARGUMENTS
 
-ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent tool call.
+ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent tool call.
 
 Read rules/hunting.md FIRST. These rules are always active.
 

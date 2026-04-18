@@ -4,7 +4,7 @@ description: "Full security assessment with brain coordination. Multi-phase, ski
 disable-model-invocation: true
 ---
 
-ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent tool call.
+ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent tool call.
 
 Full security assessment on: $ARGUMENTS
 

@@ -2,7 +2,7 @@
 name: browser-verifier
 description: "Mandatory browser verification for client-side findings (XSS, DOM, postMessage, prototype pollution). Takes a finding with curl-based evidence and PROVES or DISPROVES it fires in a real browser. No finding ships without browser verification. Dispatched automatically by /hunt and /validate for client-side vuln classes."
 tools: Bash, Read, Write, Edit, Grep
-model: sonnet
+model: inherit
 color: green
 memory: local
 maxTurns: 150

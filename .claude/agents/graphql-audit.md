@@ -2,7 +2,7 @@
 name: graphql-audit
 description: "GraphQL API security specialist. Use for introspection analysis, query complexity attacks, injection testing, authorization bypass, and batching abuse on GraphQL endpoints."
 tools: Bash, Read, Write, Edit, Grep, WebFetch, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
-model: sonnet
+model: inherit
 color: magenta
 memory: local
 maxTurns: 200

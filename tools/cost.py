@@ -41,7 +41,7 @@ def log_cost(agent: str, model: str, input_tokens: int, output_tokens: int):
     db = load_db()
     model_key = model.lower()
     if model_key not in PRICING:
-        model_key = "sonnet"  # Default assumption
+        model_key = "opus"  # Default assumption (orchestrator runs on opus)
 
     p = PRICING[model_key]
     cost = (input_tokens * p["input"] + output_tokens * p["output"]) / 1_000_000

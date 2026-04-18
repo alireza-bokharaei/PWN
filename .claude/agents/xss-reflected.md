@@ -2,7 +2,7 @@
 name: xss-reflected
 description: "Reflected XSS specialist (H1 #60). Use for parameter-based reflection testing, context analysis, filter bypass, and WAF evasion on reflected inputs. Provide URLs with injectable parameters."
 tools: Bash, Read, Write, Edit, Grep, WebFetch, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
-model: sonnet
+model: inherit
 color: magenta
 memory: local
 maxTurns: 400

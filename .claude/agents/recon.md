@@ -3,7 +3,7 @@ name: recon
 description: "Reconnaissance agent for target enumeration. Use for subdomain discovery, port scanning, service fingerprinting, tech stack identification, and OSINT gathering. Specify scope and depth: 'passive' for DNS/cert/OSINT only, 'active' for port scans and probing, 'deep' for comprehensive enumeration."
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
 color: cyan
-model: haiku
+model: inherit
 effort: low
 maxTurns: 200
 memory: local

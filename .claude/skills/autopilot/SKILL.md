@@ -1,6 +1,6 @@
 ---
 name: autopilot
-description: "Autonomous hunt orchestrator — dispatches Sonnet subagents for recon, ranking, hunting, validation, browser verification, adversarial review, chaining, and reporting. Opus 4.6 [1M] recommended. Usage: /autopilot target.com [--interactive|--autonomous] [--20m-off] [--resume]"
+description: "Autonomous hunt orchestrator — dispatches subagents for recon, ranking, hunting, validation, browser verification, adversarial review, chaining, and reporting. Opus 4.6 [1M] recommended. Usage: /autopilot target.com [--interactive|--autonomous] [--20m-off] [--resume]"
 disable-model-invocation: true
 ---
 Autonomous hunt on: $ARGUMENTS
@@ -11,7 +11,7 @@ Parse flags from arguments:
 - `--20m-off`: Disable 20-minute rotation timer on hunters
 - `--resume`: Continue from previous session (read brain state for progress)
 
-ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent tool call.
+ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent tool call.
 
 ## SETUP
 
@@ -40,7 +40,7 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
 
 ## RECON (skip if `recon/` data < 7 days old)
 
-7. Dispatch `recon` agent (model: sonnet) with policy preamble
+7. Dispatch `recon` agent (model: inherit) with policy preamble
 8. Brain update: `python3 tools/brain.py record <target> recon "<new endpoints, subdomains, tech stack>"`
 9. Increment subagent counter
 
@@ -62,7 +62,7 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
 
 ## RANK
 
-13. Dispatch `recon-ranker` agent (model: sonnet) with:
+13. Dispatch `recon-ranker` agent (model: inherit) with:
     - Recon data + brain knowledge
     - WAF map (so ranker can factor CF-protection into P1/P2/Kill decisions)
     - Instruction: "CF-protected hosts WITH camofox available = P1 (competitive advantage). CF-protected hosts WITHOUT stealth browser = P2."
@@ -103,7 +103,7 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
        Time box: 20 minutes on WAF bypass per endpoint.
        Record which bypass levels succeed/fail in your output.
        ```
-    c. Dispatch specialized hunter agent (model: sonnet) with:
+    c. Dispatch specialized hunter agent (model: inherit) with:
        - Policy preamble
        - Writeup intelligence (techniques + payloads)
        - WAF context (type + bypass instructions if applicable)
@@ -122,7 +122,7 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
 22. **FLUSH CYCLE (every 3 subagent completions):**
     a. Full brain update — ensure all findings, endpoints, tech stack saved
     b. `python3 tools/global_brain.py sync-from-local`
-    c. Re-dispatch `recon-ranker` agent (model: sonnet) to re-rank surface
+    c. Re-dispatch `recon-ranker` agent (model: inherit) to re-rank surface
        (priorities shift as brain learns what's exhausted and what's confirmed)
     d. Context checkpoint — check context usage:
        - If > 60%: save full state to brain, print progress summary,
@@ -132,7 +132,7 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
 ## FINDING PIPELINE (when hunter reports a potential finding)
 
 23. **Gate 1: Validator — 7-Question Gate**
-    Dispatch `validator` agent (model: sonnet) with finding details.
+    Dispatch `validator` agent (model: inherit) with finding details.
 
     - If **KILL** → brain update with reason, skip to next hunter. Done.
     - If **CHAIN REQUIRED** → dispatch `chain-builder` first, re-validate if chain found, else brain update as exhausted. Done.
@@ -147,7 +147,7 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
 
     If client-side:
     a. Ensure camofox is running: `./tools/camofox_ctl.sh status || ./tools/camofox_ctl.sh start`
-    b. Dispatch `browser-verifier` agent (model: sonnet) with:
+    b. Dispatch `browser-verifier` agent (model: inherit) with:
        - The finding (including PoC URL/curl command)
        - Policy preamble
        - Target's WAF type (so verifier knows to use camofox)
@@ -163,7 +163,7 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
 
 25. **Gate 3: Devil's Advocate — Adversarial Severity Check**
 
-    Dispatch `dast-devils-advocate` agent (model: sonnet) with:
+    Dispatch `dast-devils-advocate` agent (model: inherit) with:
     - The finding (with browser verification results if applicable)
     - Policy preamble
     - Target's hacktivity context (known reports)
@@ -179,23 +179,23 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
 
 26. **Reporting Pipeline (finding survived all gates)**
 
-    a. Dispatch `chain-builder` agent (model: sonnet) with:
+    a. Dispatch `chain-builder` agent (model: inherit) with:
        - Confirmed finding at FINAL severity (after all adjustments)
        - `rules/chain-table.md` content
        - Policy preamble
        - Brain context
     b. Run `/dupcheck` logic: search hacktivity via bounty-platforms MCP
        - If likely duplicate → brain update, skip reporting, move on
-    c. Dispatch `poc-builder` agent (model: sonnet) with:
+    c. Dispatch `poc-builder` agent (model: inherit) with:
        - Include in prompt: "You MUST run `python3 tools/capture.py screenshot` and `python3 tools/capture.py record` as part of every PoC. Evidence is not optional."
        - For CF-protected targets: "Use camofox for screenshots. Challenge pages are not evidence."
        - If browser-verifier already captured screenshots, reference those: "Browser verification screenshots exist at [paths]. Build on these, don't duplicate."
-    d. Dispatch `report-writer` agent (model: sonnet) with:
+    d. Dispatch `report-writer` agent (model: inherit) with:
        - FINAL severity (post-devil's-advocate adjustment)
        - All evidence paths (verified with `ls`)
        - Browser verification results (if client-side)
        - Devil's advocate assessment (include severity justification)
-    e. Dispatch `quality-check` agent (model: sonnet) — must score >= 7
+    e. Dispatch `quality-check` agent (model: inherit) — must score >= 7
        - Quality check must verify:
          - Severity matches devil's advocate assessment (not the original hunter claim)
          - Client-side findings include browser verification evidence
@@ -263,7 +263,7 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
 - NEVER auto-submit in `--autonomous` mode — only produce reports
 - Circuit breaker: 5 consecutive 403/429 on same host → back off 60s or skip
 - Rate limit: 1 req/sec for testing, 10 req/sec for recon
-- All agents dispatched with `model: "sonnet"` — never inherit Opus
+- All agents dispatched with `model: "inherit"` — never inherit Opus
 - Client-side findings MUST pass browser verification — no exceptions
 - ALL findings MUST pass devil's advocate — no exceptions
 - Camofox cleanup: always stop on session end unless `--resume` expected

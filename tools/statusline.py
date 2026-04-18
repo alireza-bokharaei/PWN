@@ -182,7 +182,7 @@ def get_cost_estimate() -> dict:
     for log in logs:
         total_entries += sum(1 for l in log.read_text().splitlines() if l.startswith("- "))
 
-    # Rough estimate: ~$0.05 per agent turn average (mix of haiku and sonnet)
+    # Rough estimate: ~$0.05 per agent turn average (orchestrator+inherit subagents)
     est = total_entries * 0.05
     return {"sessions": len(logs), "log_entries": total_entries, "estimated_cost": f"${est:.2f}"}
 

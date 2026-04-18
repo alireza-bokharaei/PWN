@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Redesign autopilot as an Opus 4.6 orchestrator dispatching Sonnet subagents, fix /chain to always use chain-builder, clean up command/agent overlaps, and add brain auto-updates + policy enforcement.
+**Goal:** Redesign autopilot as an Opus 4.6 orchestrator dispatching inherit-model subagents, fix /chain to always use chain-builder, clean up command/agent overlaps, and add brain auto-updates + policy enforcement.
 
-**Architecture:** Autopilot becomes a command (not agent) that runs a state machine loop on Opus with 1M context. All testing agents are dispatched with `model: "sonnet"`. Methodology rules live in single-source-of-truth files under `rules/`. Brain updates happen after every subagent, with global sync + surface re-rank every 3 completions.
+**Architecture:** Autopilot becomes a command (not agent) that runs a state machine loop on Opus with 1M context. All testing agents are dispatched with `model: "inherit"`. Methodology rules live in single-source-of-truth files under `rules/`. Brain updates happen after every subagent, with global sync + surface re-rank every 3 completions.
 
 **Tech Stack:** Claude Code commands (markdown), Claude Code agents (markdown), Python CLI tools (brain.py, global_brain.py, capture.py)
 
@@ -174,7 +174,7 @@ git commit -m "feat: extract chain table and never-submit list into single-sourc
 ```markdown
 ---
 name: autopilot
-description: "Autonomous hunt orchestrator — dispatches Sonnet subagents for recon, ranking, hunting, validation, chaining, and reporting. Opus 4.6 [1M] recommended. Usage: /autopilot target.com [--interactive|--autonomous] [--20m-off] [--resume]"
+description: "Autonomous hunt orchestrator — dispatches subagents for recon, ranking, hunting, validation, chaining, and reporting. Opus 4.6 [1M] recommended. Usage: /autopilot target.com [--interactive|--autonomous] [--20m-off] [--resume]"
 ---
 Autonomous hunt on: $ARGUMENTS
 
@@ -184,7 +184,7 @@ Parse flags from arguments:
 - `--20m-off`: Disable 20-minute rotation timer on hunters
 - `--resume`: Continue from previous session (read brain state for progress)
 
-ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent tool call.
+ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent tool call.
 
 ## SETUP
 
@@ -213,13 +213,13 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
 
 ## RECON (skip if `recon/` data < 7 days old)
 
-7. Dispatch `recon` agent (model: sonnet) with policy preamble
+7. Dispatch `recon` agent (model: inherit) with policy preamble
 8. Brain update: `python3 tools/brain.py record <target> recon "<new endpoints, subdomains, tech stack>"`
 9. Increment subagent counter
 
 ## RANK
 
-10. Dispatch `recon-ranker` agent (model: sonnet) with recon data + brain knowledge
+10. Dispatch `recon-ranker` agent (model: inherit) with recon data + brain knowledge
 11. Parse P1/P2/Kill list from agent output
 12. Brain update with ranking results
 13. Increment subagent counter
@@ -247,7 +247,7 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
        - Call `search_payloads` MCP tool for the vuln class
        - If MCP unavailable, read `docs/payloads.md` as fallback
        - Include results in the hunter prompt
-    b. Dispatch specialized hunter agent (model: sonnet) with:
+    b. Dispatch specialized hunter agent (model: inherit) with:
        - Policy preamble
        - Writeup intelligence (techniques + payloads)
        - Brain context (tested vectors, tech stack, known endpoints)
@@ -264,7 +264,7 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
 18. **FLUSH CYCLE (every 3 subagent completions):**
     a. Full brain update — ensure all findings, endpoints, tech stack saved
     b. `python3 tools/global_brain.py sync-from-local`
-    c. Re-dispatch `recon-ranker` agent (model: sonnet) to re-rank surface
+    c. Re-dispatch `recon-ranker` agent (model: inherit) to re-rank surface
        (priorities shift as brain learns what's exhausted and what's confirmed)
     d. Context checkpoint — check context usage:
        - If > 60%: save full state to brain, print progress summary,
@@ -272,19 +272,19 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
          Then STOP.
 
 19. **If finding discovered:**
-    a. Dispatch `validator` agent (model: sonnet) with finding details — 7-Question Gate
+    a. Dispatch `validator` agent (model: inherit) with finding details — 7-Question Gate
     b. If **PASS**:
-       - Dispatch `chain-builder` agent (model: sonnet) with:
+       - Dispatch `chain-builder` agent (model: inherit) with:
          - Confirmed finding details
          - `rules/chain-table.md` content
          - Policy preamble
          - Brain context
        - Run `/dupcheck` logic: search hacktivity via bounty-platforms MCP
-       - Dispatch `poc-builder` agent (model: sonnet) — MUST capture evidence
+       - Dispatch `poc-builder` agent (model: inherit) — MUST capture evidence
          (include in prompt: "You MUST run `python3 tools/capture.py screenshot` and
          `python3 tools/capture.py record` as part of every PoC. Evidence is not optional.")
-       - Dispatch `report-writer` agent (model: sonnet)
-       - Dispatch `quality-check` agent (model: sonnet) — must score >= 7
+       - Dispatch `report-writer` agent (model: inherit)
+       - Dispatch `quality-check` agent (model: inherit) — must score >= 7
        - Brain update: confirmed finding with report path
        - `python3 tools/brain.py record <target> confirmed "<finding>" "<report path>"`
     c. If **KILL**:
@@ -329,7 +329,7 @@ ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent to
 - NEVER auto-submit in `--autonomous` mode — only produce reports
 - Circuit breaker: 5 consecutive 403/429 on same host → back off 60s or skip
 - Rate limit: 1 req/sec for testing, 10 req/sec for recon
-- All agents dispatched with `model: "sonnet"` — never inherit Opus
+- All agents dispatched with `model: "inherit"` — never inherit Opus
 ```
 
 - [ ] **Step 2: Verify the command file is valid**
@@ -341,7 +341,7 @@ Expected: YAML frontmatter with `name: autopilot`
 
 ```bash
 git add .claude/commands/autopilot.md
-git commit -m "feat: rewrite autopilot as Opus orchestrator dispatching Sonnet subagents"
+git commit -m "feat: rewrite autopilot as Opus orchestrator dispatching inherit-model subagents"
 ```
 
 ---
@@ -360,7 +360,7 @@ The autopilot agent is now rarely dispatched directly (the command does the orch
 name: autopilot
 description: "Autonomous hunt loop agent. Dispatched by the /autopilot command. Executes scope → recon → rank → hunt → validate → chain → report cycle."
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch
-model: sonnet
+model: inherit
 color: green
 memory: local
 maxTurns: 80
@@ -445,7 +445,7 @@ Build exploit chain from: $ARGUMENTS
 
 4. Read `policy.md` — extract policy preamble for the agent
 
-5. **ALWAYS dispatch `chain-builder` agent** (model: sonnet) with:
+5. **ALWAYS dispatch `chain-builder` agent** (model: inherit) with:
    - The confirmed bug A description (exact HTTP request/response)
    - The full chain table from `rules/chain-table.md`
    - Policy preamble (scope + required headers + restrictions)
@@ -545,21 +545,21 @@ It does NOT hunt, validate, or report. Use `/hunt` or `/autopilot` for that.
 
 ## Phase 1: RECON
 
-4. Dispatch `recon` agent (model: sonnet) with policy preamble and scope
-5. After recon: dispatch `config-auditor` agent (model: sonnet) for header/TLS/cookie review
-6. After config: dispatch `js-analyzer` agent (model: sonnet) for JavaScript analysis
+4. Dispatch `recon` agent (model: inherit) with policy preamble and scope
+5. After recon: dispatch `config-auditor` agent (model: inherit) for header/TLS/cookie review
+6. After config: dispatch `js-analyzer` agent (model: inherit) for JavaScript analysis
 7. Brain update: `python3 tools/brain.py record <target> recon "<results summary>"`
 
 ## Phase 2: SCANNING (parallel, max 3)
 
-8. Dispatch in parallel (all model: sonnet, all with policy preamble):
+8. Dispatch in parallel (all model: inherit, all with policy preamble):
    - `vuln-scanner` agent with nuclei on discovered hosts
    - `waf-profiler` agent on primary targets
 9. Brain update with scan results
 
 ## Phase 3: RANK
 
-10. Dispatch `recon-ranker` agent (model: sonnet) with recon data + brain knowledge
+10. Dispatch `recon-ranker` agent (model: inherit) with recon data + brain knowledge
 11. Output P1/P2/Kill list
 
 ## Complete
@@ -602,11 +602,11 @@ Edit `.claude/commands/hunt.md` to add three things:
 
 Replace:
 ```
-IMPORTANT: If the current model is Opus, STOP and tell the user to switch: /model claude-sonnet-4-20250514 — Opus triggers safety classifier blocks on security testing.
+ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent tool call.
 ```
 With:
 ```
-ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent tool call.
+ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent tool call.
 ```
 
 **2. Add policy enforcement** after Phase 1 (before Phase 2). Insert after the Phase 1 section:
@@ -665,11 +665,11 @@ Edit `.claude/commands/triage.md`:
 
 Replace:
 ```
-IMPORTANT: If the current model is Opus, STOP and tell the user to switch: /model claude-sonnet-4-20250514
+ALL validator agents dispatched by this command MUST use `model: "inherit"`.
 ```
 With:
 ```
-ALL validator agents dispatched by this command MUST use `model: "sonnet"`.
+ALL validator agents dispatched by this command MUST use `model: "inherit"`.
 ```
 
 - [ ] **Step 2: Commit**
@@ -772,16 +772,16 @@ Edit `CLAUDE.md`:
 Replace the Model Requirement section:
 ```markdown
 ## Model Requirement
-**Use Sonnet for this workspace.** Opus triggers Anthropic's safety classifier on security testing tasks.
-Switch before starting: `/model claude-sonnet-4-20250514`
+**Inherit from the orchestrator.** Opus 4.6 [1M] is the intended orchestrator now that
+the cyber use case covers security testing workloads.
 ```
 With:
 ```markdown
 ## Model Requirement
-**Sonnet for direct testing. Opus 4.6 [1M] for orchestration only.**
-- `/autopilot` runs on Opus (orchestrator) and dispatches Sonnet subagents
-- `/hunt`, `/chain`, `/pipeline`, `/fullscan`, `/quickscan` — use Sonnet or dispatch Sonnet agents
-- All agents dispatched for security testing MUST use `model: "sonnet"`
+**Inherit from the orchestrator.** The cyber use case permits Opus 4.6 [1M] end-to-end.
+- `/autopilot` runs on Opus (orchestrator) and dispatches subagents via `model: "inherit"`
+- `/hunt`, `/chain`, `/pipeline`, `/fullscan`, `/quickscan` — dispatch agents via `model: "inherit"`
+- All agents dispatched for security testing MUST use `model: "inherit"`
 ```
 
 Replace the Workflow section:

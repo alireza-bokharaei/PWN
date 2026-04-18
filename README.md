@@ -30,7 +30,7 @@ pip install mcp
 export HACKERONE_USERNAME=you HACKERONE_TOKEN=your_token
 python3 tools/scaffold.py hackerone tesla --type web-app
 cd ~/bounties/hackerone-tesla && claude
-/model sonnet           # Sonnet for testing; Opus for orchestration only
+/model opus             # Opus 4.6 [1M] — subagents inherit via model: "inherit"
 /sync hackerone tesla
 /brain init && /status
 /hunt tesla.com

@@ -8,12 +8,12 @@ The current autopilot is a monolithic 80-turn agent that tries to do everything 
 
 ## Architecture Decision
 
-**Opus 4.6 [1M] orchestrator dispatching Sonnet subagents.**
+**Opus 4.6 [1M] orchestrator dispatching inherit-model subagents.**
 
-The autopilot becomes a command (not an agent) running on whatever model the user chose — intended for Opus 4.6 with 1M context. It dispatches all testing work to specialized agents pinned to `model: "sonnet"`. This gives:
+The autopilot becomes a command (not an agent) running on whatever model the user chose — intended for Opus 4.6 with 1M context. It dispatches all testing work to specialized agents pinned to `model: "inherit"`. This gives:
 
 - 1M context for the orchestrator to hold full engagement state
-- Sonnet for hunters avoids safety classifier friction that Opus triggers on security testing
+- The cyber use case permits Opus end-to-end; `model: "inherit"` lets subagents match whichever orchestrator model the user picks
 - Clear separation: orchestrator decides, subagents execute
 
 ## 1. Autopilot Command
@@ -45,11 +45,11 @@ SETUP:
   6. Store: scope, policy preamble, brain state as active context
 
 RECON (skip if fresh recon < 7 days):
-  7. Dispatch recon agent (model: sonnet)
+  7. Dispatch recon agent (model: inherit)
   8. Brain update with new endpoints/subdomains/tech stack
 
 RANK:
-  9. Dispatch /surface (recon-ranker agent, model: sonnet)
+  9. Dispatch /surface (recon-ranker agent, model: inherit)
   10. Get P1/P2/Kill prioritized list with curl commands
 
 HUNT LOOP (for each P1 target):
@@ -59,7 +59,7 @@ HUNT LOOP (for each P1 target):
   14. For each vuln class (max 3 hunters in parallel):
       a. search_techniques for this vuln class (ENFORCED — must happen)
       b. search_payloads for this vuln class (ENFORCED — must happen)
-      c. Dispatch specialized hunter agent (model: sonnet)
+      c. Dispatch specialized hunter agent (model: inherit)
          - Include: policy preamble + writeup intelligence + brain context
          - Apply 20-minute rotation (unless --20m-off)
       d. If hunter signals a DIFFERENT vuln class mid-hunt:
@@ -81,9 +81,9 @@ HUNT LOOP (for each P1 target):
       b. If PASS:
          → /chain (dispatch chain-builder agent — extend the finding)
          → /dupcheck (check hacktivity before investing in report)
-         → Dispatch poc-builder (model: sonnet) — MUST capture evidence
-         → Dispatch report-writer (model: sonnet)
-         → Dispatch quality-check (model: sonnet) — must score ≥7
+         → Dispatch poc-builder (model: inherit) — MUST capture evidence
+         → Dispatch report-writer (model: inherit)
+         → Dispatch quality-check (model: inherit) — must score ≥7
          → Brain update: confirmed finding with report path
       c. If KILL:
          → Brain update: exhausted vector with reason
@@ -130,7 +130,7 @@ The preamble is extracted once during SETUP and included in every subsequent age
 
 ### Model Enforcement
 
-Every `Agent` tool call from the autopilot MUST include `model: "sonnet"`. The autopilot itself runs on the user's chosen model (Opus 4.6 [1M]).
+Every `Agent` tool call from the autopilot MUST include `model: "inherit"`. The autopilot itself runs on the user's chosen model (Opus 4.6 [1M]).
 
 ### Writeup Intelligence Enforcement
 
@@ -157,7 +157,7 @@ The command becomes a thin dispatcher:
    Else → ask user to describe bug A
 3. Read rules/chain-table.md (single source of truth for capability→next-bug table)
 4. Read policy.md → format policy preamble
-5. ALWAYS dispatch chain-builder agent (model: sonnet) with:
+5. ALWAYS dispatch chain-builder agent (model: inherit) with:
    - Bug A description
    - Chain table from rules/chain-table.md
    - Policy preamble
@@ -193,7 +193,7 @@ Phase 0: SETUP
   - brain.py init (if not exists) or brief (if exists)
 
 Phase 1: RECON
-  - Dispatch recon agent (model: sonnet) with policy preamble
+  - Dispatch recon agent (model: inherit) with policy preamble
   - Brain update with results
 
 Phase 2: SCANNING (parallel, max 3)

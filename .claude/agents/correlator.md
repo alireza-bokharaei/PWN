@@ -2,7 +2,7 @@
 name: correlator
 description: "Finding correlation engine. Use AFTER multiple agents have reported findings to discover attack chains. Combines individual findings into higher-impact chains (e.g., open redirect + CORS + SSRF = token theft). Run periodically or before final reporting."
 tools: Bash, Read, Write, Edit, Glob, Grep, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
-model: sonnet
+model: inherit
 color: white
 memory: local
 maxTurns: 200

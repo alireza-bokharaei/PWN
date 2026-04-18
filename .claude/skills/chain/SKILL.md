@@ -19,7 +19,7 @@ Build exploit chain from: $ARGUMENTS
 
 4. Read `policy.md` — extract policy preamble for the agent
 
-5. **ALWAYS dispatch `chain-builder` agent** (model: sonnet) with:
+5. **ALWAYS dispatch `chain-builder` agent** (model: inherit) with:
    - The confirmed bug A description (exact HTTP request/response)
    - The full chain table from `rules/chain-table.md`
    - Policy preamble (scope + required headers + restrictions)

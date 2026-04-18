@@ -2,7 +2,7 @@
 name: sast-file-ranker
 description: "Source file attack surface ranker. Reads a repository, scores every source file 1-5 by exploitability. Outputs ranked JSON for per-file hunting. Use via /sast command."
 tools: Read, Bash, Write, Glob, Grep
-model: sonnet
+model: inherit
 color: cyan
 memory: local
 maxTurns: 250

@@ -4,7 +4,7 @@ description: "Run a quick security scan on a target. Consults the Brain first, v
 disable-model-invocation: true
 ---
 
-ALL agents dispatched by this command MUST use `model: "sonnet"` in the Agent tool call.
+ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent tool call.
 
 Run a quick security assessment on: $ARGUMENTS
 

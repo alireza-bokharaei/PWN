@@ -2,7 +2,7 @@
 name: dast-devils-advocate
 description: "Adversarial validator for DAST findings. Attempts to DISPROVE each finding and DOWNGRADE severity. Catches inflated reports, unverified assumptions, and theoretical-only bugs. Dispatch after /validate PASS and before /report."
 tools: Bash, Read, Write, Edit, Grep, WebFetch
-model: sonnet
+model: inherit
 color: yellow
 memory: local
 maxTurns: 150

@@ -224,8 +224,9 @@ def _generate_claude_md(workspace: Path, platform: str, program: str, template_t
     return f"""# Authorized Security Testing — {platform.title()} / {program}
 
 ## Model Requirement
-**Use Sonnet for this workspace.** Opus triggers Anthropic's safety classifier on security testing tasks.
-Switch before starting: `/model claude-sonnet-4-20250514`
+**Inherit from the orchestrator.** Opus 4.6 [1M] is the intended orchestrator now that
+the cyber use case covers security testing workloads. Agents are dispatched with
+`model: "inherit"` so they match whatever the orchestrator is running.
 
 ## Authorization Context
 This workspace is used for **authorized bug bounty security research** on the {program} program ({platform}). All targets are verified in-scope via the official platform API before testing. The program scope, policy, and safe harbor status are in scope.yaml and policy.md.

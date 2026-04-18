@@ -2,7 +2,7 @@
 name: sast-entry-mapper
 description: "Maps entry points where untrusted data enters a source file. Lists every function that receives external input with data type, size constraints, and initial validation. Use via /sast command."
 tools: Read, Bash, Write, Grep, Glob
-model: sonnet
+model: inherit
 color: cyan
 memory: local
 maxTurns: 100

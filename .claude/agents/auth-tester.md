@@ -3,7 +3,7 @@ name: auth-tester
 description: "Authentication and session management testing agent. Use for login bypass, session fixation, password reset flow abuse, MFA bypass, OAuth flaws, and privilege escalation testing. Provide the application URL and any credentials for testing."
 tools: Bash, Read, Write, Edit, WebFetch, Grep, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
 color: blue
-model: sonnet
+model: inherit
 maxTurns: 200
 memory: local
 ---

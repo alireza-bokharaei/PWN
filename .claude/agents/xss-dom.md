@@ -2,7 +2,7 @@
 name: xss-dom
 description: "DOM-based XSS specialist (H1 #62). Use for client-side source-sink analysis, postMessage handler exploitation, client-side routing injection, and JavaScript-only XSS. Provide target URLs."
 tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
-model: sonnet
+model: inherit
 color: magenta
 memory: local
 maxTurns: 500

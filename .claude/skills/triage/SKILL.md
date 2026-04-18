@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 Batch triage all findings.
 
-ALL validator agents dispatched by this command MUST use `model: "sonnet"`.
+ALL validator agents dispatched by this command MUST use `model: "inherit"`.
 
 ## Process
 

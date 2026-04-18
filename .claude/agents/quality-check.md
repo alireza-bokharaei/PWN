@@ -2,7 +2,7 @@
 name: quality-check
 description: "Report quality scorer. Use BEFORE submitting any report to validate completeness, clarity, title strength, CVSS accuracy, PoC quality, and overall report grade. Provide the draft report path or content."
 tools: Bash, Read, Glob, Grep
-model: sonnet
+model: inherit
 color: white
 memory: local
 maxTurns: 100

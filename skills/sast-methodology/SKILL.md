@@ -2,24 +2,24 @@
 
 ## Core Principle: Decomposed Reasoning
 
-A single agent asked to "find vulnerabilities" will hallucinate. The pipeline decomposes the task into steps each model can reliably perform, with external state carrying the synthesis between steps.
+A single agent asked to "find vulnerabilities" will hallucinate. The pipeline decomposes the task into focused steps, with external state carrying the synthesis between steps. All agents run on `model: "inherit"` except flow-tracing and gap-analysis, which pin opus for cross-file reasoning depth.
 
 ```
-File Ranking (Sonnet) → comprehension
+File Ranking (inherit) → comprehension
     ↓
-Entry Point Mapping (Sonnet) → reading + listing
+Entry Point Mapping (inherit) → reading + listing
     ↓
-Dangerous Op Mapping (Sonnet) → pattern matching
+Dangerous Op Mapping (inherit) → pattern matching
     ↓
-Flow Tracing (Opus) → cross-file reasoning
+Flow Tracing (pinned Opus) → cross-file reasoning
     ↓
-Gap Analysis (Opus) → interaction reasoning
+Gap Analysis (pinned Opus) → interaction reasoning
     ↓
-Devil's Advocate (Sonnet) → adversarial checking
+Devil's Advocate (inherit) → adversarial checking
     ↓
-PoC Confirmation (Sonnet) → targeted coding + ASan
+PoC Confirmation (inherit) → targeted coding + ASan
     ↓
-Exploit Development (Sonnet) → exploitation techniques
+Exploit Development (inherit) → exploitation techniques
 ```
 
 Each agent does ONE thing well. The pipeline does the synthesis.
@@ -102,13 +102,14 @@ go build -race
 
 | Phase | Model | Cost/file | Skip when |
 |---|---|---|---|
-| File ranking | Sonnet | ~$0.05 | Never (cheapest, most important) |
-| Entry mapping | Sonnet | ~$0.10 | Score < 3 |
-| Danger mapping | Sonnet | ~$0.10 | Score < 3 |
-| Flow tracing | **Opus** | ~$0.50 | Score < 4 |
-| Gap analysis | **Opus** | ~$0.50 | No hot/warm flows found |
-| Devil's advocate | Sonnet | ~$0.10 | Never (cheapest hallucination filter) |
-| PoC building | Sonnet | ~$0.20 | No surviving candidates |
-| Exploit dev | Sonnet | ~$0.30 | Severity < medium |
+| File ranking | inherit | ~$0.05 | Never (cheapest, most important) |
+| Entry mapping | inherit | ~$0.10 | Score < 3 |
+| Danger mapping | inherit | ~$0.10 | Score < 3 |
+| Flow tracing | **Opus** (pinned) | ~$0.50 | Score < 4 |
+| Gap analysis | **Opus** (pinned) | ~$0.50 | No hot/warm flows found |
+| Devil's advocate | inherit | ~$0.10 | Never (cheapest hallucination filter) |
+| PoC building | inherit | ~$0.20 | No surviving candidates |
+| Exploit dev | inherit | ~$0.30 | Severity < medium |
 
-Budget 30 files at min-score 4: ~$30-60 (mostly Opus cost in flow tracing + gap analysis).
+Budget 30 files at min-score 4: scales with the orchestrator model — opus end-to-end
+runs higher than a mixed pipeline, but removes model-tier handoffs between phases.

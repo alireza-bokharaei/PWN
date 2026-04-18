@@ -2,7 +2,7 @@
 name: subdomain-takeover
 description: "Subdomain Takeover specialist (H1 #145). Use for finding dangling DNS records pointing to unclaimed cloud resources, expired services, or deprovisioned infrastructure."
 tools: Bash, Read, Write, Edit, Grep, WebFetch, WebSearch, mcp__writeup-search__search_writeups, mcp__writeup-search__get_writeup, mcp__writeup-search__search_techniques, mcp__writeup-search__search_payloads
-model: sonnet
+model: inherit
 effort: low
 color: cyan
 memory: local

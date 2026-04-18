@@ -3,7 +3,7 @@ name: brain
 description: "Central knowledge coordinator. Use BEFORE launching any other pentest agent to get context on what's already been tried. Also use AFTER any agent completes to record findings, exhausted vectors, and learned patterns. The brain prevents redundant work across sessions and agents."
 tools: Bash, Read, Write, Edit, Glob, Grep
 color: white
-model: sonnet
+model: inherit
 memory: local
 maxTurns: 200
 ---

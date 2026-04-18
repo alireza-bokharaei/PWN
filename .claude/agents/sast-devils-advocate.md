@@ -2,7 +2,7 @@
 name: sast-devils-advocate
 description: "Adversarial validator for SAST findings. Your ONLY job is to DISPROVE the candidate. Find every reason it's not exploitable. If you can't disprove it, it survives. Use via /sast command."
 tools: Read, Bash, Write, Grep, Glob
-model: sonnet
+model: inherit
 color: yellow
 memory: local
 maxTurns: 150

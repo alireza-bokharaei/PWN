@@ -2,7 +2,7 @@
 name: recon-ranker
 description: "Attack surface ranker. Takes recon output + brain data, produces P1/P2/Kill prioritized attack plan with concrete curl commands for each P1 target. Use after recon to decide what to test first."
 tools: Read, Write, Bash, Glob, Grep
-model: claude-sonnet-4-6
+model: inherit
 color: white
 memory: local
 maxTurns: 250

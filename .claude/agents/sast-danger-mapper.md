@@ -2,7 +2,7 @@
 name: sast-danger-mapper
 description: "Maps dangerous operations in a source file: memory ops, type casts, arithmetic near trust boundaries, free/dealloc patterns. Pattern matching task — list what you see, don't speculate. Use via /sast command."
 tools: Read, Bash, Write, Grep, Glob
-model: sonnet
+model: inherit
 color: orange
 memory: local
 maxTurns: 100

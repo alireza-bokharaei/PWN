@@ -20,21 +20,21 @@ It does NOT hunt, validate, or report. Use `/hunt` or `/autopilot` for that.
 
 ## Phase 1: RECON
 
-4. Dispatch `recon` agent (model: sonnet) with policy preamble and scope
-5. After recon: dispatch `config-auditor` agent (model: sonnet) for header/TLS/cookie review
-6. After config: dispatch `js-analyzer` agent (model: sonnet) for JavaScript analysis
+4. Dispatch `recon` agent (model: inherit) with policy preamble and scope
+5. After recon: dispatch `config-auditor` agent (model: inherit) for header/TLS/cookie review
+6. After config: dispatch `js-analyzer` agent (model: inherit) for JavaScript analysis
 7. Brain update: `python3 tools/brain.py record <target> recon "<results summary>"`
 
 ## Phase 2: SCANNING (parallel, max 3)
 
-8. Dispatch in parallel (all model: sonnet, all with policy preamble):
+8. Dispatch in parallel (all model: inherit, all with policy preamble):
    - `vuln-scanner` agent with nuclei on discovered hosts
    - `waf-profiler` agent on primary targets
 9. Brain update with scan results
 
 ## Phase 3: RANK
 
-10. Dispatch `recon-ranker` agent (model: sonnet) with recon data + brain knowledge
+10. Dispatch `recon-ranker` agent (model: inherit) with recon data + brain knowledge
 11. Output P1/P2/Kill list
 
 ## Complete

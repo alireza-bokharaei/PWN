@@ -193,7 +193,7 @@ When capturing screenshots for a BB report:
 
 ## Integration points in this framework
 
-- **`.claude/agents/browser-stealth-agent.md`** — the Sonnet subagent that wraps this API for dispatched hunts. Use this via `Agent` tool calls with `subagent_type: "browser-stealth-agent"`.
+- **`.claude/agents/browser-stealth-agent.md`** — the subagent that wraps this API for dispatched hunts (runs on `model: "inherit"`). Use this via `Agent` tool calls with `subagent_type: "browser-stealth-agent"`.
 - **`rules/techniques.md`** — search for "Bypassing Bot Detection" for the discovery hook that points hunters here.
 - **`tools/camofox_ctl.sh`** — lifecycle wrapper. Agents must call `start` before issuing REST requests and `stop` at the end of their task unless explicitly told to leave the server running for subsequent agents.
 
