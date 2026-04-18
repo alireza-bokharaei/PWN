@@ -1,5 +1,7 @@
 # Scan output (may contain sensitive target data)
 recon/
+findings/
+sast-work/
 scans/
 js-analysis/
 poc/
