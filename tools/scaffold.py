@@ -93,6 +93,21 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
     """Copy/update shared suite files (agents, commands, tools, MCP server, settings)."""
     import json as _json
 
+    # What NOT to drop into a bounty workspace:
+    # - tools/installer/  — multi-IDE installer; only needed at the suite root
+    # - tools/installer/tests/, __pycache__, *.pyc — meta/test artefacts
+    # - docs/assets/      — the project logo + README assets
+    tools_ignore = shutil.ignore_patterns("installer", "__pycache__", "*.pyc")
+    docs_ignore = shutil.ignore_patterns("assets", "__pycache__")
+
+    # Scrub leftovers from pre-fix scaffolds (idempotent).
+    for stale in (
+        workspace / "tools" / "installer",
+        workspace / "docs" / "assets",
+    ):
+        if stale.exists() and stale.is_dir():
+            shutil.rmtree(stale)
+
     # Copy agents (overwrite — these are shared, not user-modified)
     agents_src = suite_dir / ".claude" / "agents"
     agents_dst = workspace / ".claude" / "agents"
@@ -107,10 +122,13 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
     if commands_src.exists():
         shutil.copytree(commands_src, commands_dst, dirs_exist_ok=True)
 
-    # Copy CLI tools (overwrite)
+    # Copy CLI tools (overwrite) — exclude the installer package and its tests
     tools_src = suite_dir / "tools"
     if tools_src.exists():
-        shutil.copytree(tools_src, workspace / "tools", dirs_exist_ok=True)
+        shutil.copytree(
+            tools_src, workspace / "tools",
+            dirs_exist_ok=True, ignore=tools_ignore,
+        )
 
     # Copy MCP servers (overwrite)
     for mcp_dir_name in ["mcp-bounty-server", "mcp-writeup-server"]:
@@ -118,11 +136,17 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
         if mcp_src.exists():
             shutil.copytree(mcp_src, workspace / mcp_dir_name, dirs_exist_ok=True)
 
-    # Copy rules, wordlists, hooks (overwrite)
+    # Copy rules, wordlists, hooks, skills, docs. docs/ gets an ignore
+    # filter since the project's README assets live there and bounty
+    # workspaces don't need them.
     for dirname in ["rules", "wordlists", "hooks", "skills", "docs"]:
         src = suite_dir / dirname
         if src.exists():
-            shutil.copytree(src, workspace / dirname, dirs_exist_ok=True)
+            ignore = docs_ignore if dirname == "docs" else None
+            shutil.copytree(
+                src, workspace / dirname,
+                dirs_exist_ok=True, ignore=ignore,
+            )
 
     # Write settings.json with absolute paths
     settings_src = suite_dir / ".claude" / "settings.json"
