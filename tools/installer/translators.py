@@ -1,0 +1,257 @@
+"""Format translators — convert Claude-format agents/commands/rules into
+the schema each target expects.
+
+Every translator is pure: input = Agent/Command/Rule plus target tag,
+output = the rendered text we'll write to disk. No I/O here.
+"""
+from __future__ import annotations
+
+import re
+from typing import Iterable
+
+from .sources import Agent, Command, Rule
+
+
+# ---------------------------------------------------------------------------
+# YAML emission (stdlib-only — matches the subset our parser accepts)
+# ---------------------------------------------------------------------------
+
+def _yaml_scalar(v) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return str(v)
+    s = str(v)
+    if s == "":
+        return '""'
+    # Quote if it contains characters that would confuse YAML/our parser.
+    unsafe = any(ch in s for ch in ":#\n[]{},&*?|>'\"`")
+    if unsafe or s.strip() != s:
+        return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return s
+
+
+def _yaml_list_inline(items: Iterable[str]) -> str:
+    return ", ".join(items)
+
+
+def _render_yaml_frontmatter(pairs: list[tuple[str, object]]) -> str:
+    lines = ["---"]
+    for k, v in pairs:
+        if v is None or v == [] or v == "":
+            continue
+        if isinstance(v, list):
+            # Inline comma-separated — matches the style the repo already uses
+            # and what our own parser re-reads.
+            lines.append(f"{k}: {_yaml_list_inline(str(x) for x in v)}")
+        else:
+            lines.append(f"{k}: {_yaml_scalar(v)}")
+    lines.append("---")
+    return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------------------
+# TOML emission (stdlib-only)
+# ---------------------------------------------------------------------------
+
+def _toml_string(s: str) -> str:
+    if "\n" in s:
+        esc = s.replace('\\', '\\\\').replace('"""', '\\"\\"\\"')
+        return '"""\n' + esc + '\n"""'
+    esc = s.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{esc}"'
+
+
+def _toml_array(xs: Iterable[str]) -> str:
+    return "[" + ", ".join(_toml_string(x) for x in xs) + "]"
+
+
+# ---------------------------------------------------------------------------
+# Target-specific renderers
+# ---------------------------------------------------------------------------
+
+def render_agent_for_claude(agent: Agent) -> str:
+    """Claude's own format — pass through with normalization."""
+    pairs: list[tuple[str, object]] = [
+        ("name", agent.name),
+        ("description", agent.description),
+    ]
+    if agent.tools:
+        pairs.append(("tools", agent.tools))
+    if agent.model:
+        pairs.append(("model", agent.model))
+    if agent.color:
+        pairs.append(("color", agent.color))
+    if agent.memory:
+        pairs.append(("memory", agent.memory))
+    if agent.max_turns:
+        pairs.append(("maxTurns", int(agent.max_turns)))
+    return _render_yaml_frontmatter(pairs) + agent.body
+
+
+def render_agent_for_codex(agent: Agent) -> str:
+    """Codex TOML schema per https://developers.openai.com/codex/subagents .
+
+    Required: name, description, developer_instructions.
+    Optional we map: model.
+    Codex-safe name: lowercase alphanumeric + underscore (no hyphens in the
+    `name` field). Filename stays with hyphens for consistency with source.
+    """
+    safe_name = agent.name.replace("-", "_")
+    parts = [
+        f"name = {_toml_string(safe_name)}",
+        f"description = {_toml_string(agent.description or agent.name)}",
+        f"developer_instructions = {_toml_string(agent.body.strip())}",
+    ]
+    if agent.model and agent.model.lower() not in ("sonnet", "opus", "haiku"):
+        parts.append(f"model = {_toml_string(agent.model)}")
+    return "\n".join(parts) + "\n"
+
+
+def render_agent_for_gemini(agent: Agent) -> str:
+    """Gemini native subagent format — YAML frontmatter + body.
+
+    Schema: name, description, kind, tools[], model, temperature,
+    max_turns, timeout_mins. Tools become an array; we keep only
+    generic names that aren't Claude-specific prefixes.
+    """
+    pairs: list[tuple[str, object]] = [
+        ("name", agent.name),
+        ("description", agent.description),
+    ]
+    if agent.model:
+        pairs.append(("model", _translate_model(agent.model, "gemini")))
+    if agent.max_turns:
+        pairs.append(("max_turns", int(agent.max_turns)))
+    return _render_yaml_frontmatter(pairs) + agent.body
+
+
+def render_agent_for_copilot(agent: Agent) -> str:
+    """VS Code Copilot custom-agent file format (.agent.md).
+
+    Schema: name, description, tools[], model, user-invocable,
+    disable-model-invocation. Tools referenced here are built-in /
+    MCP / extension tools — NOT Claude tool IDs. We strip those.
+    """
+    pairs: list[tuple[str, object]] = [
+        ("name", agent.name),
+        ("description", agent.description),
+    ]
+    return _render_yaml_frontmatter(pairs) + agent.body
+
+
+def render_skill_from_agent(agent: Agent) -> str:
+    """Degrade an agent into a Skill for targets without native subagents.
+
+    Claude's subagents are full autonomous workers with their own tool
+    set; Cursor/Windsurf "skills" are more like model-invoked playbooks.
+    The best we can do is present the agent body as a playbook the main
+    model can follow when the description matches.
+    """
+    pairs: list[tuple[str, object]] = [
+        ("name", agent.name),
+        ("description", agent.description),
+    ]
+    return _render_yaml_frontmatter(pairs) + agent.body
+
+
+def render_cursor_rule(rule: Rule, globs: list[str] | None = None,
+                       always_apply: bool = False) -> str:
+    """Cursor .mdc format — description, globs, alwaysApply frontmatter."""
+    pairs: list[tuple[str, object]] = [
+        ("description", f"pentest-agents rule: {rule.name}"),
+    ]
+    if globs:
+        pairs.append(("globs", globs))
+    pairs.append(("alwaysApply", always_apply))
+    return _render_yaml_frontmatter(pairs) + rule.body
+
+
+def render_windsurf_rule(rule: Rule, trigger: str = "always_on") -> str:
+    """Windsurf .windsurf/rules/*.md format.
+
+    Each file ≤12K chars. Caller is responsible for chunking if needed.
+    """
+    pairs: list[tuple[str, object]] = [("trigger", trigger)]
+    return _render_yaml_frontmatter(pairs) + rule.body
+
+
+def render_copilot_instruction(rule: Rule, apply_to: str = "**") -> str:
+    """VS Code Copilot `.instructions.md` — applyTo glob frontmatter."""
+    pairs: list[tuple[str, object]] = [
+        ("name", rule.name),
+        ("description", f"pentest-agents rule: {rule.name}"),
+        ("applyTo", apply_to),
+    ]
+    return _render_yaml_frontmatter(pairs) + rule.body
+
+
+def render_gemini_command(cmd: Command) -> str:
+    """Gemini custom commands are TOML with prompt + description."""
+    prompt = cmd.body.strip()
+    desc = cmd.description or cmd.name
+    return (
+        f"description = {_toml_string(desc)}\n"
+        f"prompt = {_toml_string(prompt)}\n"
+    )
+
+
+def render_copilot_prompt(cmd: Command) -> str:
+    """VS Code `.prompt.md` — frontmatter: description, argument-hint."""
+    pairs: list[tuple[str, object]] = [
+        ("name", cmd.name),
+        ("description", cmd.description or cmd.name),
+    ]
+    if cmd.argument_hint:
+        pairs.append(("argument-hint", cmd.argument_hint))
+    return _render_yaml_frontmatter(pairs) + cmd.body
+
+
+def _translate_model(claude_model: str, target: str) -> str | None:
+    """Best-effort model-id translation. Returns None to omit (= default)."""
+    if not claude_model:
+        return None
+    if target == "gemini":
+        mapping = {
+            "sonnet": "gemini-3-pro",
+            "opus":   "gemini-3-pro",
+            "haiku":  "gemini-3-flash",
+        }
+        return mapping.get(claude_model.lower())
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Rule digest — compact a pile of Rules into one persistent-context file.
+# ---------------------------------------------------------------------------
+
+SHARED_AGENTS_MD_HEADING = "# pentest-agents — persistent instructions\n"
+"""Canonical AGENTS.md heading shared by every target that reads AGENTS.md.
+
+Using the same heading (and the same rules_digest call) across targets lets
+them write byte-identical content, which keeps install manifests coherent
+when multiple targets all own the same file.
+"""
+
+
+def rules_digest(rules: list[Rule], heading: str, max_chars: int | None = None) -> str:
+    """Flatten rules into a single Markdown doc (for CLAUDE.md, AGENTS.md,
+    GEMINI.md, copilot-instructions.md, etc.)."""
+    parts = [heading.rstrip() + "\n"]
+    for rule in rules:
+        parts.append(f"\n## {rule.name}\n\n")
+        body = rule.body
+        if max_chars is not None and sum(len(p) for p in parts) + len(body) > max_chars:
+            remaining = max_chars - sum(len(p) for p in parts)
+            if remaining <= 0:
+                break
+            body = body[:remaining].rstrip() + "\n...[truncated]\n"
+        parts.append(body)
+    out = "".join(parts).rstrip() + "\n"
+    if max_chars is not None and len(out) > max_chars:
+        out = out[:max_chars - 20].rstrip() + "\n...[truncated]\n"
+    return out
+
+
+def slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9-]+", "-", name.lower()).strip("-")

@@ -1,0 +1,83 @@
+"""Google Gemini CLI target.
+
+Verified against the google-gemini/gemini-cli docs (April 2026):
+  - Config:   ~/.gemini/settings.json (user) | .gemini/settings.json (project)
+  - MCP:      settings.json → "mcpServers" key
+  - Rules:    GEMINI.md at scope root (walks up tree, closer wins)
+  - Agents:   ~/.gemini/agents/*.md | .gemini/agents/*.md (YAML frontmatter)
+  - Commands: ~/.gemini/commands/*.toml | .gemini/commands/*.toml
+"""
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+from ..base import DetectResult, InstallContext, InstallResult, Target
+from ..scopes import Scope, gemini_home
+from .. import translators
+
+
+class GeminiCli(Target):
+    id = "gemini"
+    display_name = "Google Gemini CLI"
+
+    def detect(self) -> DetectResult:
+        found = shutil.which("gemini") is not None
+        return DetectResult(
+            target=self.id,
+            installed=found,
+            install_hint="npm install -g @google/gemini-cli",
+        )
+
+    def install(self, ctx: InstallContext) -> InstallResult:
+        result = InstallResult(target=self.id, scope=ctx.scope)
+        base = gemini_home() if ctx.scope is Scope.GLOBAL else ctx.project_root / ".gemini"
+        self._install_gemini_md(ctx, result)
+        self._install_agents(ctx, result, base)
+        self._install_commands(ctx, result, base)
+        self._install_mcp(ctx, result, base)
+        return result
+
+    # ---------------------------------------------------------------
+    def _install_gemini_md(self, ctx, result) -> None:
+        dest = (
+            gemini_home() / "GEMINI.md"
+            if ctx.scope is Scope.GLOBAL
+            else ctx.project_root / "GEMINI.md"
+        )
+        text = translators.rules_digest(
+            ctx.sources.rules,
+            heading="# pentest-agents — persistent instructions for Gemini\n",
+        )
+        self._write_text(dest, text, ctx, result)
+
+    def _install_agents(self, ctx, result, base: Path) -> None:
+        agents_dir = base / "agents"
+        for agent in ctx.sources.agents:
+            dest = agents_dir / f"{agent.name}.md"
+            self._write_text(dest, translators.render_agent_for_gemini(agent), ctx, result)
+
+    def _install_commands(self, ctx, result, base: Path) -> None:
+        commands_dir = base / "commands"
+        for cmd in ctx.sources.commands:
+            dest = commands_dir / f"{cmd.name}.toml"
+            self._write_text(dest, translators.render_gemini_command(cmd), ctx, result)
+
+    def _install_mcp(self, ctx, result, base: Path) -> None:
+        if not ctx.sources.mcp_servers:
+            return
+        settings = base / "settings.json"
+        patch = {}
+        for s in ctx.sources.mcp_servers:
+            entry: dict = {}
+            if s.is_stdio():
+                entry["command"] = s.command
+                if s.args:
+                    entry["args"] = list(s.args)
+            if s.url:
+                # Gemini uses `httpUrl` for streamable HTTP, `url` for SSE.
+                entry["httpUrl" if s.transport == "http" else "url"] = s.url
+            if s.env:
+                entry["env"] = dict(s.env)
+            patch[s.name] = entry
+        self._merge_json(settings, patch, "mcpServers", ctx, result)

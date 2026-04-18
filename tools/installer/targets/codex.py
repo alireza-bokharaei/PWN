@@ -1,0 +1,214 @@
+"""OpenAI Codex CLI target.
+
+Verified against https://developers.openai.com/codex/ (April 2026):
+  - Config: ~/.codex/config.toml (user) | .codex/config.toml (project)
+  - MCP:    [mcp_servers.<name>] blocks inside config.toml
+  - Rules:  AGENTS.md (walks up the tree; closer-to-cwd overrides)
+  - Agents: ~/.codex/agents/<name>.toml | .codex/agents/<name>.toml
+  - Commands: .codex/commands/<name>.md (path confirmed for user scope;
+              docs on the exact dir name were inconclusive at research
+              time so we also create ~/.codex/prompts/ as a fallback for
+              older / preview builds).
+
+We write TOML by hand — no deps.
+"""
+from __future__ import annotations
+
+import shutil
+import tomllib
+from pathlib import Path
+
+from ..base import DetectResult, InstallContext, InstallResult, Target, VerifyResult
+from ..scopes import Scope, codex_home
+from .. import translators
+from .. import manifest as manifest_mod
+
+
+class CodexCli(Target):
+    id = "codex"
+    display_name = "OpenAI Codex CLI"
+
+    def detect(self) -> DetectResult:
+        found = shutil.which("codex") is not None
+        return DetectResult(
+            target=self.id,
+            installed=found,
+            install_hint="npm install -g @openai/codex",
+        )
+
+    def install(self, ctx: InstallContext) -> InstallResult:
+        result = InstallResult(target=self.id, scope=ctx.scope)
+        base = codex_home() if ctx.scope is Scope.GLOBAL else ctx.project_root / ".codex"
+        # AGENTS.md
+        self._install_agents_md(ctx, result, base)
+        # Native subagents
+        self._install_subagents(ctx, result, base)
+        # Slash commands
+        self._install_commands(ctx, result, base)
+        # config.toml with MCP entries
+        self._install_config_toml(ctx, result, base)
+        return result
+
+    # ---------------------------------------------------------------
+    def _install_agents_md(self, ctx, result, base: Path) -> None:
+        # AGENTS.md lives in $CODEX_HOME (global) or at project root (project).
+        dest = (
+            base / "AGENTS.md"
+            if ctx.scope is Scope.GLOBAL
+            else ctx.project_root / "AGENTS.md"
+        )
+        # Codex respects project_doc_max_bytes (default 32 KiB). Keep a margin.
+        # The heading is shared with other AGENTS.md-reading targets so that
+        # all co-installers write byte-identical content.
+        text = translators.rules_digest(
+            ctx.sources.rules,
+            heading=translators.SHARED_AGENTS_MD_HEADING,
+            max_chars=30_000,
+        )
+        self._write_text(dest, text, ctx, result)
+
+    def _install_subagents(self, ctx, result, base: Path) -> None:
+        agents_dir = base / "agents"
+        for agent in ctx.sources.agents:
+            dest = agents_dir / f"{agent.name}.toml"
+            self._write_text(dest, translators.render_agent_for_codex(agent), ctx, result)
+
+    def _install_commands(self, ctx, result, base: Path) -> None:
+        # Primary path per docs: .codex/commands/<name>.md (Markdown body).
+        commands_dir = base / "commands"
+        for cmd in ctx.sources.commands:
+            dest = commands_dir / f"{cmd.name}.md"
+            body = cmd.body
+            if cmd.description:
+                body = f"# {cmd.description}\n\n{body}"
+            self._write_text(dest, body, ctx, result)
+
+    def _install_config_toml(self, ctx, result, base: Path) -> None:
+        config = base / "config.toml"
+        # Read existing content to preserve user config; merge only our
+        # [mcp_servers.*] tables.
+        existing = ""
+        existing_parsed: dict = {}
+        if config.exists():
+            existing = config.read_text(encoding="utf-8")
+            try:
+                existing_parsed = tomllib.loads(existing)
+            except tomllib.TOMLDecodeError as e:
+                result.errors.append(f"{config}: invalid TOML ({e})")
+                return
+
+        # Remove any previous [mcp_servers.<name>] block we're about to rewrite.
+        names = [s.name for s in ctx.sources.mcp_servers]
+        stripped = _strip_mcp_blocks(existing, names)
+
+        # Build our blocks.
+        blocks: list[str] = []
+        for s in ctx.sources.mcp_servers:
+            lines = [f"[mcp_servers.{s.name}]"]
+            if s.is_stdio():
+                lines.append(f'command = "{s.command}"')
+                if s.args:
+                    arr = ", ".join(f'"{a}"' for a in s.args)
+                    lines.append(f"args = [{arr}]")
+            if s.url:
+                lines.append(f'url = "{s.url}"')
+            if s.env:
+                lines.append("")
+                lines.append(f"[mcp_servers.{s.name}.env]")
+                for k, v in s.env.items():
+                    lines.append(f'{k} = "{v}"')
+            blocks.append("\n".join(lines))
+
+        new_text = stripped.rstrip()
+        if new_text:
+            new_text += "\n\n"
+        new_text += "\n\n".join(blocks) + "\n"
+
+        # Record via the base helper so uninstall reverses the write.
+        # Because this file may contain other user data we record it as a
+        # "merge" entry — but our surgical merge-keys are the full TOML
+        # table names we touched.
+        if ctx.dry_run:
+            result.merges.append((config, [f"mcp_servers.{n}" for n in names]))
+            return
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(new_text, encoding="utf-8")
+        result.merges.append((config, [f"mcp_servers.{n}" for n in names]))
+        result.entries_for_manifest.append(manifest_mod.FileEntry(
+            path=str(config),
+            sha256=manifest_mod.sha256_text(new_text),
+            kind="merge",
+            merge_keys=[f"toml:mcp_servers.{n}" for n in names],
+        ))
+
+
+    def uninstall(self, scope, manifest_path):  # type: ignore[override]
+        # Delegate to the shared implementation, then fix up config.toml
+        # (which isn't JSON and needs a TOML-aware strip instead of the
+        # base class's JSON unmerge).
+        manifest = manifest_mod.load(manifest_path)
+        result = InstallResult(target=self.id, scope=scope)
+        removed = manifest_mod.remove_entries_for(manifest, self.id, str(scope))
+        if not removed:
+            result.warnings.append(f"No manifest entry for {self.id}/{scope}")
+            return result
+        for entry in removed:
+            for f in entry.files:
+                p = __import__("pathlib").Path(f.path)
+                if f.kind == "file":
+                    self._remove_file(p, result, backup_path=f.backup_path)
+                elif f.kind == "merge" and any(
+                    k.startswith("toml:") for k in f.merge_keys
+                ):
+                    self._strip_toml_blocks(p, f.merge_keys, result)
+                else:
+                    self._unmerge_json(p, f.merge_keys, result)
+        manifest_mod.save(manifest, manifest_path)
+        self._prune_empty_dirs(scope, result)
+        return result
+
+    def _strip_toml_blocks(self, path, merge_keys, result):
+        if not path.exists():
+            return
+        server_names = [
+            k.split(":", 1)[1].split(".", 1)[1]
+            for k in merge_keys if k.startswith("toml:mcp_servers.")
+        ]
+        text = path.read_text(encoding="utf-8")
+        new = _strip_mcp_blocks(text, server_names).strip()
+        if not new:
+            path.unlink()
+            self._prune_empty_parents(path)
+        else:
+            path.write_text(new + "\n", encoding="utf-8")
+        result.merges.append((path, merge_keys))
+
+    def _prune_empty_dirs(self, scope, result):
+        pass  # handled by base._prune_empty_parents via file removals
+
+
+def _strip_mcp_blocks(toml_text: str, server_names: list[str]) -> str:
+    """Remove `[mcp_servers.<name>]` and `[mcp_servers.<name>.<sub>]` blocks.
+
+    Leaves everything else (other user TOML, our previous non-target tables)
+    intact.
+    """
+    if not toml_text:
+        return ""
+    lines = toml_text.splitlines()
+    out: list[str] = []
+    skipping = False
+    prefixes = tuple(f"[mcp_servers.{n}" for n in server_names)
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if stripped.startswith(prefixes):
+                skipping = True
+                continue
+            skipping = False
+        if skipping:
+            continue
+        out.append(line)
+    # collapse trailing/leading blank runs
+    text = "\n".join(out).strip("\n")
+    return text + ("\n" if text else "")

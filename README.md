@@ -35,6 +35,51 @@ cd ~/bounties/hackerone-tesla && claude
 /hunt tesla.com
 ```
 
+## Install (Claude Code + 5 other AI coding tools)
+
+`pentest-agents` ships a cross-IDE installer that emits each target's native
+format — agents, skills, commands, rules, and MCP configuration — so the same
+framework works everywhere.
+
+```bash
+# From a clone:
+python3 -m tools.installer install --targets all --scope project
+
+# Or after publishing to PyPI / installing via pipx/uvx:
+uvx pentest-agents install --targets all --scope project
+```
+
+| Target | Agents | Commands | Rules | MCP | Scopes |
+|---|---|---|---|---|---|
+| **Claude Code** | native `.claude/agents/*.md` | `.claude/commands/*.md` | `CLAUDE.md` | `.mcp.json` / `~/.claude.json` | global + project |
+| **OpenAI Codex** | native `.codex/agents/*.toml` | `.codex/commands/*.md` | `AGENTS.md` | `[mcp_servers.*]` in `config.toml` | global + project |
+| **Google Gemini** | native `.gemini/agents/*.md` | TOML in `.gemini/commands/` | `GEMINI.md` | `mcpServers` in `settings.json` | global + project |
+| **Cursor** | → Skills | → Skills | `.cursor/rules/*.mdc` + `AGENTS.md` | `.cursor/mcp.json` | global + project |
+| **Windsurf** | → Skills | Workflows | `.windsurf/rules/*.md` (≤12K / file) | `~/.codeium/windsurf/mcp_config.json` | global + project |
+| **VS Code Copilot** | `.github/agents/*.agent.md` | `.github/prompts/*.prompt.md` | `.github/copilot-instructions.md` + `.github/instructions/*` | `.vscode/mcp.json` | project + global-MCP |
+
+Cursor and Windsurf have no native subagent concept, so Claude-format agents are
+rendered as Skills for those two (the closest analogue). Every target's rule
+digest is a single canonical `AGENTS.md`-compatible file when supported.
+
+Management:
+
+```bash
+pentest-agents list                      # detect which targets are installed
+pentest-agents install --targets claude_code,codex --scope global
+pentest-agents install --dry-run         # preview every file + JSON merge
+pentest-agents verify                    # check manifest vs. disk (drift)
+pentest-agents uninstall                 # reverse, restore .pa-backup files
+```
+
+Every install records a manifest (`.pentest-agents/manifest.json` for project
+scope, `~/.config/pentest-agents/manifest.json` for global). Uninstall only
+removes files we wrote and surgically strips only the MCP/JSON keys we merged —
+your other settings are never touched. Conflicting writes back up the original
+as `<path>.pa-backup` and are restored on uninstall.
+
+
+
 ## Workflow
 
 ```
