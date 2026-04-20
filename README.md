@@ -45,10 +45,14 @@ framework works everywhere.
 ```bash
 # From a clone:
 python3 -m tools.installer install --targets all --scope project
-
-# Or after publishing to PyPI / installing via pipx/uvx:
-uvx pentest-agents install --targets all --scope project
 ```
+
+> **PyPI distribution is WIP.** `uv build` produces a working wheel, but the
+> installed CLI currently resolves source files relative to a repo clone layout
+> (`.claude/agents`, `.claude/skills`, `skills/`, `rules/`, `docs/payloads.md`,
+> `mcp-*-server/`). Running via `pipx install` / `uvx pentest-agents` will
+> execute but install an empty manifest. Until this is fixed, run the installer
+> from a clone.
 
 | Target | Agents | Commands | Rules | MCP | Scopes |
 |---|---|---|---|---|---|
