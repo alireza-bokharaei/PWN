@@ -1941,4 +1941,78 @@ shouldOverrideUrlLoading → returns false / doesn't validate scheme
 </intent-filter>
 ```
 
+## Info Disclosure — Secret / API-Key Regex Patterns
+
+Use these against JS bundles, HTML, API responses, cookies, localStorage dumps,
+sourcemaps, `.git` packed objects, and any crawled text. Source: extracted from
+PageZero `sensitive_scan.js` (26 patterns). PCRE-compatible — use with
+`grep -oP` or `rg -oP`. The ready-to-use one-per-line file lives at
+`wordlists/secret-patterns.txt`.
+
+### Pattern table
+
+| Name | Regex | Notes |
+|------|-------|-------|
+| JWT | `eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}` | Three-part base64url — also matches Azure/MSAL tokens |
+| AWS Access Key | `AKIA[0-9A-Z]{16}` | 20 chars total. ASIA/AGPA/AIDA also valid prefixes for other principal types |
+| AWS Secret | `(?i)(?:aws.?secret\|SecretAccessKey)[^A-Za-z0-9/+=]*([A-Za-z0-9/+=]{40})` | Context-based; 40-char base64 |
+| Bearer Token | `(?i)Bearer\s+([A-Za-z0-9_\-\.]{20,})` | HTTP header form |
+| Basic Auth | `Basic\s+([A-Za-z0-9+/]{16,}={0,2})` | base64 `user:pass` |
+| Private Key | `-----BEGIN (?:RSA \|EC \|OPENSSH )?PRIVATE KEY-----` | PEM header |
+| API Key (generic) | `(?i)(?:api[_-]?key\|x-api-key\|apikey)\s*[:=]\s*["']?([A-Za-z0-9_\-]{20,})["']?` | Context key=value |
+| OAuth Token | `(?i)(?:access_token\|oauth_token)\s*[:=]\s*["']?([A-Za-z0-9_\-\.]{20,})["']?` | Context-based |
+| Password Literal | `(?i)(?:password\|passwd\|secret)\s*[:=]\s*["']([^"']{6,})["']` | Hardcoded creds in JS/config |
+| Discord Bot Token | `[MN][A-Za-z0-9]{23}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27}` | Classic three-part |
+| Stripe Key | `(?:sk\|pk)_(?:live\|test)_[A-Za-z0-9]{24,}` | `sk_live_` is critical |
+| GitHub PAT | `ghp_[A-Za-z0-9]{36}\|github_pat_[A-Za-z0-9_]{82}` | Classic + fine-grained |
+| Slack Token | `xox[bpsa]-[A-Za-z0-9\-]{10,}` | Bot/User/App/Legacy |
+| Google OAuth | `(?i)(?:client_secret\|GOCSPX)[^A-Za-z0-9]*([A-Za-z0-9_\-]{20,})` | GOCSPX prefix on modern secrets |
+| MSAL / Azure Token | `(?i)(?:msal\|azure)[^A-Za-z0-9]*(?:token\|secret\|key)\s*[:=]\s*["']?([A-Za-z0-9_\-\.]{20,})["']?` | Context-based |
+| Twilio SID | `(?:AC\|SK)[a-f0-9]{32}` | Account SID or API Key SID |
+| Twilio Auth Token | `(?i)(?:twilio)[^A-Za-z0-9]*(?:token\|secret\|auth)\s*[:=]\s*["']?([A-Za-z0-9]{32})["']?` | 32-hex auth token |
+| SendGrid | `SG\.[A-Za-z0-9_\-]{22,}\.[A-Za-z0-9_\-]{22,}` | Three-part prefix `SG.` |
+| Heroku API Key | `(?i)(?:heroku)[^A-Za-z0-9]*(?:api[_-]?key\|token)\s*[:=]\s*["']?([A-Za-z0-9\-]{36,})["']?` | UUID-shaped |
+| Firebase Config | `(?i)(?:apiKey\|authDomain\|storageBucket\|messagingSenderId\|appId)\s*[:=]\s*["']([^"']{10,})["']` | Firebase web config dump |
+| Shopify Token | `shp(?:pa\|at\|ca\|ss)_[A-Fa-f0-9]{32,}` | Private/Access/Custom/Shared |
+| NPM Token | `npm_[A-Za-z0-9]{36}` | Automation/publish tokens |
+| Mailgun | `key-[A-Za-z0-9]{32}` | Legacy key-prefixed |
+| Square OAuth | `sq0[a-z]{3}-[A-Za-z0-9_\-]{22,}` | `sq0atp-`, `sq0csp-`, etc. |
+| GitLab PAT | `glpat-[A-Za-z0-9_\-]{20}` | Project/personal access token |
+
+### Usage — scan a single file or URL
+
+```bash
+# Single file
+grep -oP -f wordlists/secret-patterns.txt app.js
+
+# Crawled responses directory
+rg -oP -f wordlists/secret-patterns.txt recon/<target>/responses/
+
+# Live fetch + scan
+curl -sL https://target.com/static/main.js | grep -oP -f wordlists/secret-patterns.txt
+
+# All JS bundles from a katana crawl
+cat recon/<target>/urls.txt | grep -E '\.js(\?|$)' \
+  | xargs -P 10 -I{} sh -c 'curl -sL "{}" | grep -oPH "$(cat wordlists/secret-patterns.txt | tr "\n" "|")" | head -5'
+```
+
+### Impact notes
+
+- `AKIA` + 40-char secret together = full AWS creds → Critical (always test with `aws sts get-caller-identity`)
+- `sk_live_` Stripe, production GitHub PAT, private keys → Critical even alone
+- Firebase `apiKey` alone is NOT a secret (public by design); only useful if paired with permissive rules — validate with `firebase-extractor` or read `/.json` root
+- JWT / Bearer tokens — decode first (`jwt-cli`, `cyberchef`). Check `alg`, `exp`, role claims. Expired = informational.
+- Client-only OAuth `client_id` is not a secret; only `client_secret` / GOCSPX matters
+
+### Validation before reporting
+
+1. **Test the key is live** — every paid secret report requires a working API call as PoC
+2. **Check expiry** for JWTs (`exp` claim) — expired is often dupe/N/A
+3. **Scope check** — make sure the leaking asset is in scope (not a third-party CDN that isn't part of the program)
+4. **Rotate warning** — submit immediately, don't sit on prod creds
+
+See `rules/never-submit.md` for the full never-submit list. Hardcoded
+non-sensitive config values (public API keys, telemetry IDs, CDN URLs) are
+informational and should NOT be submitted standalone.
+
 

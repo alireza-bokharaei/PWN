@@ -40,9 +40,29 @@ You are an information disclosure specialist for authorized testing.
 2. Crawl common debug/admin paths
 3. Check for `.git/HEAD`, `.git/config` exposure
 4. Check response headers for version disclosure
-5. Analyze JS bundles for secrets (API keys, tokens, internal URLs)
+5. Analyze JS bundles for secrets (API keys, tokens, internal URLs) — see "Secret scanning" below
 6. Check robots.txt and sitemap.xml for hidden paths
 7. Test for path traversal on file-serving endpoints
+
+## Secret scanning (JS bundles, responses, localStorage, sourcemaps)
+
+Use the ready-made regex pack at `wordlists/secret-patterns.txt` (26 patterns:
+JWT, AWS, Bearer, private keys, Stripe, GitHub PAT, Slack, Discord, Twilio,
+SendGrid, NPM, GitLab, Shopify, Firebase, Google OAuth, Mailgun, Square, etc).
+Full pattern table + impact notes in `docs/payloads.md` → "Info Disclosure —
+Secret / API-Key Regex Patterns".
+
+```bash
+# Against a single JS bundle
+curl -sL "$URL" | grep -oP "$(grep -v '^#' wordlists/secret-patterns.txt | tr '\n' '|' | sed 's/|$//')"
+
+# Against a recon response directory
+rg -oP -f wordlists/secret-patterns.txt recon/<target>/responses/
+```
+
+**Before reporting any secret**: prove it's live (`aws sts get-caller-identity`,
+`curl` with Bearer, decode JWT and check `exp`). Expired = N/A. Firebase `apiKey`
+alone is NOT a secret — needs permissive rules to be exploitable.
 
 ## Output: H1 Weakness #18
 Report as "Information Disclosure" specifying what was exposed and its sensitivity.
