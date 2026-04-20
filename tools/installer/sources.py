@@ -342,17 +342,27 @@ def load(repo_root: Path) -> SourceBundle:
             repo_root / ".claude" / "settings.json", repo_root
         )
     # Fallback to declaring the two in-repo MCP servers explicitly if settings
-    # didn't list them (older or custom layout).
+    # didn't list them (older or custom layout). We invoke them via
+    # `uv run --with mcp <server>` so the MCP SDK gets provisioned into uv's
+    # ephemeral venv — avoids requiring a system-wide `pip install mcp`.
     if not mcp_servers:
         bounty = repo_root / "mcp-bounty-server" / "server.py"
         writeup = repo_root / "mcp-writeup-server" / "server.py"
         if bounty.exists():
             mcp_servers.append(
-                McpServer(name="bounty-platforms", command="python3", args=[str(bounty)])
+                McpServer(
+                    name="bounty-platforms",
+                    command="uv",
+                    args=["run", "--with", "mcp", str(bounty)],
+                )
             )
         if writeup.exists():
             mcp_servers.append(
-                McpServer(name="writeup-search", command="python3", args=[str(writeup)])
+                McpServer(
+                    name="writeup-search",
+                    command="uv",
+                    args=["run", "--with", "mcp", str(writeup)],
+                )
             )
 
     return SourceBundle(

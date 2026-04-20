@@ -1,15 +1,21 @@
 {
   "mcpServers": {
     "bounty-platforms": {
-      "command": "python3",
+      "command": "uv",
       "args": [
+        "run",
+        "--with",
+        "mcp",
         "mcp-bounty-server/server.py"
       ],
       "env": {}
     },
     "writeup-search": {
-      "command": "python3",
+      "command": "uv",
       "args": [
+        "run",
+        "--with",
+        "mcp",
         "mcp-writeup-server/server.py"
       ],
       "env": {}

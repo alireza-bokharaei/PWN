@@ -189,6 +189,8 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
 
     # Write .mcp.json with absolute paths (project-scope MCP config — the
     # current Claude Code spec; read by any project-scope MCP-aware client).
+    # Each server runs under `uv run --with mcp <abs-server.py>` so the MCP
+    # SDK gets installed into uv's ephemeral venv — no system pip needed.
     mcp_src = suite_dir / ".mcp.json"
     mcp_dst = workspace / ".mcp.json"
     if mcp_src.exists():
@@ -198,7 +200,11 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
             ("writeup-search",   workspace / "mcp-writeup-server" / "server.py"),
         ):
             if name in mcp.get("mcpServers", {}):
-                mcp["mcpServers"][name]["args"] = [str(script)]
+                mcp["mcpServers"][name]["command"] = "uv"
+                mcp["mcpServers"][name]["args"] = [
+                    "run", "--with", "mcp", str(script),
+                ]
+                mcp["mcpServers"][name].setdefault("env", {})
         mcp_dst.write_text(_json.dumps(mcp, indent=2) + "\n")
 
     # Ensure statusline is executable

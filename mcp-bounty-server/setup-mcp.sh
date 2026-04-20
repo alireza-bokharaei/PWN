@@ -23,30 +23,24 @@ fi
 PYVER=$(python3 -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
 echo "   ✅ Python $PYVER"
 
-# Step 2: Install MCP SDK
+# Step 2: Check uv (MCP SDK is provisioned per-run via `uv run --with mcp`)
 echo ""
-echo "2. Installing MCP SDK..."
-pip install --break-system-packages mcp 2>/dev/null || pip install mcp 2>/dev/null || {
-    echo "   ❌ pip install failed. Try: pip install --user mcp"
+echo "2. Checking uv (runtime for MCP servers)..."
+if ! command -v uv &>/dev/null; then
+    echo "   ❌ uv not found. Install from https://docs.astral.sh/uv/getting-started/installation/"
+    echo "      Quick install: curl -LsSf https://astral.sh/uv/install.sh | sh"
     exit 1
-}
-echo "   ✅ MCP SDK installed"
+fi
+echo "   ✅ uv $(uv --version | awk '{print $2}')"
 
-# Step 3: Verify imports
+# Step 3: Verify local imports (mcp SDK is fetched on first `uv run`)
 echo ""
-echo "3. Verifying imports..."
+echo "3. Verifying local server modules..."
 python3 -c "
 import sys
 sys.path.insert(0, '$SCRIPT_DIR')
 
 errors = []
-
-try:
-    from mcp.server import Server
-    from mcp.server.stdio import stdio_server
-    from mcp.types import TextContent, Tool
-except ImportError as e:
-    errors.append(f'mcp SDK: {e}')
 
 try:
     from models import Platform
@@ -73,7 +67,7 @@ if errors:
         print(f'   ❌ {e}')
     sys.exit(1)
 else:
-    print('   ✅ All imports OK')
+    print('   ✅ All local modules OK (mcp SDK is provisioned by uv at runtime)')
 "
 
 # Step 4: Check jq (needed by statusline)
@@ -116,12 +110,12 @@ echo "5. Checking platform credentials..."
 [[ -n "$BUGCROWD_TOKEN" ]] && echo "   ⚠  BUGCROWD_TOKEN not set (optional)" || true
 [[ -n "$INTIGRITI_TOKEN" ]] && echo "   ⚠  INTIGRITI_TOKEN not set (optional)" || true
 
-# Step 6: Quick server start test
+# Step 6: Quick server start test (via uv so mcp SDK is resolved)
 echo ""
-echo "6. Testing server startup..."
-timeout 3 python3 "$SCRIPT_DIR/server.py" < /dev/null 2>/tmp/mcp-test-stderr.log &
+echo "6. Testing server startup (via uv run --with mcp)..."
+timeout 10 uv run --with mcp "$SCRIPT_DIR/server.py" < /dev/null 2>/tmp/mcp-test-stderr.log &
 SERVER_PID=$!
-sleep 1
+sleep 5
 
 if kill -0 $SERVER_PID 2>/dev/null; then
     kill $SERVER_PID 2>/dev/null
@@ -140,23 +134,16 @@ else
 fi
 rm -f /tmp/mcp-test-stderr.log
 
-# Step 7: Print settings.json config
+# Step 7: Print .mcp.json config
 echo ""
 echo "=== Setup Complete ==="
 echo ""
-echo "Add this to your .claude/settings.json (already configured if you used scaffold.py):"
+echo "Add this to your project's .mcp.json (already configured if you used scaffold.py):"
 echo ""
 echo '  "mcpServers": {'
 echo '    "bounty-platforms": {'
-echo "      \"command\": \"python3\","
-echo "      \"args\": [\"mcp-bounty-server/server.py\"]"
-echo '    }'
-echo '  }'
-echo ""
-echo "Or with absolute path:"
-echo '  "mcpServers": {'
-echo '    "bounty-platforms": {'
-echo "      \"command\": \"python3\","
-echo "      \"args\": [\"$SCRIPT_DIR/server.py\"]"
+echo '      "command": "uv",'
+echo "      \"args\": [\"run\", \"--with\", \"mcp\", \"$SCRIPT_DIR/server.py\"],"
+echo '      "env": {}'
 echo '    }'
 echo '  }'
