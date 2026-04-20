@@ -8,7 +8,7 @@ Active hunting on: $ARGUMENTS
 ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent tool call.
 
 Read `rules/hunting.md` AND `rules/mistakes.md` FIRST. Both are always active.
-- `rules/hunting.md` — 22 hunting rules (Rule 0 → Rule 22)
+- `rules/hunting.md` — 23 hunting rules (Rule 0 → Rule 23)
 - `rules/mistakes.md` — "Top 10 Most Common Mistakes" + category rules from real engagements. Agents repeat these without the reminder (hallucinated file paths, curl vs browser, theoretical impact, CVSS mismatch, etc.).
 
 ## Phase 1: Read Before Touching (mandatory)

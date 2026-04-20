@@ -207,3 +207,18 @@ Medium-severity permission bugs at $500-1000/pop, found 1-3/day, is more reliabl
 **Key insight:** Developers make CLASS mistakes. If they forgot auth on one endpoint, they forgot it on 20 others. One bug = signal that the whole product is broken in that class. Don't report and move on — map the entire class first.
 
 **"Broken product" recognition:** When you find your first bug on a product and it was easy, the whole product is likely broken. These products can yield $200K+ in a month. Train yourself to recognize them by the quality of their code, the age of their stack, and the number of features they ship.
+
+## Rule 23: HTTP 200 ≠ IMPACT
+
+A 200 status on a request the user shouldn't make is a lead, not a finding. Impact requires either:
+- **Read:** a follow-up request returning data the user shouldn't see (another user's resource, admin-only field, internal state).
+- **Write:** a follow-up read confirming the state change persisted and is observable to a second party.
+
+Theoretical language ("could result in...", "an attacker might...") reads as speculation to triagers. Prove it with the actual data in the response, or the finding is not ready.
+
+**Common traps:**
+- Status-code asymmetry between own vs other-user's resource — proves auth fired somewhere, not that a leak exists.
+- Mass-assignment 400 vs 406 — proves the field was parsed, not that it was persisted. Read it back.
+- `404 not found` on unauth endpoints — proves routing reached the query layer, not that unauth data is accessible.
+
+Every IDOR, BAC, mass-assignment, SSRF, and privilege-change candidate ships with a request pair: exploit + independent read-back.
