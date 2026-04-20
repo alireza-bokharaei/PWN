@@ -85,6 +85,29 @@ else
     echo "   ⚠  jq not found. Statusline needs it. Install: sudo pacman -S jq"
 fi
 
+# Step 4b: Check external hunter tools
+echo ""
+echo "4b. Checking external hunter tools..."
+
+# graphql-path-enum — used by the graphql-audit agent for indirect-path/IDOR discovery
+if command -v graphql-path-enum &>/dev/null; then
+    echo "   ✅ graphql-path-enum $(graphql-path-enum --version 2>&1 | awk '{print $2}')"
+else
+    echo "   ⚠  graphql-path-enum not found (used by graphql-audit agent)."
+    if command -v cargo &>/dev/null; then
+        echo "      Installing via cargo (requires Rust toolchain)..."
+        if cargo install --git https://gitlab.com/dee-see/graphql-path-enum --quiet 2>&1 | tail -5; then
+            echo "   ✅ graphql-path-enum installed to \$CARGO_HOME/bin"
+        else
+            echo "   ❌ cargo install failed. Install manually:"
+            echo "      cargo install --git https://gitlab.com/dee-see/graphql-path-enum"
+        fi
+    else
+        echo "      Install Rust (https://rustup.rs) then run:"
+        echo "      cargo install --git https://gitlab.com/dee-see/graphql-path-enum"
+    fi
+fi
+
 # Step 5: Check API credentials
 echo ""
 echo "5. Checking platform credentials..."

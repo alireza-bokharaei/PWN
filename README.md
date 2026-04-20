@@ -268,6 +268,7 @@ XSS (basic + WAF bypass + context-specific + impact proof), SSRF (internal targe
 - Python 3.10+, `pip install mcp`
 - Optional: `pip install faiss-cpu sentence-transformers` (for writeup semantic search)
 - Security tools: nmap, httpx, subfinder, nuclei, ffuf, katana, sqlmap
+- GraphQL hunter tools: `graphql-path-enum` — `cargo install --git https://gitlab.com/dee-see/graphql-path-enum` (auto-installed by `setup-mcp.sh` if `cargo` is present)
 - Evidence: grim/scrot, wf-recorder/ffmpeg
 - jq (for statusline)
 
