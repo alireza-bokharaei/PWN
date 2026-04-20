@@ -92,13 +92,13 @@ ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent t
     a. **Writeup intelligence (ENFORCED — do this before EVERY hunter dispatch):**
        - Call `search_techniques` MCP tool for the vuln class
        - Call `search_payloads` MCP tool for the vuln class
-       - If MCP unavailable, read `docs/payloads.md` as fallback
+       - If MCP unavailable, read `rules/payloads.md` as fallback
        - Include results in the hunter prompt
     b. **WAF-aware hunter prompt (ENFORCED when WAF detected on target):**
        Include in every hunter dispatch for WAF-protected targets:
        ```
        WAF DETECTED: <waf_name> on this target.
-       Read `rules/waf-bypass-protocol.md` AND `docs/payloads.md` (WAF bypass
+       Read `rules/waf-bypass-protocol.md` AND `rules/payloads.md` (WAF bypass
        sections). Work through ALL 7 bypass levels systematically — ≥3 payloads
        per level before moving to the next. Do NOT give up after 3-5 generic
        payloads; that is the starting condition for the protocol, not the end.

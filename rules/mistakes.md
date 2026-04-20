@@ -300,7 +300,7 @@ Apply: Confirm at least one payload reached the application (observe an app erro
 ### "WAF blocks <payload>" is NEVER a valid dead-end verdict — run the 7-level bypass ladder first
 Why: Hunter agents keep returning "target protected by Cloudflare WAF — XSS attempts blocked" after trying 3-5 generic payloads, treating the WAF as a terminal stop signal. `rules/waf-bypass-protocol.md` exists precisely for this scenario and every hunter agent's prompt carries it. Giving up at Level 1 when 6 more levels exist is the agent's failure, not the target's.
 Apply: When any hunter (xss, sqli, ssrf, rce, ssti, etc.) reports "WAF blocks X" or "not vulnerable due to WAF":
-- The orchestrator MUST reject that verdict and re-dispatch the hunter with an explicit WAF preamble pointing at `rules/waf-bypass-protocol.md` + `docs/payloads.md`, requiring ≥3 payloads per level across Levels 1-7.
+- The orchestrator MUST reject that verdict and re-dispatch the hunter with an explicit WAF preamble pointing at `rules/waf-bypass-protocol.md` + `rules/payloads.md`, requiring ≥3 payloads per level across Levels 1-7.
 - Only after a level-by-level record ("Level 1 encoding: 8 payloads all blocked; Level 2 tag alternatives: svg+ontoggle got 200 but no execution; ...") is a "bypass exhausted" verdict acceptable.
 - Even then the verdict is "bypass exhausted" (WAF profile recorded, move on), NOT "endpoint not vulnerable" — those are different claims with different implications.
 

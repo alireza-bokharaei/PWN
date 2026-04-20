@@ -50,6 +50,6 @@ packages = ["tools"]
 ".claude/skills" = "pentest_agents_data/claude_skills"
 "skills" = "pentest_agents_data/skills"
 "rules" = "pentest_agents_data/rules"
-"docs/payloads.md" = "pentest_agents_data/payloads.md"
+"rules/payloads.md" = "pentest_agents_data/payloads.md"
 "mcp-bounty-server" = "pentest_agents_data/mcp-bounty-server"
 "mcp-writeup-server" = "pentest_agents_data/mcp-writeup-server"

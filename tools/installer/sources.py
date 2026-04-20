@@ -2,7 +2,7 @@
 
 Single source of truth = the repo itself. Agents live in .claude/agents/,
 skills in skills/, commands in .claude/commands/, rules in rules/,
-payloads in docs/payloads.md, MCP server definitions derived from
+payloads in rules/payloads.md, MCP server definitions derived from
 .claude/settings.json. Targets consume these and translate to their
 own format.
 """
@@ -78,7 +78,7 @@ class SourceBundle:
     commands: list[Command]
     skills: list[Skill]
     rules: list[Rule]
-    payloads: str  # body of docs/payloads.md
+    payloads: str  # body of rules/payloads.md
     mcp_servers: list[McpServer]
 
     def summary(self) -> str:
@@ -265,7 +265,7 @@ def load(repo_root: Path) -> SourceBundle:
     legacy_commands_dir = repo_root / ".claude" / "commands"
     top_skills_dir = repo_root / "skills"
     rules_dir = repo_root / "rules"
-    payloads_md = repo_root / "docs" / "payloads.md"
+    payloads_md = repo_root / "rules" / "payloads.md"
 
     agents = sorted(
         (_load_agent(p) for p in agents_dir.glob("*.md")),

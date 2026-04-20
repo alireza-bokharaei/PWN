@@ -15,13 +15,13 @@ Before testing, you MUST call:
 - `search_techniques` with "XSS" — proven exploitation techniques
 - `search_payloads` with "XSS" — working payloads and bypass variants
 
-Read returned content and incorporate proven techniques into your plan before making any HTTP requests. Skipping wastes time reinventing known tricks and causes duplicate submissions. Fall back to `docs/payloads.md` if the writeup MCP is unreachable.
+Read returned content and incorporate proven techniques into your plan before making any HTTP requests. Skipping wastes time reinventing known tricks and causes duplicate submissions. Fall back to `rules/payloads.md` if the writeup MCP is unreachable.
 
 ## MANDATORY: WAF bypass discipline
 
 If ANY probe returns a WAF block (403, 429, challenge page, or content filtering that mangles your payload), you MUST:
 1. Read `rules/waf-bypass-protocol.md` — the 7-level ladder is the contract.
-2. Read the WAF-specific section of `docs/payloads.md` (Cloudflare / Akamai / AWS WAF / F5 / Imperva / Sucuri variants).
+2. Read the WAF-specific section of `rules/payloads.md` (Cloudflare / Akamai / AWS WAF / F5 / Imperva / Sucuri variants).
 3. Work through Levels 1 → 7, at least 3 payloads per level, before concluding anything.
 4. Record per-level results in your output so the orchestrator sees which bypasses got through and which didn't.
 

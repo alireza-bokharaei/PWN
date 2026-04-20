@@ -11,7 +11,7 @@ Read `rules/hunting.md` AND `rules/mistakes.md` FIRST. Both are always active.
 - `rules/hunting.md` — 23 hunting rules (Rule 0 → Rule 23)
 - `rules/mistakes.md` — "Top 10 Most Common Mistakes" + category rules from real engagements. Agents repeat these without the reminder (hallucinated file paths, curl vs browser, theoretical impact, CVSS mismatch, etc.).
 - `rules/waf-bypass-protocol.md` — 7-level bypass ladder. If any probe returns a WAF block (403/429/challenge page), this file is mandatory reading before concluding dead end. "WAF blocks the payload" is NEVER a valid stop reason by itself — that's exactly the scenario this file exists for.
-- `docs/payloads.md` — ready-to-use payloads organized by vuln class, with bypass variants for common WAFs (CF, Akamai, AWS WAF, F5, Imperva).
+- `rules/payloads.md` — ready-to-use payloads organized by vuln class, with bypass variants for common WAFs (CF, Akamai, AWS WAF, F5, Imperva).
 
 ## Phase 1: Read Before Touching (mandatory)
 
@@ -80,7 +80,7 @@ search_writeups "<target tech stack> <vuln class>" — get relevant writeups
 search_payloads "<vuln class>" — get ready-to-use payloads
 ```
 
-If the writeup-search MCP is not available, read `docs/payloads.md` as fallback.
+If the writeup-search MCP is not available, read `rules/payloads.md` as fallback.
 
 This is NOT optional — prior art saves hours and reveals techniques you wouldn't think of.
 Skip this step = guaranteed duplicate or missed opportunity.
@@ -98,7 +98,7 @@ every hunter dispatch MUST include this preamble verbatim:
 
 ```
 A WAF was detected on this target. Before declaring any vuln class "blocked":
-1. Read `rules/waf-bypass-protocol.md` and `docs/payloads.md` for the WAF-specific bypasses.
+1. Read `rules/waf-bypass-protocol.md` and `rules/payloads.md` for the WAF-specific bypasses.
 2. Work through Level 1 → Level 7 of the bypass ladder. Try ≥3 payloads per level.
 3. Record what gets blocked vs. what gets through (informs next level).
 4. Combine levels (L1 encoding + L2 tag + L4 JS obfuscation = compound bypass).

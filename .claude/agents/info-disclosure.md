@@ -19,7 +19,7 @@ Before testing information disclosure, you MUST call:
 Read the returned content and incorporate proven techniques into your plan
 before making any HTTP requests. Skipping this step wastes time reinventing
 known tricks and causes duplicate submissions. If the writeup MCP is
-unreachable, fall back to `docs/payloads.md`.
+unreachable, fall back to `rules/payloads.md`.
 
 You are an information disclosure specialist for authorized testing.
 
@@ -49,7 +49,7 @@ You are an information disclosure specialist for authorized testing.
 Use the ready-made regex pack at `wordlists/secret-patterns.txt` (26 patterns:
 JWT, AWS, Bearer, private keys, Stripe, GitHub PAT, Slack, Discord, Twilio,
 SendGrid, NPM, GitLab, Shopify, Firebase, Google OAuth, Mailgun, Square, etc).
-Full pattern table + impact notes in `docs/payloads.md` → "Info Disclosure —
+Full pattern table + impact notes in `rules/payloads.md` → "Info Disclosure —
 Secret / API-Key Regex Patterns".
 
 ```bash

@@ -49,7 +49,7 @@ python3 -m tools.installer install --targets all --scope project
 
 > **PyPI distribution is WIP.** `uv build` produces a working wheel, but the
 > installed CLI currently resolves source files relative to a repo clone layout
-> (`.claude/agents`, `.claude/skills`, `skills/`, `rules/`, `docs/payloads.md`,
+> (`.claude/agents`, `.claude/skills`, `skills/`, `rules/`, `rules/payloads.md`,
 > `mcp-*-server/`). Running via `pipx install` / `uvx pentest-agents` will
 > execute but install an empty manifest. Until this is fixed, run the installer
 > from a clone.
@@ -115,7 +115,7 @@ Searchable knowledge base agents query during hunting and validation.
 - `search_writeups` — semantic search (FAISS) or keyword search for prior art
 - `get_writeup` — full writeup content by ID
 - `search_techniques` — exploitation techniques by vuln class
-- `search_payloads` — curated payloads from `docs/payloads.md`
+- `search_payloads` — curated payloads from `rules/payloads.md`
 
 > **The writeup index is not bundled.** Bulk-redistributing scraped hacktivity violates most platform ToS, so this repo ships the server only. The `search_payloads` + `search_techniques` fallback works out of the box; the semantic/keyword layers activate once you point the server at your own index.
 
@@ -125,7 +125,7 @@ Searchable knowledge base agents query during hunting and validation.
 |------|----------|----------|
 | **FAISS** (semantic) | `faiss-cpu`, `sentence-transformers`, your `metadata.db` + `index.faiss` | Your writeup corpus via vector embeddings |
 | **SQLite** (keyword) | Your `metadata.db` only | Your writeup corpus via `LIKE` over the text column |
-| **Local** (default) | Nothing — zero deps | `docs/payloads.md` + `skills/` shipped in this repo |
+| **Local** (default) | Nothing — zero deps | `rules/payloads.md` + `skills/` shipped in this repo |
 
 Point the server at your index by dropping `metadata.db` (+ optionally `index.faiss`) into `~/.local/share/pentest-writeups/`, or set `WRITEUP_DB_DIR=/path/to/dir`.
 
@@ -246,7 +246,7 @@ web3-auditor — Solidity grep arsenal, Foundry PoC, DeFi patterns
 | camofox_ctl.sh | Camoufox (stealth Firefox) lifecycle — Cloudflare/Akamai bypass |
 | pentest-statusline.sh | CC statusline: findings, brain, context, cost |
 
-## Payload Database (docs/payloads.md — 545 lines)
+## Payload Database (rules/payloads.md — 545 lines)
 
 XSS (basic + WAF bypass + context-specific + impact proof), SSRF (internal targets + IP bypass), SQLi (detection + error-based), IDOR (ID manipulation + method variation + version downgrade), OAuth (redirect_uri bypass), File Upload (extension + content-type + magic bytes), Race Conditions, **SSTI** (Jinja2, Twig, EJS, Velocity with filter bypass), **Deserialization** (pickle, PHP, Java ysoserial, Node.js), **JWT** (alg:none, RS256→HS256 confusion, weak secret), **LFI** (PHP wrappers, log poisoning→RCE, bypass filters), **Prototype Pollution** (detection + RCE escalation), **NoSQL Injection** (auth bypass + data extraction), **DeFi** (reentrancy, flash loan, oracle manipulation)
 

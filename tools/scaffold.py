@@ -279,7 +279,7 @@ Updated: {datetime.now().strftime('%Y-%m-%d')}
 - To enable 10K+ writeup semantic search: `pip install faiss-cpu sentence-transformers` and place metadata.db + index.faiss in `~/.local/share/pentest-writeups/`
 - Cost is tracked automatically via CC hooks (SubagentStop) and displayed in the statusline
 - Run `/triage` to batch-validate all findings through the 7-Question Gate
-- See `docs/payloads.md` for payloads (XSS, SSRF, SQLi, IDOR, OAuth, SSTI, JWT, deserialization, LFI, prototype pollution, NoSQL, DeFi)
+- See `rules/payloads.md` for payloads (XSS, SSRF, SQLi, IDOR, OAuth, SSTI, JWT, deserialization, LFI, prototype pollution, NoSQL, DeFi)
 - See `skills/` for methodology (vuln classes, recon, report writing, triage)
 - Brain tracks individual endpoints — use `brain.py endpoints <target>` to see coverage
 - All agents use CVSS 4.0 scoring

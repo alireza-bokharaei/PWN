@@ -60,7 +60,7 @@ Searchable knowledge base with 4 tools available to all agents:
 - `search_writeups` — find prior art, similar exploits, techniques (FAISS semantic or keyword)
 - `get_writeup` — read full writeup content
 - `search_techniques` — get exploitation techniques for a vuln class
-- `search_payloads` — get ready-to-use payloads with bypass variants from `docs/payloads.md`
+- `search_payloads` — get ready-to-use payloads with bypass variants from `rules/payloads.md`
 
 **Use these during /hunt**: before testing any vuln class, call `search_techniques` and `search_payloads` for the vuln type. Prior art saves time and reveals techniques you wouldn't think of.
 
@@ -146,7 +146,7 @@ Cost is displayed live in the statusline: `$0.57` (calculated from session token
 | `skills/report-writing/` | Title formula, structure |
 | `skills/recon-methodology/` | Passive/active phases |
 | `rules/hunting.md` | 23 hunting rules (always active) |
-| `docs/payloads.md` | 325 lines: XSS, SSRF, SQLi, IDOR, OAuth, SSTI, JWT, deserialization, LFI, prototype pollution, NoSQL, DeFi |
+| `rules/payloads.md` | 325 lines: XSS, SSRF, SQLi, IDOR, OAuth, SSTI, JWT, deserialization, LFI, prototype pollution, NoSQL, DeFi |
 | `wordlists/` | API endpoints, params, dirs, sensitive files |
 
 ## Specialized Agents

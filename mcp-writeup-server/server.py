@@ -9,7 +9,7 @@ and prior art during hunting and validation.
 No writeup corpus is bundled with this repo (bulk-redistributing scraped
 hacktivity violates most platform ToS). The `search_payloads` /
 `search_techniques` tools work out of the box against the repo's
-docs/payloads.md + skills/; `search_writeups` activates once you point the
+rules/payloads.md + skills/; `search_writeups` activates once you point the
 server at your own metadata.db (+ optional index.faiss).
 
 Setup:
@@ -26,7 +26,7 @@ MCP Tools:
     search_writeups   — Semantic search (FAISS) or keyword search (fallback)
     get_writeup       — Get full writeup by ID
     search_techniques — Search for specific technique/vuln class patterns
-    search_payloads   — Search for payloads by vuln type in docs/payloads.md
+    search_payloads   — Search for payloads by vuln type in rules/payloads.md
 """
 
 import json
@@ -251,8 +251,8 @@ class WriteupSearchEngine:
         return {"error": f"Writeup {writeup_id} not found"}
 
     def search_payloads(self, vuln_type: str) -> str:
-        """Search docs/payloads.md for a specific vuln type."""
-        payloads_path = Path.cwd() / "docs" / "payloads.md"
+        """Search rules/payloads.md for a specific vuln type."""
+        payloads_path = Path.cwd() / "rules" / "payloads.md"
         if not payloads_path.exists():
             return "No payloads.md found."
 
