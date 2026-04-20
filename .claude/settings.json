@@ -49,6 +49,23 @@
             "statusMessage": "Checking scope..."
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 tools/file_path_guard.py",
+            "timeout": 3,
+            "statusMessage": "Verifying referenced files..."
+          },
+          {
+            "type": "command",
+            "command": "python3 tools/cvss_version_guard.py",
+            "timeout": 3,
+            "statusMessage": "Checking CVSS version..."
+          }
+        ]
       }
     ],
     "PostToolUse": [
