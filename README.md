@@ -5,7 +5,7 @@
 <h1 align="center">Pentest Agent Suite for Claude Code</h1>
 
 <p align="center">
-  <em>Autonomous bug-bounty framework for Claude Code and 6 other AI coding tools — 50 agents, 27 commands, 15 CLI tools, 2 MCP servers.</em>
+  <em>Autonomous bug-bounty framework for Claude Code and 6 other AI coding tools — 47 agents, 26 commands, 15 CLI tools, 2 MCP servers.</em>
 </p>
 
 <p align="center">
@@ -161,7 +161,7 @@ Configured in settings.json, fires automatically:
 
 Statusline shows live cost from session token data: `$0.57`
 
-## Commands (27)
+## Commands (26)
 
 ### Hunting & Analysis
 | Command | Description |
