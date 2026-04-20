@@ -41,6 +41,7 @@ preamble into every agent prompt. SCOPE AND POLICY MUST BE OBEYED AT ALL TIMES.
 - `rules/never-submit.md` — never-submit list + conditionally-valid (validator)
 - `rules/techniques.md` — proven attack techniques from real engagements (all hunters)
 - `rules/mistakes.md` — lessons from real engagements: mistakes NOT to repeat (all agents)
+- `rules/vendor-status.md` — patched vendor vectors, framework fingerprints, cooldown tables (recon, takeover, hunters)
 - `rules/waf-bypass-protocol.md` — WAF bypass iteration ladder (hunter agents on WAF'd targets)
 
 ### Mistake Prevention (MANDATORY)
