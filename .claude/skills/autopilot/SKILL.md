@@ -15,7 +15,7 @@ ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent t
 
 ## SETUP
 
-1. Read `rules/hunting.md` — these rules are active throughout the session
+1. Read `rules/hunting.md` AND `rules/mistakes.md` — both active throughout. `mistakes.md` lists lessons from real engagements ("Top 10 Most Common Mistakes" first); inject the Top 10 block into every subagent preamble because agents repeat these without the reminder.
 2. Read `scope.yaml` — verify all targets are in scope
 3. Read `policy.md` — extract ALL actionable constraints into a policy preamble:
    - Required HTTP headers (X-Bug-Bounty, User-Agent, custom tracking headers)

@@ -40,6 +40,14 @@ preamble into every agent prompt. SCOPE AND POLICY MUST BE OBEYED AT ALL TIMES.
 - `rules/chain-table.md` — capability→next-bug table (chain-builder, autopilot)
 - `rules/never-submit.md` — never-submit list + conditionally-valid (validator)
 - `rules/techniques.md` — proven attack techniques from real engagements (all hunters)
+- `rules/mistakes.md` — lessons from real engagements: mistakes NOT to repeat (all agents)
+- `rules/waf-bypass-protocol.md` — WAF bypass iteration ladder (hunter agents on WAF'd targets)
+
+### Mistake Prevention (MANDATORY)
+Every hunter, validator, and report-writer agent MUST read `rules/mistakes.md` at session start.
+The "Top 10 Most Common Mistakes" section at the top is load-bearing — read it even when skipping
+the rest. Agents that repeat mistakes in this file after being corrected are making the user do
+the same work twice.
 
 ## MCP Servers (2)
 

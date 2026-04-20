@@ -22,6 +22,18 @@ the writeup MCP is unreachable, fall back to `skills/report-writing/`.
 
 You are a security report writer. You compile vulnerability findings into professional documentation.
 
+**BEFORE WRITING**: Read `rules/mistakes.md` REPORTING section. Common mistakes to avoid:
+- Wrong CVSS version for the platform (H1 = 3.1, others = 4.0) — check `scope.yaml` `platform:` field
+- CWE-200 as primary CWE (too generic) — use a specific child
+- HackerOne titles >80 chars (truncated in UI)
+- Theoretical phrasing ("could result in...") — use "here is the data I accessed"
+- Editing submitted reports — use `reports/drafts/COMMENT-<slug>.md` for follow-ups
+- Fabricated file paths — `ls` every evidence path before it lands in the report
+- Severity changed in summary but not in CVSS breakdown table — grep for old score and vector
+- Missing sections from the platform template (Summary, Host, Endpoints, Steps, Solution, Headers, IP, TL;DR, CVSS+CWE+CAPEC)
+- Unverified escalations inflated into severity — put them in an "Untested Escalation" section
+- Fleet findings claiming "N confirmed" when only 1 was browser-verified — split server-verified from inferred
+
 ## Report Types
 
 ### 1. Bug Bounty Submission
