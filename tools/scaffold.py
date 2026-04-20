@@ -20,7 +20,7 @@ TEMPLATES = {
         "description": "Standard web application bug bounty",
         "agents": [
             "recon", "vuln-scanner", "config-auditor", "js-analyzer",
-            "xss-reflected", "xss-stored", "xss-dom", "sqli-hunter",
+            "xss-hunter", "sqli-hunter",
             "csrf-hunter", "ssrf-hunter", "idor-hunter", "auth-tester",
             "info-disclosure", "open-redirect", "file-upload", "cors-hunter",
             "business-logic", "privilege-escalation",

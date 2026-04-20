@@ -12,14 +12,14 @@
   <img src="https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/Claude-Code-d97757" alt="Claude Code"/>
   <img src="https://img.shields.io/badge/MCP-servers%20%C3%97%202-2ea043" alt="MCP servers"/>
-  <img src="https://img.shields.io/badge/agents-50-8957e5" alt="50 agents"/>
+  <img src="https://img.shields.io/badge/agents-48-8957e5" alt="48 agents"/>
   <img src="https://img.shields.io/badge/payloads-545%20lines-f85149" alt="Payloads"/>
   <img src="https://img.shields.io/badge/IDEs-7-1f6feb" alt="7 IDE targets"/>
 </p>
 
 ---
 
-**152 files · 39k+ lines · 50 agents · 27 commands · 15 CLI tools · 6 skills · 2 MCP servers (16 bug-bounty platforms + BYO writeup search) · 545 payload lines**
+**152 files · 39k+ lines · 48 agents · 26 commands · 15 CLI tools · 6 skills · 2 MCP servers (16 bug-bounty platforms + BYO writeup search) · 545 payload lines**
 
 A complete bug bounty framework. Battle-tested hunting methodology with concrete payloads, 7-Question Gate validation, autonomous hunt loops, A→B exploit chain building, persistent brain with endpoint tracking, optional semantic writeup search (bring your own index), automatic cost tracking via CC hooks, live platform integration, and a cross-IDE installer that emits the native format for Claude Code, Codex, Gemini, Cursor, Windsurf, and VS Code Copilot.
 
@@ -202,8 +202,8 @@ Statusline shows live cost from session token data: `$0.57`
 
 ## Agents (50)
 
-### H1 Weakness Specialists (18)
-xss-reflected (#60), xss-stored (#61), xss-dom (#62), sqli-hunter (#67), csrf-hunter (#57), ssrf-hunter (#75), idor-hunter (#55), auth-tester (#27), info-disclosure (#18), open-redirect (#38), rce-hunter (#70), xxe-hunter (#63), file-upload (#39), cors-hunter (#58), subdomain-takeover (#145), business-logic (#28), race-condition (#29), privilege-escalation (#26)
+### H1 Weakness Specialists (16)
+xss-hunter (#60/#61/#62), sqli-hunter (#67), csrf-hunter (#57), ssrf-hunter (#75), idor-hunter (#55), auth-tester (#27), info-disclosure (#18), open-redirect (#38), rce-hunter (#70), xxe-hunter (#63), file-upload (#39), cors-hunter (#58), subdomain-takeover (#145), business-logic (#28), race-condition (#29), privilege-escalation (#26)
 
 ### Hunting & Analysis (3)
 - **validator** — 7-Question Gate + never-submit list (PASS/KILL/DOWNGRADE/CHAIN)
