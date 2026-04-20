@@ -98,10 +98,20 @@ ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent t
        Include in every hunter dispatch for WAF-protected targets:
        ```
        WAF DETECTED: <waf_name> on this target.
-       Read rules/waf-bypass-protocol.md. Work through ALL 7 bypass levels
-       systematically. Do NOT give up after 3-5 generic payloads.
+       Read `rules/waf-bypass-protocol.md` AND `docs/payloads.md` (WAF bypass
+       sections). Work through ALL 7 bypass levels systematically — ≥3 payloads
+       per level before moving to the next. Do NOT give up after 3-5 generic
+       payloads; that is the starting condition for the protocol, not the end.
+       Combine levels when one gets through partially (L1 encoding + L2 tag,
+       L2 tag + L4 keyword obfuscation, etc.).
        Time box: 20 minutes on WAF bypass per endpoint.
-       Record which bypass levels succeed/fail in your output.
+       Record per-level results in your output: which bypasses got blocked, which
+       got through, and what the response differentials looked like.
+
+       Never-valid verdicts (your output will be rejected if it contains these):
+       - "WAF blocks <payload>" without a level-by-level record
+       - "not vulnerable — WAF blocks attempts"
+       - "curl returns 403 so the endpoint is not vulnerable"
        ```
     c. Dispatch specialized hunter agent (model: inherit) with:
        - Policy preamble
@@ -261,7 +271,7 @@ ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent t
 - Scope check EVERY URL with `python3 tools/scope_check.py <url>` before any request
 - NEVER submit a report without explicit human approval
 - NEVER auto-submit in `--autonomous` mode — only produce reports
-- Circuit breaker: 5 consecutive 403/429 on same host → back off 60s or skip
+- Circuit breaker: 5 consecutive 403/429 on same host → back off 60s, rotate to a different endpoint. Do NOT skip the host outright on WAF 403 — that is a bypass problem, not a vuln verdict. See `rules/waf-bypass-protocol.md`.
 - Rate limit: 1 req/sec for testing, 10 req/sec for recon
 - All agents dispatched with `model: "inherit"` — never inherit Opus
 - Client-side findings MUST pass browser verification — no exceptions

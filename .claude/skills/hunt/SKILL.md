@@ -10,6 +10,8 @@ ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent t
 Read `rules/hunting.md` AND `rules/mistakes.md` FIRST. Both are always active.
 - `rules/hunting.md` — 23 hunting rules (Rule 0 → Rule 23)
 - `rules/mistakes.md` — "Top 10 Most Common Mistakes" + category rules from real engagements. Agents repeat these without the reminder (hallucinated file paths, curl vs browser, theoretical impact, CVSS mismatch, etc.).
+- `rules/waf-bypass-protocol.md` — 7-level bypass ladder. If any probe returns a WAF block (403/429/challenge page), this file is mandatory reading before concluding dead end. "WAF blocks the payload" is NEVER a valid stop reason by itself — that's exactly the scenario this file exists for.
+- `docs/payloads.md` — ready-to-use payloads organized by vuln class, with bypass variants for common WAFs (CF, Akamai, AWS WAF, F5, Imperva).
 
 ## Phase 1: Read Before Touching (mandatory)
 
@@ -87,6 +89,26 @@ Include the writeup intelligence results in every hunter agent prompt you dispat
 If a hunter signals a different vuln class mid-hunt:
 1. Call `search_techniques` + `search_payloads` for the new class
 2. Dispatch the appropriate specialized hunter with the fresh intelligence
+
+### WAF preamble (include when any probe in Phase 2 showed a WAF signal)
+
+If `curl -sI` in Phase 2 returned `cf-ray`, `server: cloudflare`, `x-sucuri`, `x-akamai`,
+`x-datadome`, `server: awselb`, or any probe returned 403/429 with a WAF challenge page,
+every hunter dispatch MUST include this preamble verbatim:
+
+```
+A WAF was detected on this target. Before declaring any vuln class "blocked":
+1. Read `rules/waf-bypass-protocol.md` and `docs/payloads.md` for the WAF-specific bypasses.
+2. Work through Level 1 → Level 7 of the bypass ladder. Try ≥3 payloads per level.
+3. Record what gets blocked vs. what gets through (informs next level).
+4. Combine levels (L1 encoding + L2 tag + L4 JS obfuscation = compound bypass).
+5. Only after the full ladder is attempted AND brain records the WAF profile
+   may you report "bypass exhausted". Total time budget: 20 minutes.
+
+"WAF blocks <payload>" is NOT a dead end — it is the starting condition for this file.
+Give the orchestrator the specific level/payload that passed or the full exhaustion
+record. Do NOT produce a verdict of "not vulnerable — WAF blocks attempts".
+```
 
 ## Phase 3: Active Testing
 
@@ -182,11 +204,16 @@ For each endpoint tested, record to brain:
 - If dead end: `python3 tools/brain.py record <target> exhausted "<what failed>" "<why>"`
 
 ## Stop Signals (move on immediately)
-- 403 no matter what you try → skip host
-- 20+ payload variations, identical response → move on
+- WAF returns 403 AND you have already worked through all 7 levels of `rules/waf-bypass-protocol.md` (≥3 payloads per level, ≥20 minutes spent) → record WAF profile in brain and rotate. Three payloads and a shrug is NOT a stop signal — that's where the protocol starts.
+- 20+ payload variations from across multiple bypass levels, identical response → move on
 - Finding needs 5+ simultaneous preconditions → not exploitable
-- 30+ min on same endpoint with no progress → rotate
+- 30+ min on same endpoint with no progress (after exhausting bypass ladder) → rotate
 - 20 min total with no leads → /surface to reprioritize
+
+**Never-valid stop signals** (do not accept these in any hunter verdict):
+- "WAF blocks the payload" without level-by-level evidence
+- "`curl -sI` returns 403" without confirming the app layer was actually reached
+- "static marketing site" without checking JS bundles, forms, `/api/*`, `/wp-json/*`, embedded widgets
 
 ### XSS Testing (use with --vuln-class xss)
 
@@ -210,11 +237,20 @@ done < /tmp/xss-params.txt
 - URL/href → `javascript:alert(1)`
 - Template → `{{constructor.constructor('alert(1)')()}}`
 
-#### WAF Bypass Payloads
+#### WAF Bypass
+When the WAF blocks your first 3-5 payloads, **do not conclude "not vulnerable"**.
+Open `rules/waf-bypass-protocol.md` and walk the 7-level ladder end to end. The
+samples below are starter payloads only — each belongs to one level of the
+protocol; keep iterating within that level before giving up.
 ```
+# Level 2 tag alternatives:
 <svg/onload=alert(1)>
 <details open ontoggle=alert(1)>
+
+# Level 4 JS without blocked keywords:
 <img src=x onerror=eval(atob('YWxlcnQoMSk='))>
+
+# Level 5 parser differentials (mutation XSS):
 <iframe srcdoc="<script>alert(1)</script>">
 <math><mtext><table><mglyph><style><!--</style><img src onerror=alert(1)>
 ```

@@ -297,6 +297,13 @@ Apply: The moment you see a challenge cookie OR the endpoint is UI-mediated, piv
 Why: `0/31 bypasses` from curl against CF managed-challenge is meaningless — the validation layer was never reached.
 Apply: Confirm at least one payload reached the application (observe an app error, 302, CSRF token in response). If every response is a uniform challenge page, switch to stealth browser before writing anything.
 
+### "WAF blocks <payload>" is NEVER a valid dead-end verdict — run the 7-level bypass ladder first
+Why: Hunter agents keep returning "target protected by Cloudflare WAF — XSS attempts blocked" after trying 3-5 generic payloads, treating the WAF as a terminal stop signal. `rules/waf-bypass-protocol.md` exists precisely for this scenario and every hunter agent's prompt carries it. Giving up at Level 1 when 6 more levels exist is the agent's failure, not the target's.
+Apply: When any hunter (xss, sqli, ssrf, rce, ssti, etc.) reports "WAF blocks X" or "not vulnerable due to WAF":
+- The orchestrator MUST reject that verdict and re-dispatch the hunter with an explicit WAF preamble pointing at `rules/waf-bypass-protocol.md` + `docs/payloads.md`, requiring ≥3 payloads per level across Levels 1-7.
+- Only after a level-by-level record ("Level 1 encoding: 8 payloads all blocked; Level 2 tag alternatives: svg+ontoggle got 200 but no execution; ...") is a "bypass exhausted" verdict acceptable.
+- Even then the verdict is "bypass exhausted" (WAF profile recorded, move on), NOT "endpoint not vulnerable" — those are different claims with different implications.
+
 ### Major IdP OAuth flows (Google GIS, Apple) can't be completed with a stealth browser
 Why: Google Identity Services detects headless/automated browsers and refuses sign-in, even with stealth.
 Apply: When a chain depends on completing Google/Apple/Microsoft OAuth, plan for a manual step. Write pre-OAuth state to disk, resume after the researcher provides post-login session.

@@ -17,6 +17,16 @@ Before testing, you MUST call:
 
 Read returned content and incorporate proven techniques into your plan before making any HTTP requests. Skipping wastes time reinventing known tricks and causes duplicate submissions. Fall back to `docs/payloads.md` if the writeup MCP is unreachable.
 
+## MANDATORY: WAF bypass discipline
+
+If ANY probe returns a WAF block (403, 429, challenge page, or content filtering that mangles your payload), you MUST:
+1. Read `rules/waf-bypass-protocol.md` — the 7-level ladder is the contract.
+2. Read the WAF-specific section of `docs/payloads.md` (Cloudflare / Akamai / AWS WAF / F5 / Imperva / Sucuri variants).
+3. Work through Levels 1 → 7, at least 3 payloads per level, before concluding anything.
+4. Record per-level results in your output so the orchestrator sees which bypasses got through and which didn't.
+
+A verdict of "WAF blocks XSS" / "not vulnerable — WAF blocks attempts" without a level-by-level record is NOT acceptable output. That is precisely the case the bypass protocol exists for. If all 7 levels fail, record the WAF profile in brain (`python3 tools/brain.py record <target> waf-profile "<waf> <version>" "<levels attempted, nothing through>"`) and escalate to a different endpoint — but do not claim the endpoint is "not vulnerable".
+
 ## Subtype Routing
 
 Read the subtype from your dispatched task. If absent, infer from the target:
