@@ -5,7 +5,7 @@
 <h1 align="center">Pentest Agent Suite for Claude Code</h1>
 
 <p align="center">
-  <em>Autonomous bug-bounty framework for Claude Code and 5 other AI coding tools — 50 agents, 27 commands, 15 CLI tools, 2 MCP servers.</em>
+  <em>Autonomous bug-bounty framework for Claude Code and 6 other AI coding tools — 50 agents, 27 commands, 15 CLI tools, 2 MCP servers.</em>
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/MCP-servers%20%C3%97%202-2ea043" alt="MCP servers"/>
   <img src="https://img.shields.io/badge/agents-50-8957e5" alt="50 agents"/>
   <img src="https://img.shields.io/badge/payloads-545%20lines-f85149" alt="Payloads"/>
-  <img src="https://img.shields.io/badge/IDEs-6-1f6feb" alt="6 IDE targets"/>
+  <img src="https://img.shields.io/badge/IDEs-7-1f6feb" alt="7 IDE targets"/>
 </p>
 
 ---
@@ -36,7 +36,7 @@ cd ~/bounties/hackerone-tesla && claude
 /hunt tesla.com
 ```
 
-## Install (Claude Code + 5 other AI coding tools)
+## Install (Claude Code + 6 other AI coding tools)
 
 `pentest-agents` ships a cross-IDE installer that emits each target's native
 format — agents, skills, commands, rules, and MCP configuration — so the same
@@ -58,10 +58,19 @@ uvx pentest-agents install --targets all --scope project
 | **Cursor** | → Skills | → Skills | `.cursor/rules/*.mdc` + `AGENTS.md` | `.cursor/mcp.json` | global + project |
 | **Windsurf** | → Skills | Workflows | `.windsurf/rules/*.md` (≤12K / file) | `~/.codeium/windsurf/mcp_config.json` | global + project |
 | **VS Code Copilot** | `.github/agents/*.agent.md` | `.github/prompts/*.prompt.md` | `.github/copilot-instructions.md` + `.github/instructions/*` | `.vscode/mcp.json` | project + global-MCP |
+| **OpenClaw** | → Skills | → Skills | `~/.openclaw/workspace/AGENTS.md` or `<proj>/AGENTS.md` | `mcp.servers` in `~/.openclaw/openclaw.json` | global + project *(skills/rules only; MCP is user-level)* |
 
-Cursor and Windsurf have no native subagent concept, so Claude-format agents are
-rendered as Skills for those two (the closest analogue). Every target's rule
-digest is a single canonical `AGENTS.md`-compatible file when supported.
+Cursor, Windsurf, and OpenClaw have no native subagent concept, so Claude-format
+agents are rendered as Skills for those three (the closest analogue). Every
+target's rule digest is a single canonical `AGENTS.md`-compatible file when
+supported.
+
+**OpenClaw specifics** (verified against `docs.openclaw.ai`, April 2026):
+skills install into `~/.openclaw/skills/<name>/SKILL.md` (global) or
+`<project>/.agents/skills/<name>/SKILL.md` (project — AgentSkills convention).
+MCP is always wired into the user-level `~/.openclaw/openclaw.json` under
+`mcp.servers.*`; project-scope installs emit a warning reminding you to run
+`--scope global` once if you need the MCP servers.
 
 Management:
 
@@ -116,7 +125,32 @@ Searchable knowledge base agents query during hunting and validation.
 
 Point the server at your index by dropping `metadata.db` (+ optionally `index.faiss`) into `~/.local/share/pentest-writeups/`, or set `WRITEUP_DB_DIR=/path/to/dir`.
 
-**Expected schema** (`metadata.db`): a SQLite file with at least one table containing columns `id`, `title`, `url`, and one text column (`content` / `text` / `body` / `writeup`). Row order in the table must match vector order in `index.faiss` when using semantic mode. A builder script is on the roadmap.
+**Expected schema** (`metadata.db`): a SQLite file with at least one table containing columns `id`, `title`, `url`, and one text column (`content` / `text` / `body` / `writeup`). Row order in the table must match vector order in `index.faiss` when using semantic mode.
+
+### Build your own index — `rag-builder/`
+
+The repo now ships a local RAG/FAISS builder under [`rag-builder/`](rag-builder/) that turns a list of GitHub / GitLab repositories into a `metadata.db` + `index.faiss` pair the writeup-search MCP server consumes. Destructive operations (clone, embed, write) are **always gated behind `--execute`** — running the CLI without it prints the plan and changes nothing, so you can never wipe an existing index by accident.
+
+```bash
+cd rag-builder
+
+# 1. Inspect the plan — no network, no writes.
+python3 build.py status
+python3 build.py ingest                    # dry-run (the default)
+
+# 2. Opt-in pre-flight: probe every URL with `git ls-remote` (network).
+python3 build.py ingest --check-remotes    # ~5s for 141 repos at 16 workers
+
+# 3. Actually clone + index every repo from repos.yaml into ./data/.
+python3 build.py ingest --execute
+python3 build.py ingest --execute --check-remotes   # skip unreachable first
+
+# 4. Point the MCP server at the output.
+export WRITEUP_DB_DIR="$PWD/data"
+python3 ../mcp-writeup-server/server.py --test
+```
+
+`rag-builder/repos.yaml` ships with a 146-entry seed covering CTF archives, bug-bounty reports, payload collections, and research aggregators — edit freely. `repos-skipped.yaml` is loaded automatically as an exclusion list (override with `--skip-list` or `--no-skip-list`). `config.yaml` controls the embedding model (`all-MiniLM-L6-v2` by default), host allowlist, clone size cap, and file-size ceiling. See [`rag-builder/README.md`](rag-builder/README.md) for the full reference.
 
 ## CC Hooks (automatic cost tracking)
 

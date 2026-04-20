@@ -7,6 +7,7 @@ from .codex import CodexCli
 from .copilot import VsCodeCopilot
 from .cursor import Cursor
 from .gemini import GeminiCli
+from .openclaw import OpenClaw
 from .windsurf import Windsurf
 
 ALL_TARGETS: list[type[Target]] = [
@@ -16,6 +17,7 @@ ALL_TARGETS: list[type[Target]] = [
     Cursor,
     Windsurf,
     VsCodeCopilot,
+    OpenClaw,
 ]
 
 

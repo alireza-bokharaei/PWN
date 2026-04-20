@@ -85,6 +85,12 @@ def windsurf_home() -> Path:
     return home() / ".codeium" / "windsurf"
 
 
+def openclaw_home() -> Path:
+    # OpenClaw keeps user config, auth, and skills under ~/.openclaw/.
+    # See https://docs.openclaw.ai/concepts/agent-workspace.
+    return home() / ".openclaw"
+
+
 def project_root(cwd: Path | None = None) -> Path:
     """Best-effort project root: nearest ancestor with .git, else cwd."""
     start = (cwd or Path.cwd()).resolve()
