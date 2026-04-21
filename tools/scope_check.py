@@ -128,13 +128,46 @@ def load_scope_txt(path: Path) -> dict:
     return {"in_scope": in_scope, "out_of_scope": out_of_scope, "source": str(path)}
 
 
+_SECTION_RE = re.compile(r"^([a-zA-Z_][a-zA-Z0-9_]*):\s*(?:#.*)?$")
+_ASSET_RE = re.compile(r"""^\s*-\s*asset:\s*["']?([^"'#\n]+?)["']?\s*(?:#.*)?$""")
+
+
+def _load_scope_yaml_fallback(path: Path) -> dict:
+    """Section-aware parser for scope.yaml when PyYAML is unavailable.
+
+    The previous fallback dumped every ``asset:`` value into ``in_scope``
+    and left ``out_of_scope`` empty, which silently disabled deny rules.
+    """
+    in_scope: list[str] = []
+    out_of_scope: list[str] = []
+    current: list[str] | None = None
+
+    for line in path.read_text().splitlines():
+        section = _SECTION_RE.match(line)
+        if section:
+            name = section.group(1)
+            if name == "in_scope":
+                current = in_scope
+            elif name == "out_of_scope":
+                current = out_of_scope
+            else:
+                current = None
+            continue
+
+        if current is None:
+            continue
+
+        match = _ASSET_RE.match(line)
+        if match:
+            current.append(match.group(1).strip())
+
+    return {"in_scope": in_scope, "out_of_scope": out_of_scope, "source": str(path)}
+
+
 def load_scope_yaml(path: Path) -> dict:
     """Parse a scope.yaml file."""
     if not HAS_YAML:
-        # Fall back to basic parsing
-        text = path.read_text()
-        in_scope = re.findall(r'asset:\s*["\']?([^"\']+)["\']?', text)
-        return {"in_scope": in_scope, "out_of_scope": [], "source": str(path)}
+        return _load_scope_yaml_fallback(path)
 
     data = yaml.safe_load(path.read_text())
     in_scope = []

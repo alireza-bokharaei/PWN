@@ -44,8 +44,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '.tool_input.command // empty' | { read -r cmd; host=$(echo \"$cmd\" | grep -oP 'https?://([a-zA-Z0-9.-]+)' | head -1 | sed 's|https\\?://||'); if [ -z \"$host\" ]; then exit 0; fi; scope_file=$(find . -maxdepth 1 -name 'scope.yaml' 2>/dev/null | head -1); if [ -z \"$scope_file\" ]; then exit 0; fi; if sed -n '/out_of_scope/,/^[^ ]/p' \"$scope_file\" 2>/dev/null | grep -q \"$host\"; then echo '{\"decision\":\"block\",\"reason\":\"BLOCKED: '\"$host\"' is OUT OF SCOPE\"}'; else exit 0; fi; }",
-            "timeout": 3,
+            "command": "python3 tools/scope_hook.py",
+            "timeout": 5,
             "statusMessage": "Checking scope..."
           }
         ]
