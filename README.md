@@ -206,8 +206,8 @@ Statusline shows live cost from session token data: `$0.57`
 
 ## Agents (50)
 
-### H1 Weakness Specialists (16)
-xss-hunter (#60/#61/#62), sqli-hunter (#67), csrf-hunter (#57), ssrf-hunter (#75), idor-hunter (#55), auth-tester (#27), info-disclosure (#18), open-redirect (#38), rce-hunter (#70), xxe-hunter (#63), file-upload (#39), cors-hunter (#58), subdomain-takeover (#145), business-logic (#28), race-condition (#29), privilege-escalation (#26)
+### H1 Weakness Specialists (17)
+xss-hunter (#60/#61/#62), sqli-hunter (#67), csrf-hunter (#57), ssrf-hunter (#75), ssti-hunter (#74), idor-hunter (#55), auth-tester (#27), info-disclosure (#18), open-redirect (#38), rce-hunter (#70), xxe-hunter (#63), file-upload (#39), cors-hunter (#58), subdomain-takeover (#145), business-logic (#28), race-condition (#29), privilege-escalation (#26)
 
 ### Hunting & Analysis (3)
 - **validator** — 7-Question Gate + never-submit list (PASS/KILL/DOWNGRADE/CHAIN)
