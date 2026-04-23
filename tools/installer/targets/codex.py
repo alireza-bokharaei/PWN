@@ -15,8 +15,12 @@ We write TOML by hand — no deps.
 from __future__ import annotations
 
 import shutil
-import tomllib
 from pathlib import Path
+
+try:
+    import tomllib  # Python 3.11+ stdlib
+except ModuleNotFoundError:  # pragma: no cover - Python 3.10 fallback
+    import tomli as tomllib  # type: ignore[import-not-found]
 
 from ..base import DetectResult, InstallContext, InstallResult, Target, VerifyResult
 from ..scopes import Scope, codex_home
@@ -88,11 +92,10 @@ class CodexCli(Target):
         # Read existing content to preserve user config; merge only our
         # [mcp_servers.*] tables.
         existing = ""
-        existing_parsed: dict = {}
         if config.exists():
             existing = config.read_text(encoding="utf-8")
             try:
-                existing_parsed = tomllib.loads(existing)
+                tomllib.loads(existing)
             except tomllib.TOMLDecodeError as e:
                 result.errors.append(f"{config}: invalid TOML ({e})")
                 return

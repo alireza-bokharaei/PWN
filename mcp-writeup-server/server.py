@@ -250,26 +250,231 @@ class WriteupSearchEngine:
 
         return {"error": f"Writeup {writeup_id} not found"}
 
+    # --- payload search internals ---
+    #
+    # The previous implementation did a blind substring match against the
+    # first 50 chars of each section header and returned the raw section as
+    # a dump. That missed aliases ("SSRF" vs "server-side request forgery"),
+    # had no ranking when multiple sections matched, and gave hunters no
+    # structure to work against.
+    #
+    # search_payloads now returns a "deep payload pack":
+    #   * top 3 relevance-scored sections (title + body fingerprint)
+    #   * an attack checklist of combination probes
+    #   * candidate payloads pulled from the top sections (code fences + bullet backticks)
+    #   * a mutation matrix (encoding/transport/context families)
+    # Consumers (hunter agents) treat the output as a structured hunt plan.
+
+    _VULN_ALIASES = {
+        "cross site scripting": "xss",
+        "cross-site scripting": "xss",
+        "stored xss": "xss",
+        "reflected xss": "xss",
+        "dom xss": "xss",
+        "blind xss": "xss",
+        "sql injection": "sqli",
+        "nosql injection": "nosql",
+        "server-side request forgery": "ssrf",
+        "server side request forgery": "ssrf",
+        "remote code execution": "rce",
+        "command injection": "rce",
+        "auth bypass": "auth",
+        "authentication bypass": "auth",
+        "authorization": "idor",
+        "broken access control": "idor",
+        "template injection": "ssti",
+        "server-side template injection": "ssti",
+        "path traversal": "lfi",
+        "local file inclusion": "lfi",
+        "xml external entity": "xxe",
+        "open redirect": "redirect",
+    }
+
+    @staticmethod
+    def _normalize_vuln_type(vuln_type: str) -> str:
+        lowered = vuln_type.strip().lower()
+        return WriteupSearchEngine._VULN_ALIASES.get(lowered, lowered)
+
+    @staticmethod
+    def _parse_payload_sections(content: str) -> dict[str, str]:
+        """Split payloads.md into {h2_title: body} segments."""
+        sections: dict[str, str] = {}
+        current: str | None = None
+        bucket: list[str] = []
+        for line in content.splitlines():
+            if line.startswith("## "):
+                if current and bucket:
+                    sections[current] = "\n".join(bucket).strip()
+                current = line[3:].strip()
+                bucket = []
+                continue
+            if current is not None:
+                bucket.append(line)
+        if current and bucket:
+            sections[current] = "\n".join(bucket).strip()
+        return sections
+
+    def _score_section(self, canonical: str, raw: str, title: str, body: str) -> float:
+        """Relevance score for a section given normalized + raw vuln_type."""
+        title_l = title.lower()
+        body_l = body.lower()
+        raw_l = raw.lower()
+        score = 0.0
+        if canonical and canonical in title_l:
+            score += 5.0
+        if raw_l and raw_l != canonical and raw_l in title_l:
+            score += 3.0
+        # Body signal: each term occurrence adds a little, capped so a spammy
+        # section can't drown out a precise title match.
+        body_hits = body_l.count(canonical) if canonical else 0
+        score += min(body_hits, 10) * 0.3
+        # Alias hits (e.g. searching "xss" should still pick up sections titled
+        # "Cross-Site Scripting" if the body mentions both).
+        for alias, target in self._VULN_ALIASES.items():
+            if target == canonical and alias in body_l:
+                score += 0.5
+        return score
+
+    @staticmethod
+    def _extract_payload_lines(top_matches: list[tuple[float, str, str]]) -> list[str]:
+        """Extract payload-looking lines (backtick-wrapped or inside code fences)."""
+        payloads: list[str] = []
+        for _, _, body in top_matches:
+            in_fence = False
+            for line in body.splitlines():
+                stripped = line.strip()
+                if stripped.startswith("```"):
+                    in_fence = not in_fence
+                    continue
+                if in_fence:
+                    if stripped:
+                        payloads.append(stripped)
+                elif stripped.startswith("- `") and "`" in stripped[3:]:
+                    # "- `payload`" bullet form
+                    end = stripped.find("`", 3)
+                    if end > 3:
+                        payloads.append(stripped[3:end])
+        # Dedupe while preserving order.
+        seen: set[str] = set()
+        return [p for p in payloads if not (p in seen or seen.add(p))]
+
+    @staticmethod
+    def _build_combo_candidates(canonical: str) -> list[str]:
+        """Class-specific attack combinations. Feed hunter as a checklist."""
+        base = [
+            "baseline probe to confirm sink fires at all",
+            "encoding ladder: raw → url → double-url → unicode → mixed-case",
+            "cross-endpoint replay (every sibling endpoint under the same router)",
+            "cross-role replay (unauth, low-priv, high-priv)",
+            "HTTP method swap where endpoint accepts more than one verb",
+        ]
+        per_class = {
+            "xss": [
+                "source → sink trace in JS bundle before injecting",
+                "stored XSS: plant once, harvest from sibling viewers + emails + exports",
+                "CSP bypass check via trusted origins + nonce reuse",
+            ],
+            "sqli": [
+                "differential response check at 0/1 ms delay boundary",
+                "error-based vs blind boolean vs time-based — all three",
+                "second-order injection: store then trigger via reporting/export",
+            ],
+            "ssrf": [
+                "IP bypass table: decimal, octal, ipv6-mapped, DNS rebinding",
+                "cloud metadata: AWS, GCP, Azure, Alibaba, DigitalOcean — try all",
+                "protocol pivots: gopher, dict, file, ftp where allowed",
+            ],
+            "idor": [
+                "method swap (GET → PUT/PATCH/DELETE)",
+                "tenant switch header abuse (X-Org, Account-ID, tenant cookies)",
+                "batch/GraphQL node() abuse",
+            ],
+            "ssti": [
+                "non-dunder probe first (|attr('format')) to confirm primitive",
+                "map is_safe_attribute blocklist per object type",
+                "source-level obfuscation only AFTER regex filter confirmed",
+            ],
+            "rce": [
+                "deserialize sinks: pickle / YAML.load / unserialize / marshalling",
+                "template injection pivot to RCE chain",
+                "command injection via shell metachars + IFS/newline tricks",
+            ],
+            "oauth": [
+                "redirect_uri allowlist bypass (subdomain confusion, path, fragment)",
+                "state + PKCE validation",
+                "token confusion (access vs ID vs refresh)",
+            ],
+            "graphql": [
+                "introspection on every endpoint + batched/persisted variants",
+                "node() / relay ID for IDOR",
+                "query depth + alias flooding",
+            ],
+        }
+        return base + per_class.get(canonical, [])
+
+    @staticmethod
+    def _build_mutation_matrix(canonical: str) -> dict[str, list[str]]:
+        """Mutation families to combine with every candidate payload."""
+        matrix: dict[str, list[str]] = {
+            "encoding": ["raw", "url", "double-url", "unicode-escape", "html-entity", "mixed-case"],
+            "transport": ["query", "body-form", "body-json", "header", "cookie", "multipart"],
+            "context": ["html-attr", "js-string", "url-param", "css", "svg", "markdown"],
+        }
+        per_class = {
+            "ssrf": {"routing": ["ipv6-mapped", "decimal-ip", "octal-ip", "dns-rebind", "redirect-hop"]},
+            "sqli": {"syntax": ["boolean", "time", "stacked", "union", "out-of-band"]},
+            "idor": {"identifier": ["numeric", "uuid", "base64", "jwt-sub", "graphql-node"]},
+            "ssti": {"object-type": ["function", "class", "method", "namespace", "joiner"]},
+        }
+        matrix.update(per_class.get(canonical, {}))
+        return matrix
+
     def search_payloads(self, vuln_type: str) -> str:
-        """Search rules/payloads.md for a specific vuln type."""
+        """Return a structured deep-payload pack for hunter agents."""
         payloads_path = Path.cwd() / "rules" / "payloads.md"
         if not payloads_path.exists():
             return "No payloads.md found."
 
         content = payloads_path.read_text()
-        vuln_lower = vuln_type.lower()
+        canonical = self._normalize_vuln_type(vuln_type)
+        sections = self._parse_payload_sections(content)
+        scored: list[tuple[float, str, str]] = []
+        for title, body in sections.items():
+            score = self._score_section(canonical, vuln_type, title, body)
+            if score > 0:
+                scored.append((score, title, body))
+        scored.sort(key=lambda item: item[0], reverse=True)
 
-        # Find the section matching the vuln type
-        sections = re.split(r'\n## ', content)
-        matches = []
-        for section in sections:
-            if vuln_lower in section.lower()[:50]:
-                matches.append("## " + section.strip())
+        if not scored:
+            available = ", ".join(sorted(sections))
+            return (
+                f"No payloads found for '{vuln_type}'. "
+                f"Available sections: {available}"
+            )
 
-        if matches:
-            return "\n\n".join(matches)
-        return f"No payloads found for '{vuln_type}'. Available sections: " + \
-               ", ".join(re.findall(r'^## (.+)$', content, re.MULTILINE))
+        top_matches = scored[:3]
+        payload_candidates = self._extract_payload_lines(top_matches)
+        combos = self._build_combo_candidates(canonical)
+        mutations = self._build_mutation_matrix(canonical)
+
+        out = [f"## Deep payload pack for {vuln_type}", ""]
+        out.append("### Highest-confidence sections")
+        for score, title, body in top_matches:
+            preview = "\n".join(body.splitlines()[:18]).strip()
+            out.append(f"\n#### {title} (score={score:.2f})\n{preview}")
+
+        out.append("\n### Exhaustive attack checklist")
+        out.extend(f"- [ ] {item}" for item in combos)
+
+        if payload_candidates:
+            out.append("\n### Candidate payloads to permute")
+            out.extend(f"- `{line}`" for line in payload_candidates[:25])
+
+        out.append("\n### Mutation matrix (combine with each payload)")
+        for family, variants in mutations.items():
+            out.append(f"- **{family}**: {', '.join(variants)}")
+
+        return "\n".join(out)
 
 
 # --- Self-test ---

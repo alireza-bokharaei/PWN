@@ -17,6 +17,7 @@ Usage:
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -198,47 +199,98 @@ def brief_target(brain_dir: Path, target: str):
     print("\n" + "=" * 60)
 
 
+# Status vocabulary must match what autopilot, hunt, /chain, and validator
+# agents emit. Agents writing `python3 tools/brain.py record ... recon ...`
+# used to fail with "ERROR: status must be one of:" because the old
+# allow-list only accepted 4 of the 12 statuses those agents produce.
+_STATUS_TO_TECHNIQUE_FILE = {
+    "active": "effective.md",
+    "confirmed": "effective.md",
+    "exhausted": "exhausted.md",
+    "waf-bypass": "waf-bypasses.md",
+    "waf-map": "waf-bypasses.md",
+}
+_STATUS_TAG = {
+    "active": "ACTIVE",
+    "browser-rejected": "BROWSER REJECTED",
+    "chain": "CHAIN",
+    "confirmed": "CONFIRMED",
+    "da-killed": "DA KILLED",
+    "duplicate": "DUPLICATE",
+    "exhausted": "EXHAUSTED",
+    "policy": "POLICY",
+    "potential": "POTENTIAL",
+    "recon": "RECON",
+    "waf-bypass": "WAF-BYPASS",
+    "waf-map": "WAF-MAP",
+}
+_STATUS_ICON = {
+    "active": "🔄",
+    "browser-rejected": "🧯",
+    "chain": "🔗",
+    "confirmed": "🎯",
+    "da-killed": "⚖️",
+    "duplicate": "♻️",
+    "exhausted": "🚫",
+    "policy": "📜",
+    "potential": "📝",
+    "recon": "🛰️",
+    "waf-bypass": "🧪",
+    "waf-map": "🛡️",
+}
+VALID_STATUSES = sorted(_STATUS_TAG)
+
+
+def _touch_last_updated(target_file: Path) -> None:
+    """Refresh `last_updated:` in the target file's YAML frontmatter.
+
+    The previous implementation used a .replace() keyed on the file's
+    current last_updated line — this broke on any file where the same
+    literal appeared elsewhere (e.g., inside recorded notes), and silently
+    did nothing when the date line was absent. `re.sub(count=1)` targets
+    only the first occurrence, which is the frontmatter line.
+    """
+    content = target_file.read_text()
+    new_content, n = re.subn(
+        r"^last_updated:.*$",
+        f"last_updated: {today()}",
+        content,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    if n == 0:
+        # Frontmatter missing this line — append it once rather than silently skip.
+        new_content = content.rstrip() + f"\nlast_updated: {today()}\n"
+    target_file.write_text(new_content)
+
+
 def record_result(brain_dir: Path, target: str, status: str, technique: str, details: str):
     """Record a technique result."""
-    valid_statuses = ("exhausted", "confirmed", "potential", "active")
-    if status not in valid_statuses:
-        print(f"ERROR: status must be one of: {', '.join(valid_statuses)}", file=sys.stderr)
+    status = status.lower()
+    if status not in _STATUS_TAG:
+        print(
+            f"ERROR: status must be one of: {', '.join(VALID_STATUSES)}",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
     entry = f"[{today()}] {target} | {technique} | {details}"
-
-    if status == "exhausted":
-        fpath = brain_dir / "techniques" / "exhausted.md"
-    elif status in ("confirmed", "active"):
-        fpath = brain_dir / "techniques" / "effective.md"
-    else:
-        # Potential findings go to the target file
-        fpath = ensure_target_file(brain_dir, target)
-        with open(fpath, "a") as f:
-            f.write(f"\n### {technique}\n- Status: POTENTIAL\n- {details}\n")
-        print(f"📝 Recorded potential finding in {fpath}")
-        append_session_log(brain_dir, f"Recorded {status}: {target} | {technique}")
-        return
-
-    with open(fpath, "a") as f:
-        f.write(entry + "\n")
-
-    # Also update target file
     target_file = ensure_target_file(brain_dir, target)
-    with open(target_file, "a") as f:
-        status_tag = {"exhausted": "EXHAUSTED", "confirmed": "CONFIRMED", "active": "ACTIVE"}[status]
-        f.write(f"\n- [{status_tag}] {technique} — {details}\n")
 
-    # Update last_updated in target frontmatter
-    content = target_file.read_text()
-    content = content.replace(
-        f"last_updated: {content.split('last_updated: ')[1].split(chr(10))[0] if 'last_updated: ' in content else ''}",
-        f"last_updated: {today()}"
-    )
-    target_file.write_text(content)
+    if status == "potential":
+        # Rich block in the target file — hunters read this back verbatim.
+        with open(target_file, "a") as f:
+            f.write(f"\n### {technique}\n- Status: POTENTIAL\n- {details}\n")
+    else:
+        technique_filename = _STATUS_TO_TECHNIQUE_FILE.get(status)
+        if technique_filename:
+            with open(brain_dir / "techniques" / technique_filename, "a") as f:
+                f.write(entry + "\n")
+        with open(target_file, "a") as f:
+            f.write(f"\n- [{_STATUS_TAG[status]}] {technique} — {details}\n")
 
-    icon = {"exhausted": "🚫", "confirmed": "🎯", "active": "🔄"}[status]
-    print(f"{icon} Recorded {status}: {target} | {technique}")
+    _touch_last_updated(target_file)
+    print(f"{_STATUS_ICON[status]} Recorded {status}: {target} | {technique}")
     append_session_log(brain_dir, f"Recorded {status}: {target} | {technique}")
 
 
@@ -366,7 +418,7 @@ def main():
 
     record_p = sub.add_parser("record", help="Record a technique result")
     record_p.add_argument("target")
-    record_p.add_argument("status", choices=["exhausted", "confirmed", "potential", "active"])
+    record_p.add_argument("status", choices=VALID_STATUSES)
     record_p.add_argument("technique")
     record_p.add_argument("details")
 
