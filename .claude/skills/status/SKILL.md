@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 Show the engagement status dashboard.
 
-Run `python3 tools/statusline.py` to display the full dashboard.
+Run `uv run python3 $CLAUDE_PROJECT_DIR/tools/statusline.py` to display the full dashboard.
 
 After displaying, offer relevant next actions based on the state:
 - If no scope: suggest `/sync`

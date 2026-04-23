@@ -13,4 +13,4 @@ Parse the mode from arguments:
 After the agent completes:
 1. If changes were found, show a summary and suggest next actions
 2. If scope changes were found, ask if the user wants to run /pipeline on new assets
-3. Log to brain: `python3 tools/brain.py log "Monitor {mode}: {summary}"`
+3. Log to brain: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py log "Monitor {mode}: {summary}"`

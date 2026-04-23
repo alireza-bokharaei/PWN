@@ -172,18 +172,32 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
             except:
                 pass
 
-        statusline_script = workspace / "tools" / "pentest-statusline.sh"
-        if "statusLine" in settings:
-            settings["statusLine"]["command"] = f"bash {statusline_script}"
+        # Leave $CLAUDE_PROJECT_DIR-based hook commands alone — they already
+        # resolve correctly in the workspace session. Only normalize the
+        # statusLine if it's still the bare "bash tools/..." form from an
+        # older suite checkout, and only rewrite cost_hook invocations that
+        # lack a $CLAUDE_PROJECT_DIR prefix. The shim-compatible `uv run
+        # python3` form is enforced globally.
+        statusline_cmd = settings.get("statusLine", {}).get("command", "")
+        if statusline_cmd.startswith("bash tools/"):
+            settings["statusLine"]["command"] = (
+                "bash $CLAUDE_PROJECT_DIR/" + statusline_cmd[len("bash "):]
+            )
 
-        # Fix hook command paths to absolute
-        cost_hook_script = workspace / "tools" / "cost_hook.py"
         if "hooks" in settings:
-            for event_name, matchers in settings["hooks"].items():
+            for matchers in settings["hooks"].values():
                 for matcher in matchers:
                     for hook in matcher.get("hooks", []):
-                        if hook.get("type") == "command" and "cost_hook.py" in hook.get("command", ""):
-                            hook["command"] = f"python3 {cost_hook_script}"
+                        cmd = hook.get("command", "")
+                        if hook.get("type") != "command":
+                            continue
+                        # Only rewrite legacy relative paths; leave
+                        # $CLAUDE_PROJECT_DIR forms alone.
+                        if "python3 tools/cost_hook.py" in cmd:
+                            hook["command"] = cmd.replace(
+                                "python3 tools/cost_hook.py",
+                                "uv run python3 $CLAUDE_PROJECT_DIR/tools/cost_hook.py",
+                            )
 
         settings_dst.write_text(_json.dumps(settings, indent=2) + "\n")
 

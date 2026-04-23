@@ -32,7 +32,7 @@ curl -sI "https://TARGET" | grep -i "cf-ray\|cloudflare\|server: cloudflare"
 
 If CF detected → use camofox (stealth browser):
 ```bash
-./tools/camofox_ctl.sh status || ./tools/camofox_ctl.sh start
+$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh status || $CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh start
 ```
 
 If no CF → use camofox anyway for consistency. Real browsers are the only reliable oracle.

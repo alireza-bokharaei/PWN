@@ -1,7 +1,7 @@
 {
   "statusLine": {
     "type": "command",
-    "command": "bash tools/pentest-statusline.sh"
+    "command": "bash $CLAUDE_PROJECT_DIR/tools/pentest-statusline.sh"
   },
   "hooks": {
     "SubagentStop": [
@@ -9,7 +9,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 tools/cost_hook.py",
+            "command": "uv run python3 $CLAUDE_PROJECT_DIR/tools/cost_hook.py",
             "async": true
           }
         ]
@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 tools/cost_hook.py",
+            "command": "uv run python3 $CLAUDE_PROJECT_DIR/tools/cost_hook.py",
             "async": true
           }
         ]
@@ -44,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 /root/Tools/pentest-agents-suite/pentest-agents/tools/scope_hook.py",
+            "command": "uv run python3 $CLAUDE_PROJECT_DIR/tools/scope_hook.py",
             "timeout": 5,
             "statusMessage": "Checking scope..."
           }
@@ -55,13 +55,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 /root/Tools/pentest-agents-suite/pentest-agents/tools/file_path_guard.py",
+            "command": "uv run python3 $CLAUDE_PROJECT_DIR/tools/file_path_guard.py",
             "timeout": 3,
             "statusMessage": "Verifying referenced files..."
           },
           {
             "type": "command",
-            "command": "python3 /root/Tools/pentest-agents-suite/pentest-agents/tools/cvss_version_guard.py",
+            "command": "uv run python3 $CLAUDE_PROJECT_DIR/tools/cvss_version_guard.py",
             "timeout": 3,
             "statusMessage": "Checking CVSS version..."
           }
@@ -74,7 +74,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '.tool_input.command // empty' | { read -r cmd; if echo \"$cmd\" | grep -qE '^(curl|httpx|nuclei|ffuf|nmap|sqlmap|subfinder|katana|feroxbuster|amass|masscan|nikto) '; then python3 tools/cost_hook.py 2>/dev/null; fi; }",
+            "command": "jq -r '.tool_input.command // empty' | { read -r cmd; if echo \"$cmd\" | grep -qE '^(curl|httpx|nuclei|ffuf|nmap|sqlmap|subfinder|katana|feroxbuster|amass|masscan|nikto) '; then uv run python3 \"$CLAUDE_PROJECT_DIR/tools/cost_hook.py\" 2>/dev/null; fi; }",
             "timeout": 3,
             "async": true
           }
@@ -91,6 +91,8 @@
       "Bash(ffuf:*)",
       "Bash(katana:*)",
       "Bash(curl:*)",
+      "Bash(uv run python3:*)",
+      "Bash(python3 $CLAUDE_PROJECT_DIR/tools/*)",
       "Bash(python3 tools/*)",
       "Bash(dig:*)",
       "Bash(whois:*)",

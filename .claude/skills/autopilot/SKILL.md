@@ -35,13 +35,13 @@ ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent t
    ALL accounts MUST follow naming conventions.
    ALL testing MUST stay within scope boundaries.
    ```
-5. `python3 tools/brain.py brief <target>` — load existing knowledge
+5. `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py brief <target>` — load existing knowledge
 6. If `--resume`: read brain for tested/exhausted/remaining targets, skip to HUNT LOOP
 
 ## RECON (skip if `recon/` data < 7 days old)
 
 7. Dispatch `recon` agent (model: inherit) with policy preamble
-8. Brain update: `python3 tools/brain.py record <target> recon "<new endpoints, subdomains, tech stack>"`
+8. Brain update: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> recon "<new endpoints, subdomains, tech stack>"`
 9. Increment subagent counter
 
 ## WAF/CF DETECTION (run once per target, cache in brain)
@@ -53,9 +53,9 @@ ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent t
       [ -n "$WAF" ] && echo "$host: $WAF"
     done
     ```
-11. Record WAF map in brain: `python3 tools/brain.py record <target> waf-map "<host→waf mappings>"`
+11. Record WAF map in brain: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> waf-map "<host→waf mappings>"`
 12. If ANY hosts are CF-protected:
-    - Start camofox: `./tools/camofox_ctl.sh status || ./tools/camofox_ctl.sh start`
+    - Start camofox: `$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh status || $CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh start`
     - Verify stealth: check `/health` shows `browserRunning: true`
     - Record in brain: `camofox: running`
     - CF-protected hosts are P1 in ranking (less competition, stealth browser gives us edge)
@@ -72,7 +72,7 @@ ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent t
 
 ## HUNT LOOP (for each P1 target)
 
-17. `python3 tools/brain.py brief <target>` — what's tested on this target?
+17. `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py brief <target>` — what's tested on this target?
 18. Tech stack detection:
     ```bash
     curl -sI https://<target> | grep -iE "server|x-powered-by|x-aspnet|x-runtime|x-generator"
@@ -95,7 +95,7 @@ and after every hunter return, the following anti-shallow rules are in force:
 
 1. **Variant matrix first.** For the endpoint and vuln class, build the matrix
    `method × content-type × auth-state × parser-confusion × encoding × transport`
-   before sending the first request. Call `python3 tools/intel_engine.py matrix
+   before sending the first request. Call `uv run python3 $CLAUDE_PROJECT_DIR/tools/intel_engine.py matrix
    <class>` to seed it where a profile exists.
 2. **Baseline controls.** Send a known-benign probe and a known-malicious probe
    first so bypasses are measured against a calibrated response delta.
@@ -133,7 +133,7 @@ and after every hunter return, the following anti-shallow rules are in force:
 11. **Exhaustion ledger quality bar.** Every exhausted record must include
     `variants_tried`, `dimensions_covered`, and `exact_blocker`. A generic
     "no vuln" entry is invalid and will be re-dispatched.
-12. **Coverage persisted in brain.** After each hunter: `python3 tools/brain.py
+12. **Coverage persisted in brain.** After each hunter: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py
     record <target> recon "coverage-<class>" "<matrix cells tested / skipped /
     remaining>"`. The `recon` status is accepted by brain now.
 
@@ -181,9 +181,9 @@ and after every hunter return, the following anti-shallow rules are in force:
        - If hunter signals a DIFFERENT vuln class → adaptive re-search:
          Call `search_techniques` + `search_payloads` for the new class →
          dispatch appropriate specialized hunter with new intelligence
-       - Brain update: `python3 tools/brain.py record <target> <status> "<technique>" "<details>"`
-       - Coverage update: `python3 tools/brain.py record <target> recon "coverage-<class>" "<tested / skipped / remaining combos>"`
-       - If hunter reports WAF bypass results: `python3 tools/brain.py record <target> waf-bypass "<level: result pairs>"`
+       - Brain update: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> <status> "<technique>" "<details>"`
+       - Coverage update: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> recon "coverage-<class>" "<tested / skipped / remaining combos>"`
+       - If hunter reports WAF bypass results: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> waf-bypass "<level: result pairs>"`
        - If a "potential" finding surfaces, dispatch a second-opinion
          specialist (dast-devils-advocate, or a sibling hunter) BEFORE
          advancing to the FINDING PIPELINE.
@@ -191,7 +191,7 @@ and after every hunter return, the following anti-shallow rules are in force:
 
 22. **FLUSH CYCLE (every 3 subagent completions):**
     a. Full brain update — ensure all findings, endpoints, tech stack saved
-    b. `python3 tools/global_brain.py sync-from-local`
+    b. `uv run python3 $CLAUDE_PROJECT_DIR/tools/global_brain.py sync-from-local`
     c. Re-dispatch `recon-ranker` agent (model: inherit) to re-rank surface
        (priorities shift as brain learns what's exhausted and what's confirmed)
     d. Context checkpoint — check context usage:
@@ -216,7 +216,7 @@ and after every hunter return, the following anti-shallow rules are in force:
     - **Server-side** (skip to Gate 3): IDOR, SSRF, SQLi, auth bypass, race condition, file upload RCE, command injection
 
     If client-side:
-    a. Ensure camofox is running: `./tools/camofox_ctl.sh status || ./tools/camofox_ctl.sh start`
+    a. Ensure camofox is running: `$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh status || $CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh start`
     b. Dispatch `browser-verifier` agent (model: inherit) with:
        - The finding (including PoC URL/curl command)
        - Policy preamble
@@ -224,7 +224,7 @@ and after every hunter return, the following anti-shallow rules are in force:
        - Instruction: "Verify this payload executes in a real browser. Use DOM markers, not alert(). Diagnose failures."
     c. Parse verdict:
        - **BROWSER_CONFIRMED** → continue to Gate 3
-       - **BROWSER_REJECTED** → brain update: `python3 tools/brain.py record <target> browser-rejected "<finding>" "<reason: CSP/framework/context>"`
+       - **BROWSER_REJECTED** → brain update: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> browser-rejected "<finding>" "<reason: CSP/framework/context>"`
          Log the rejection reason. DO NOT proceed to report. Move on.
        - **BROWSER_PARTIAL** → apply the verifier's severity adjustment, continue to Gate 3
 
@@ -242,7 +242,7 @@ and after every hunter return, the following anti-shallow rules are in force:
     Parse verdict:
     - **SURVIVES** → continue to reporting at the assessed severity
     - **DOWNGRADE** → update severity to devil's advocate's assessment, continue to reporting
-    - **KILLED** → brain update: `python3 tools/brain.py record <target> da-killed "<finding>" "<reason>"`
+    - **KILLED** → brain update: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> da-killed "<finding>" "<reason>"`
       Log: "Devil's advocate killed: [reason]". Move on.
     - **BLOCK** → missing verification. Should not happen if Gates 1-2 ran correctly.
       If it does: dispatch the missing verifier, then re-run Gate 3.
@@ -257,7 +257,7 @@ and after every hunter return, the following anti-shallow rules are in force:
     b. Run `/dupcheck` logic: search hacktivity via bounty-platforms MCP
        - If likely duplicate → brain update, skip reporting, move on
     c. Dispatch `poc-builder` agent (model: inherit) with:
-       - Include in prompt: "You MUST run `python3 tools/capture.py screenshot` and `python3 tools/capture.py record` as part of every PoC. Evidence is not optional."
+       - Include in prompt: "You MUST run `uv run python3 $CLAUDE_PROJECT_DIR/tools/capture.py screenshot` and `uv run python3 $CLAUDE_PROJECT_DIR/tools/capture.py record` as part of every PoC. Evidence is not optional."
        - For CF-protected targets: "Use camofox for screenshots. Challenge pages are not evidence."
        - If browser-verifier already captured screenshots, reference those: "Browser verification screenshots exist at [paths]. Build on these, don't duplicate."
     d. Dispatch `report-writer` agent (model: inherit) with:
@@ -272,7 +272,7 @@ and after every hunter return, the following anti-shallow rules are in force:
          - PoC is reproducible (not just described)
          - CVSS vector matches the ACTUAL impact (not theoretical)
     f. Brain update: confirmed finding with report path
-       `python3 tools/brain.py record <target> confirmed "<finding>" "<report path, severity, gates passed>"`
+       `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> confirmed "<finding>" "<report path, severity, gates passed>"`
 
     g. If `--interactive` mode: pause here, show finding + gate results to user:
        ```
@@ -288,13 +288,13 @@ and after every hunter return, the following anti-shallow rules are in force:
        ```
 
 27. After all vuln classes tested on target:
-    `python3 tools/brain.py record <target> exhausted "all classes tested"`
+    `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> exhausted "all classes tested"`
 28. Next P1 target → back to step 17
 
 ## COMPLETION
 
-29. Stop camofox if running: `./tools/camofox_ctl.sh stop`
-30. Final brain sync: `python3 tools/brain.py log` + `python3 tools/global_brain.py sync-from-local`
+29. Stop camofox if running: `$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh stop`
+30. Final brain sync: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py log` + `uv run python3 $CLAUDE_PROJECT_DIR/tools/global_brain.py sync-from-local`
 31. Final surface re-rank: dispatch `recon-ranker` agent to show remaining surface
 32. Print summary:
     ```
@@ -328,7 +328,7 @@ and after every hunter return, the following anti-shallow rules are in force:
 
 ## Safety Rails (NON-NEGOTIABLE)
 
-- Scope check EVERY URL with `python3 tools/scope_check.py <url>` before any request
+- Scope check EVERY URL with `uv run python3 $CLAUDE_PROJECT_DIR/tools/scope_check.py <url>` before any request
 - NEVER submit a report without explicit human approval
 - NEVER auto-submit in `--autonomous` mode — only produce reports
 - Circuit breaker: 5 consecutive 403/429 on same host → back off 60s, rotate to a different endpoint. Do NOT skip the host outright on WAF 403 — that is a bypass problem, not a vuln verdict. See `rules/waf-bypass-protocol.md`.

@@ -26,7 +26,7 @@
 5. 20-minute rotation if no progress
 6. Build a **depth matrix** before declaring a class exhausted:
    - Dimensions: `entrypoint × method × content-type × encoding × bypass`
-   - Minimum 30 combinations on P1 surface (seed with `tools/intel_engine.py matrix <class>`)
+   - Minimum 30 combinations on P1 surface (seed with `uv run python3 $CLAUDE_PROJECT_DIR/tools/intel_engine.py matrix <class>`)
    - Do not stop at the first blocked payload — mutate and continue
 7. Run **cross-context variants** for every promising input:
    - URL / query, JSON, form-urlencoded, multipart, GraphQL variables
@@ -44,7 +44,7 @@
    - Compare response deltas (status, length, timing), not only status codes
 10. Treat every bypass as a **family**, not a one-off:
     - For WAF / filter blocks, try separator insertion, case toggling, alternate delimiters, parser differentials, and protocol / host normalization tricks
-11. **Log negative evidence** (what failed and why) via `python3 tools/brain.py record <target> recon "coverage-<class>" "<details>"` so autopilot resume avoids repeating exhausted paths.
+11. **Log negative evidence** (what failed and why) via `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> recon "coverage-<class>" "<details>"` so autopilot resume avoids repeating exhausted paths.
 
 ### Phase 4: Validate + Chain
 1. Run 7-Question Gate on any signal
