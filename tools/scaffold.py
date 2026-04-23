@@ -349,9 +349,6 @@ def scaffold(platform: str, program: str, template_type: str, base_dir: str = No
             claude_md += custom_notes
         (workspace / "CLAUDE.md").write_text(claude_md)
 
-        # Regenerate .gitignore (boilerplate)
-        (workspace / ".gitignore").write_text("recon/\nscans/\njs-analysis/\nevidence/\nfindings.json\nfindings.csv\n.env\n*.key\n*.pem\n__pycache__/\njournal.jsonl\ncost-tracking.json\nresponse-history.json\nintel.json\nmonitor/\n")
-
         # Ensure brain skeleton files exist (don't overwrite if they have data)
         brain_dir = workspace / ".claude/agent-memory-local/brain"
         for fname, title in [("techniques/exhausted.md", "# Exhausted Techniques\n"),
@@ -377,7 +374,7 @@ def scaffold(platform: str, program: str, template_type: str, base_dir: str = No
 
         print(f"\n✅ Workspace updated: {workspace}")
         print(f"   Updated: {agent_count} agents, {skill_count} skills/commands, {tool_count} tools")
-        print(f"   Updated: CLAUDE.md, .gitignore, settings.json")
+        print(f"   Updated: CLAUDE.md, settings.json")
         print(f"   MCP server: {'yes' if (workspace / 'mcp-bounty-server' / 'server.py').exists() else 'no'}")
         print(f"   Statusline: {'yes' if (workspace / 'tools' / 'pentest-statusline.sh').exists() else 'no'}")
         if preserved:
@@ -403,19 +400,6 @@ def scaffold(platform: str, program: str, template_type: str, base_dir: str = No
 
     # Create CLAUDE.md
     (workspace / "CLAUDE.md").write_text(_generate_claude_md(workspace, platform, program, template_type, template))
-
-    # Create .gitignore
-    (workspace / ".gitignore").write_text("""recon/
-scans/
-js-analysis/
-evidence/
-findings.json
-findings.csv
-.env
-*.key
-*.pem
-__pycache__/
-""")
 
     # Create scope template
     (workspace / ".scope.txt").write_text(f"""# {platform.title()} — {program}
