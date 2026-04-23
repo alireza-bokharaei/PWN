@@ -416,7 +416,14 @@ class WriteupSearchEngine:
     def _build_mutation_matrix(canonical: str) -> dict[str, list[str]]:
         """Mutation families to combine with every candidate payload."""
         matrix: dict[str, list[str]] = {
-            "encoding": ["raw", "url", "double-url", "unicode-escape", "html-entity", "mixed-case"],
+            # Single-layer encodings first, then stacked (multi-encoded in the
+            # same payload). Stacking defeats WAFs that decode once — target
+            # parsers typically decode twice.
+            "encoding": [
+                "raw", "url", "unicode-escape", "html-entity", "mixed-case",
+                "double-url", "html-entity+url", "url+html-entity",
+                "unicode-escape+url", "base64+url",
+            ],
             "transport": ["query", "body-form", "body-json", "header", "cookie", "multipart"],
             "context": ["html-attr", "js-string", "url-param", "css", "svg", "markdown"],
         }

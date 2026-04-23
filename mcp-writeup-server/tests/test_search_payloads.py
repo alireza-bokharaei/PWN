@@ -99,6 +99,16 @@ def test_mutation_matrix_falls_back_for_unknown_class() -> None:
     assert set(m) == {"encoding", "transport", "context"}
 
 
+def test_mutation_matrix_includes_stacked_encodings() -> None:
+    """The encoding family must include at least one multi-layer entry
+    (e.g. `html-entity+url`). Single-layer-only matrices miss a common
+    WAF bypass class where the WAF decodes once and the target decodes twice."""
+    eng = _engine()
+    m = eng._build_mutation_matrix("xss")
+    stacked = [e for e in m["encoding"] if "+" in e or e == "double-url"]
+    assert stacked, f"encoding family missing stacked entries: {m['encoding']}"
+
+
 # --- deep-pack search_payloads ---------------------------------------------
 
 

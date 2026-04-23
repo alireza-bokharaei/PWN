@@ -121,7 +121,7 @@ Before declaring any endpoint "exhausted" for a vuln class, enforce every item:
 1. Build a test matrix: `method × content-type × auth-state × encoding × parser-trick`. Seed with `python3 tools/intel_engine.py matrix <class>`.
 2. Run baseline controls (one known-benign + one known-malicious) to calibrate response deltas before bypass attempts.
 3. Execute at least **25 attempts per endpoint / vuln-class** unless blocked by scope / policy / WAF with level-by-level evidence.
-4. Include at least **8 combination tests** (e.g. double-encoding + method override, HPP + JSON↔form drift, parser-confusion + alt content-type).
+4. Include at least **8 combination tests**. Cross dimensions (encoding + method override, HPP + JSON↔form drift, parser-confusion + alt content-type) AND stack encodings within a single payload (`html-entity+url` → `%26lt%3Bscript%26gt%3B`, `double-url` → `%253Cscript%253E`, `unicode-escape+url`). WAFs typically decode once; targets decode twice.
 5. Record **structural response deltas**: status, length, body marker, cache/header changes, timing. A 200 is not proof of success; a 403 is not proof of block.
 6. Persist exhaustion to brain with what matrix cells were covered and what remains: `python3 tools/brain.py record <target> recon "coverage-<class>" "<cells tested / skipped / remaining>"`.
 

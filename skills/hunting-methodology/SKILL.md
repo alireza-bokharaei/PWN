@@ -34,6 +34,11 @@
 8. Execute **encoding ladders** systematically:
    - raw → URL → double-URL → unicode escape → mixed-case / separator insertion
    - Keep the semantic payload constant through each ladder step
+   - Then **stack encodings** in a single payload: `html-entity+URL`
+     (`%26lt%3Bscript%26gt%3B`), `URL+html-entity`, `unicode-escape+URL`,
+     `base64+URL`. WAFs typically decode once; targets decode twice, so a
+     payload that looks benign after a single decode still executes at the
+     sink.
 9. Execute **auth-state permutations**:
    - unauthenticated, low-priv user A, low-priv user B, high-priv, expired token, stale session, cross-tenant
    - Compare response deltas (status, length, timing), not only status codes

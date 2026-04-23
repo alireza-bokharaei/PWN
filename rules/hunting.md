@@ -229,7 +229,7 @@ Never mark a vuln class "tested" after a single payload family. Minimum baseline
 
 1. **Vectors:** query, path, JSON body, form, multipart, headers/cookies, async/webhook.
 2. **Methods:** GET/POST/PUT/PATCH/DELETE where the endpoint allows.
-3. **Encodings:** raw, URL, double-URL, unicode escape, mixed-case / separator insertion.
+3. **Encodings:** raw, URL, double-URL, unicode escape, HTML-entity, mixed-case / separator insertion, **and stacked** (multiple encodings in the same payload, e.g. `html-entity+url` → `%26lt%3Bscript%26gt%3B`, `unicode-escape+url`, `base64+url`). WAFs typically decode once; targets decode twice — stacking beats the gap.
 4. **Bypasses:** parser differential, alternate delimiters, allowlist confusion, host normalization.
 
 If fewer than 30 meaningful combinations were attempted on a P1 surface, the class is not exhausted. `python3 tools/intel_engine.py matrix <class>` generates the starting combinations; `python3 tools/brain.py record <target> recon "coverage-<class>" "<cells tested>"` persists what was covered.

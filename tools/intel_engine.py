@@ -249,22 +249,37 @@ def _default_attack_matrix() -> dict[str, dict[str, list[str]]]:
 
     Designed to feed hunter agents a structured "don't stop after one payload"
     checklist. Keys match the vuln-class canonical names used elsewhere.
+
+    Encoding entries include SINGLE encodings (url, html-entity, unicode-escape)
+    AND STACKED encodings within one payload (url+html-entity, double-url,
+    unicode+url, base64+url). Stacked encodings defeat WAFs that decode once
+    but let the target decode twice — a common and rewarding bypass class.
     """
     return {
         "xss": {
             "vectors": ["query", "path", "hash", "post-body", "json", "multipart", "websocket"],
-            "encodings": ["raw", "url", "double-url", "html-entity", "unicode-escape", "mixed-case"],
+            "encodings": [
+                # single
+                "raw", "url", "html-entity", "unicode-escape", "mixed-case",
+                # stacked in one payload
+                "double-url", "html-entity+url", "url+html-entity",
+                "unicode-escape+url", "html-entity+mixed-case",
+            ],
             "bypasses": ["tag-breakout", "event-handler", "svg-polyglot", "template-injection"],
         },
         "sqli": {
             "vectors": ["query", "json", "graphql", "cookie", "header"],
-            "encodings": ["raw", "url", "double-url", "utf16", "comment-obfuscation"],
+            "encodings": [
+                "raw", "url", "utf16", "comment-obfuscation",
+                "double-url", "url+comment", "hex-literal+url",
+            ],
             "bypasses": ["boolean-based", "time-based", "stacked", "waf-keyword-split"],
         },
         "ssrf": {
             "vectors": ["url-param", "webhook", "importer", "pdf-renderer", "image-fetcher"],
             "encodings": [
-                "raw", "url", "double-url", "ipv6", "decimal-ip", "octal-ip", "mixed-scheme",
+                "raw", "url", "ipv6", "decimal-ip", "octal-ip", "mixed-scheme",
+                "double-url", "url+decimal-ip", "url+octal-ip", "idn-then-url",
             ],
             "bypasses": [
                 "dns-rebinding", "open-redirect-hop", "gopher", "host-header-confusion",
@@ -272,7 +287,10 @@ def _default_attack_matrix() -> dict[str, dict[str, list[str]]]:
         },
         "idor": {
             "vectors": ["rest-id", "graphql-node", "bulk-export", "search-filter", "file-download"],
-            "encodings": ["numeric", "uuid", "base64", "url", "double-url"],
+            "encodings": [
+                "numeric", "uuid", "base64", "url",
+                "double-url", "base64+url", "url+hex",
+            ],
             "bypasses": ["method-swap", "tenant-switch", "batch-abuse", "sibling-resource", "state-race"],
         },
         "ssti": {

@@ -76,8 +76,20 @@ def test_extract_paths_ignores_protocol_double_slash() -> None:
 
 
 def test_build_attack_matrix_cartesian_product_for_xss() -> None:
-    combos = intel_engine.build_attack_matrix("xss", limit=999)
-    assert len(combos) == 7 * 6 * 4
+    profile = intel_engine._default_attack_matrix()["xss"]
+    expected = len(profile["vectors"]) * len(profile["encodings"]) * len(profile["bypasses"])
+    combos = intel_engine.build_attack_matrix("xss", limit=expected + 100)
+    assert len(combos) == expected
+
+
+def test_build_attack_matrix_includes_stacked_encodings() -> None:
+    """Every web class must offer at least one stacked-encoding entry so
+    hunters attempt multi-layered payloads (e.g. html-entity then URL)
+    that defeat WAFs whose decoder only runs once."""
+    for cls in ("xss", "sqli", "ssrf", "idor"):
+        encs = intel_engine._default_attack_matrix()[cls]["encodings"]
+        stacked = [e for e in encs if "+" in e or e == "double-url"]
+        assert stacked, f"{cls} has no stacked encodings: {encs}"
 
 
 def test_build_attack_matrix_respects_limit() -> None:

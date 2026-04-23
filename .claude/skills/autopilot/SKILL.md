@@ -104,7 +104,12 @@ and after every hunter return, the following anti-shallow rules are in force:
    with level-by-level evidence.
 4. **Encoding ladder per payload.** raw → url → double-url → unicode escapes →
    html entities → mixed-case / separator insertion. Keep the semantic payload
-   constant across the ladder.
+   constant across the ladder. Then **stack encodings** in a single payload —
+   WAFs typically decode once, targets decode twice. Try at minimum: `html-entity
+   then url` (`%26lt%3Bscript%26gt%3B`), `url then double-url`
+   (`%253Cscript%253E`), `unicode-escape then url` (`%5Cu003cscript%5Cu003e`),
+   and `base64 inside url-encoded data URI`. Log which decoding order the
+   target actually applies.
 5. **Parser-differential tricks.** Duplicate params, array/object coercion,
    JSON vs form-body drift, HTTP parameter pollution, alternate delimiters.
 6. **Auth-state rotation.** unauth + low-priv user A + low-priv user B +
@@ -113,9 +118,11 @@ and after every hunter return, the following anti-shallow rules are in force:
 7. **Sequence / state-machine abuse.** For workflow endpoints (billing,
    approvals, profile updates, idempotency keys), replay, race, duplicate,
    and reorder state transitions to catch business-logic and race bugs.
-8. **Combination pass.** At least 8 combined variants per endpoint, e.g.
-   encoding + method override, parser-confusion + alt content-type,
-   HPP + JSON/form drift.
+8. **Combination pass.** At least 8 combined variants per endpoint. Cross
+   dimensions (encoding + method override, parser-confusion + alt
+   content-type, HPP + JSON/form drift) AND stack within dimensions
+   (url + html-entity in the same payload, url + unicode, double-url +
+   html-entity). Layered encodings defeat WAFs whose decoder runs once.
 9. **Cross-endpoint replay.** Every payload that fires (even partially) on
    endpoint A is replayed on every sibling endpoint under the same router
    before the branch is abandoned. This is Rule 8 of `rules/hunting.md`.
