@@ -88,6 +88,48 @@ ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent t
     - Financial/billing → race conditions
     - Default → IDOR (highest ROI)
 
+## DEPTH ENGINE (mandatory before marking any class exhausted)
+
+Autopilot runs deeper than a single-payload probe. Before any hunter dispatch
+and after every hunter return, the following anti-shallow rules are in force:
+
+1. **Variant matrix first.** For the endpoint and vuln class, build the matrix
+   `method × content-type × auth-state × parser-confusion × encoding × transport`
+   before sending the first request. Call `python3 tools/intel_engine.py matrix
+   <class>` to seed it where a profile exists.
+2. **Baseline controls.** Send a known-benign probe and a known-malicious probe
+   first so bypasses are measured against a calibrated response delta.
+3. **Minimum-attempt floor: 25 distinct attempts per endpoint/class** before
+   any "exhausted" verdict, unless a hard policy/scope/WAF block is proven
+   with level-by-level evidence.
+4. **Encoding ladder per payload.** raw → url → double-url → unicode escapes →
+   html entities → mixed-case / separator insertion. Keep the semantic payload
+   constant across the ladder.
+5. **Parser-differential tricks.** Duplicate params, array/object coercion,
+   JSON vs form-body drift, HTTP parameter pollution, alternate delimiters.
+6. **Auth-state rotation.** unauth + low-priv user A + low-priv user B +
+   high-priv (if available) + expired token + stale session + cross-tenant.
+   Compare status, body length, markers, and timing — not just status codes.
+7. **Sequence / state-machine abuse.** For workflow endpoints (billing,
+   approvals, profile updates, idempotency keys), replay, race, duplicate,
+   and reorder state transitions to catch business-logic and race bugs.
+8. **Combination pass.** At least 8 combined variants per endpoint, e.g.
+   encoding + method override, parser-confusion + alt content-type,
+   HPP + JSON/form drift.
+9. **Cross-endpoint replay.** Every payload that fires (even partially) on
+   endpoint A is replayed on every sibling endpoint under the same router
+   before the branch is abandoned. This is Rule 8 of `rules/hunting.md`.
+10. **Second-opinion dispatch.** Any candidate that survives the first
+    hunter as "potential" must trigger one different specialist (e.g.
+    `dast-devils-advocate` or a sibling hunter) for adversarial
+    confirmation or kill decision.
+11. **Exhaustion ledger quality bar.** Every exhausted record must include
+    `variants_tried`, `dimensions_covered`, and `exact_blocker`. A generic
+    "no vuln" entry is invalid and will be re-dispatched.
+12. **Coverage persisted in brain.** After each hunter: `python3 tools/brain.py
+    record <target> recon "coverage-<class>" "<matrix cells tested / skipped /
+    remaining>"`. The `recon` status is accepted by brain now.
+
 21. For each candidate vuln class (dispatch max 3 hunters in parallel):
     a. **Writeup intelligence (ENFORCED — do this before EVERY hunter dispatch):**
        - Call `search_techniques` MCP tool for the vuln class
@@ -116,17 +158,28 @@ ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent t
     c. Dispatch specialized hunter agent (model: inherit) with:
        - Policy preamble
        - Writeup intelligence (techniques + payloads)
+       - **Variant matrix** (from Depth Engine step 1) + explicit requirement:
+         "Do NOT stop at single-vector probes. Exhaust the matrix including
+         combinations. Minimum 25 distinct attempts before any 'exhausted'
+         verdict unless a policy/scope/WAF block is proven."
        - WAF context (type + bypass instructions if applicable)
        - Brain context (tested vectors, tech stack, known endpoints)
        - Scope boundaries
        - If `--20m-off` NOT set: "Time-box: 20 minutes. If no progress after 20 min, stop and report what you tested."
     d. After hunter returns:
-       - Parse output for findings, tested endpoints, exhausted techniques
+       - Parse output for findings, tested endpoints, exhausted techniques,
+         AND matrix coverage percentage. Reject shallow results:
+         <25 attempts, <3 encoding-ladder steps, or missing differential
+         evidence → re-dispatch same class with stricter instructions.
        - If hunter signals a DIFFERENT vuln class → adaptive re-search:
          Call `search_techniques` + `search_payloads` for the new class →
          dispatch appropriate specialized hunter with new intelligence
        - Brain update: `python3 tools/brain.py record <target> <status> "<technique>" "<details>"`
+       - Coverage update: `python3 tools/brain.py record <target> recon "coverage-<class>" "<tested / skipped / remaining combos>"`
        - If hunter reports WAF bypass results: `python3 tools/brain.py record <target> waf-bypass "<level: result pairs>"`
+       - If a "potential" finding surfaces, dispatch a second-opinion
+         specialist (dast-devils-advocate, or a sibling hunter) BEFORE
+         advancing to the FINDING PIPELINE.
        - Increment subagent counter
 
 22. **FLUSH CYCLE (every 3 subagent completions):**
