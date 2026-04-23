@@ -44,3 +44,7 @@ cost-tracking.json
 [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9].jpg
 [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9].png
 Screenshot*.png
+
+# Local-only files not meant for the repo
+uv.lock
+docs/superpowers/plans/
