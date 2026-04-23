@@ -370,22 +370,75 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
 
             # Fetch hacktivity
             entries = await provider.search_hacktivity(program, limit=50)
+            hacktivity_md = ""
             if entries:
                 program_name = scope.program_name if scope else program
                 hacktivity_md = hacktivity_to_brain(entries, program_name)
                 (target_dir / "hacktivity.md").write_text(hacktivity_md)
                 results.append(f"✅ Hacktivity written ({len(entries)} reports)")
-
-                # Update brain if it exists
-                brain_dir = target_dir / ".claude" / "agent-memory-local" / "brain"
-                if brain_dir.exists():
-                    targets_dir = brain_dir / "targets"
-                    targets_dir.mkdir(parents=True, exist_ok=True)
-                    slug = program.replace("/", "-").replace(".", "-")
-                    (targets_dir / f"{slug}-hacktivity.md").write_text(hacktivity_md)
-                    results.append("✅ Brain updated with hacktivity data")
             else:
                 results.append("⚠  No hacktivity available")
+
+            # Seed brain target file if brain exists. brain.py's brief/record
+            # commands look for `targets/<slug>.md` (slugify in tools/brain.py
+            # strips `://`, `/`, `.`, `:`). The previous code wrote
+            # `<slug>-hacktivity.md` — a sibling file brief never found — so
+            # `/brain brief <program>` reported "No prior knowledge" right
+            # after a successful sync. Now we create the canonical target file
+            # with the standard brain template and append hacktivity as a
+            # section, matching what `brain.py ensure_target_file` produces.
+            brain_dir = target_dir / ".claude" / "agent-memory-local" / "brain"
+            if brain_dir.exists():
+                targets_dir = brain_dir / "targets"
+                targets_dir.mkdir(parents=True, exist_ok=True)
+                slug = (
+                    program.replace("://", "-")
+                    .replace("/", "-")
+                    .replace(".", "-")
+                    .replace(":", "-")
+                    .strip("-")
+                )
+                target_file = targets_dir / f"{slug}.md"
+                today = datetime.now().strftime("%Y-%m-%d")
+                header = (
+                    f"---\ntarget: {slug}\nfirst_seen: {today}\n"
+                    f"last_updated: {today}\nstatus: active\n---\n"
+                    f"# {scope.program_name if scope else program}\n\n"
+                    "## Tech Stack\n(not yet identified)\n\n"
+                    "## Tested Vectors\n(none yet)\n\n"
+                    "## Open Questions\n(none yet)\n"
+                )
+                hacktivity_section = (
+                    f"\n## Hacktivity Insights (synced {today})\n\n{hacktivity_md}\n"
+                    if hacktivity_md
+                    else ""
+                )
+
+                if target_file.exists():
+                    # Preserve existing hunter notes; refresh timestamp and
+                    # replace any stale hacktivity block with fresh data.
+                    import re
+                    content = target_file.read_text()
+                    content = re.sub(
+                        r"^last_updated:.*$",
+                        f"last_updated: {today}",
+                        content,
+                        count=1,
+                        flags=re.MULTILINE,
+                    )
+                    content = re.sub(
+                        r"\n## Hacktivity Insights.*?(?=\n## |\Z)",
+                        "",
+                        content,
+                        flags=re.DOTALL,
+                    ).rstrip() + "\n"
+                    if hacktivity_section:
+                        content += hacktivity_section
+                    target_file.write_text(content)
+                    results.append(f"✅ Brain target refreshed: targets/{slug}.md")
+                else:
+                    target_file.write_text(header + hacktivity_section)
+                    results.append(f"✅ Brain target created: targets/{slug}.md")
 
             return [TextContent(type="text", text=f"# Sync: {program} ({provider.platform_name})\n\n" + "\n".join(results))]
 
