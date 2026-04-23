@@ -38,3 +38,9 @@ cost-tracking.json
 
 # Local agent memory (target-specific notes, sessions, techniques)
 .claude/agent-memory-local/
+
+# Screenshots accidentally saved into the repo root
+# (Android/iOS default filename: YYYYMMDD_HHMMSS.jpg/png)
+[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9].jpg
+[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9].png
+Screenshot*.png
