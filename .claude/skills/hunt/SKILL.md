@@ -114,6 +114,19 @@ record. Do NOT produce a verdict of "not vulnerable — WAF blocks attempts".
 
 If `--vuln-class` specified, jump directly to that section. Otherwise, test in this order based on tech stack.
 
+### Phase 3.1: Exhaustive Depth Protocol (mandatory)
+
+Before declaring any endpoint "exhausted" for a vuln class, enforce every item:
+
+1. Build a test matrix: `method × content-type × auth-state × encoding × parser-trick`. Seed with `python3 tools/intel_engine.py matrix <class>`.
+2. Run baseline controls (one known-benign + one known-malicious) to calibrate response deltas before bypass attempts.
+3. Execute at least **25 attempts per endpoint / vuln-class** unless blocked by scope / policy / WAF with level-by-level evidence.
+4. Include at least **8 combination tests** (e.g. double-encoding + method override, HPP + JSON↔form drift, parser-confusion + alt content-type).
+5. Record **structural response deltas**: status, length, body marker, cache/header changes, timing. A 200 is not proof of success; a 403 is not proof of block.
+6. Persist exhaustion to brain with what matrix cells were covered and what remains: `python3 tools/brain.py record <target> recon "coverage-<class>" "<cells tested / skipped / remaining>"`.
+
+This protocol is enforced by autopilot's Depth Engine and by Rule 24 in `rules/hunting.md`.
+
 ### IDOR Testing (highest ROI)
 ```bash
 # Setup: need two accounts (attacker + victim)

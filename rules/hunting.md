@@ -222,3 +222,46 @@ Theoretical language ("could result in...", "an attacker might...") reads as spe
 - `404 not found` on unauth endpoints — proves routing reached the query layer, not that unauth data is accessible.
 
 Every IDOR, BAC, mass-assignment, SSRF, and privilege-change candidate ships with a request pair: exploit + independent read-back.
+
+## Rule 24: EXHAUSTION REQUIRES A MUTATION MATRIX
+
+Never mark a vuln class "tested" after a single payload family. Minimum baseline before the verdict "exhausted" is accepted:
+
+1. **Vectors:** query, path, JSON body, form, multipart, headers/cookies, async/webhook.
+2. **Methods:** GET/POST/PUT/PATCH/DELETE where the endpoint allows.
+3. **Encodings:** raw, URL, double-URL, unicode escape, mixed-case / separator insertion.
+4. **Bypasses:** parser differential, alternate delimiters, allowlist confusion, host normalization.
+
+If fewer than 30 meaningful combinations were attempted on a P1 surface, the class is not exhausted. `python3 tools/intel_engine.py matrix <class>` generates the starting combinations; `python3 tools/brain.py record <target> recon "coverage-<class>" "<cells tested>"` persists what was covered.
+
+## Rule 25: DIFFERENTIAL TESTING OVER SINGLE RESPONSES
+
+Always compare request pairs/triples, not single responses:
+
+- auth vs unauth
+- same request across two roles
+- same payload across two parsers / content-types
+- same endpoint before/after a state mutation
+
+Interesting deltas include: latency shifts, cache-key confusion, subtle JSON field differences, downstream side effects (emails, webhooks, audit logs), and async callback evidence. A 200 that looks identical can still leak through a header, body length, or timing skew.
+
+## Rule 26: BROWSER + API PARITY CHECK
+
+If the browser blocks an action but the API accepts it, treat as high-value lead. For every critical workflow (auth changes, billing, exports, admin actions), validate all three:
+
+- UI restriction (what the browser enforces client-side)
+- raw API enforcement (same action via direct HTTP)
+- secondary read-back from a *separate session* to confirm the state actually changed
+
+This catches permission drift — server-side check was forgotten, UI still hides the button — that shallow autopilot loops miss.
+
+## Rule 27: CHAIN SEARCH IS MANDATORY ON EVERY PASS SIGNAL
+
+Any PASS signal must trigger at least one immediate chain attempt before the finding is submitted atomically:
+
+1. Define the capability gained (read / write / exec / control).
+2. Query likely next links using `rules/chain-table.md`.
+3. Attempt at least 3 next-link candidates, or 20 minutes, whichever comes first.
+4. Record dead-end evidence to brain if none land.
+
+Do NOT submit atomic low-impact findings without either proving chain potential or recording chain-dead-end evidence. This keeps low-severity reports from eating the validity ratio.

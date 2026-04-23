@@ -24,6 +24,22 @@
 3. Test with concrete payloads (see /hunt)
 4. Apply the Sibling Rule on every endpoint
 5. 20-minute rotation if no progress
+6. Build a **depth matrix** before declaring a class exhausted:
+   - Dimensions: `entrypoint × method × content-type × encoding × bypass`
+   - Minimum 30 combinations on P1 surface (seed with `tools/intel_engine.py matrix <class>`)
+   - Do not stop at the first blocked payload — mutate and continue
+7. Run **cross-context variants** for every promising input:
+   - URL / query, JSON, form-urlencoded, multipart, GraphQL variables
+   - Header / cookie mirrors, reflected values, stored values, async jobs / webhooks
+8. Execute **encoding ladders** systematically:
+   - raw → URL → double-URL → unicode escape → mixed-case / separator insertion
+   - Keep the semantic payload constant through each ladder step
+9. Execute **auth-state permutations**:
+   - unauthenticated, low-priv user A, low-priv user B, high-priv, expired token, stale session, cross-tenant
+   - Compare response deltas (status, length, timing), not only status codes
+10. Treat every bypass as a **family**, not a one-off:
+    - For WAF / filter blocks, try separator insertion, case toggling, alternate delimiters, parser differentials, and protocol / host normalization tricks
+11. **Log negative evidence** (what failed and why) via `python3 tools/brain.py record <target> recon "coverage-<class>" "<details>"` so autopilot resume avoids repeating exhausted paths.
 
 ### Phase 4: Validate + Chain
 1. Run 7-Question Gate on any signal
@@ -64,6 +80,7 @@ Developers make CLASS mistakes, not random ones:
 | 20-minute rotation | No progress in 20 min → rotate vuln class or endpoint |
 | 1-hour rule | Stuck on one target for 1 hour → switch programs entirely |
 | A→B time box | 20 min per B candidate, max 3 candidates |
+| Exhaustion rule | A class is "exhausted" only after the depth matrix baseline + sibling coverage (see Phase 3 steps 6-11) |
 
 ## ROI Ranking by Bug Class
 
