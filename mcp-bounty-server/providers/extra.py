@@ -12,8 +12,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 
 from models import (
-    AssetType, HacktivityEntry, Platform, ProgramPolicy, ProgramScope,
-    ScopeAsset, Severity,
+    AssetType, BountyRange, HacktivityEntry, Platform, ProgramPolicy,
+    ProgramScope, ScopeAsset, Severity,
 )
 from providers.base import PlatformProvider
 
@@ -239,6 +239,28 @@ class YesWeHackProvider(PlatformProvider):
                     notes=entry.get("scope_type_name") or entry.get("scope_type", ""),
                 ))
 
+        # Reward grid: YWH exposes a `reward_grid_default` dict with
+        # bounty_low/medium/high/critical amounts. Surface it so downstream
+        # tools know the per-severity pay range without re-parsing the
+        # policy markdown. Currency is inferred from country; Doctolib
+        # (and most YWH EU programs) pay in EUR.
+        bounty_ranges = []
+        grid = data.get("reward_grid_default") or {}
+        grid_map = {
+            "bounty_low": Severity.LOW,
+            "bounty_medium": Severity.MEDIUM,
+            "bounty_high": Severity.HIGH,
+            "bounty_critical": Severity.CRITICAL,
+        }
+        for key, sev in grid_map.items():
+            amount = grid.get(key)
+            if amount:
+                bounty_ranges.append(BountyRange(
+                    severity=sev,
+                    max_amount=float(amount),
+                    currency="EUR",
+                ))
+
         return ProgramScope(
             platform=Platform.YESWEHACK,
             program_handle=program_handle,
@@ -246,6 +268,7 @@ class YesWeHackProvider(PlatformProvider):
             program_url=f"https://yeswehack.com/programs/{program_handle}",
             in_scope=in_scope,
             out_of_scope=out_of_scope,
+            bounty_ranges=bounty_ranges,
             last_updated=data.get("updated_at", ""),
         )
 
@@ -256,10 +279,30 @@ class YesWeHackProvider(PlatformProvider):
         )
         if not data:
             return None
+
+        # YWH exposes qualifying / non-qualifying vulnerability lists as
+        # dedicated fields (`qualifying_vulnerability`, `non_qualifying_vulnerability`),
+        # not inside `rules`. Programs rely on these — e.g. Doctolib lists 15
+        # qualifying and 37 non-qualifying — so we append them to policy_text
+        # and also expose the non-qualifying list through testing_restrictions
+        # for scope_check / triage consumers.
+        sections = [data.get("rules", "") or data.get("description", "")]
+
+        qualifying = [str(v) for v in data.get("qualifying_vulnerability", []) if v]
+        if qualifying:
+            sections.append("\n\n## Qualifying vulnerabilities\n")
+            sections.extend(f"- {item}" for item in qualifying)
+
+        non_qualifying = [str(v) for v in data.get("non_qualifying_vulnerability", []) if v]
+        if non_qualifying:
+            sections.append("\n\n## Non-qualifying vulnerabilities\n")
+            sections.extend(f"- {item}" for item in non_qualifying)
+
         return ProgramPolicy(
             platform=Platform.YESWEHACK,
             program_handle=program_handle,
-            policy_text=data.get("rules", "") or data.get("description", ""),
+            policy_text="\n".join(sections),
+            testing_restrictions=non_qualifying,
         )
 
     async def search_hacktivity(self, program_handle: str, query: str = "", limit: int = 50) -> list[HacktivityEntry]:
