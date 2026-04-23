@@ -163,27 +163,81 @@ class ImmunefiProvider(PlatformProvider):
 
 
 # --- YesWeHack ---
+#
+# Public programs expose scope, rules, and hacktivity without authentication
+# at api.yeswehack.com. Sending a Bearer header with no/invalid token triggers
+# 401, so we only attach Authorization when an api_key is actually set. A
+# token only becomes necessary for report submission and private programs.
 
 class YesWeHackProvider(PlatformProvider):
     platform_name = "YesWeHack"
     platform_id = "yeswehack"
 
-    def _headers(self):
-        return {"Authorization": f"Bearer {self.api_key}", "Accept": "application/json"}
+    @property
+    def is_configured(self) -> bool:
+        # Public program data works without credentials.
+        return True
+
+    def _headers(self) -> dict:
+        headers = {"Accept": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        return headers
 
     async def get_scope(self, program_handle: str) -> Optional[ProgramScope]:
-        data = _fetch_json(f"https://api.yeswehack.com/programs/{quote(program_handle)}", self._headers())
+        data = _fetch_json(
+            f"https://api.yeswehack.com/programs/{quote(program_handle)}",
+            self._headers(),
+        )
         if not data:
             return None
 
         in_scope = []
         for scope_item in data.get("scopes", []):
+            # `scope` holds the target string (URL / regex / app id).
+            # `asset_value` holds the max severity tier, not the asset itself.
+            # `scope_type` is YWH's internal slug (web-application,
+            # mobile-application-ios, etc.); `scope_type_name` is human-readable.
+            scope_type = (scope_item.get("scope_type") or "").lower()
+            if "mobile" in scope_type:
+                asset_type = AssetType.MOBILE_APP
+            elif "wildcard" in scope_type:
+                asset_type = AssetType.WILDCARD
+            elif "source" in scope_type or "code" in scope_type:
+                asset_type = AssetType.SOURCE_CODE
+            elif "ip" in scope_type:
+                asset_type = AssetType.IP_RANGE
+            else:
+                asset_type = AssetType.URL
+
             in_scope.append(ScopeAsset(
                 asset=scope_item.get("scope", ""),
-                asset_type=AssetType.URL,
+                asset_type=asset_type,
                 eligible=True,
-                notes=scope_item.get("scope_type", ""),
+                max_severity=SEVERITY_MAP.get(
+                    str(scope_item.get("asset_value", "")).lower()
+                ),
+                notes=scope_item.get("scope_type_name") or scope_item.get("scope_type", ""),
             ))
+
+        out_of_scope = []
+        for entry in data.get("out_of_scope", []):
+            # YWH ships out_of_scope as a list of free-form strings (one per
+            # line on the public page). We surface each as a non-eligible
+            # asset so downstream scope checks have something to compare.
+            if isinstance(entry, str):
+                out_of_scope.append(ScopeAsset(
+                    asset=entry,
+                    asset_type=AssetType.OTHER,
+                    eligible=False,
+                ))
+            elif isinstance(entry, dict):
+                out_of_scope.append(ScopeAsset(
+                    asset=entry.get("asset_value") or entry.get("scope", ""),
+                    asset_type=AssetType.OTHER,
+                    eligible=False,
+                    notes=entry.get("scope_type_name") or entry.get("scope_type", ""),
+                ))
 
         return ProgramScope(
             platform=Platform.YESWEHACK,
@@ -191,11 +245,15 @@ class YesWeHackProvider(PlatformProvider):
             program_name=data.get("title", program_handle),
             program_url=f"https://yeswehack.com/programs/{program_handle}",
             in_scope=in_scope,
+            out_of_scope=out_of_scope,
             last_updated=data.get("updated_at", ""),
         )
 
     async def get_policy(self, program_handle: str) -> Optional[ProgramPolicy]:
-        data = _fetch_json(f"https://api.yeswehack.com/programs/{quote(program_handle)}", self._headers())
+        data = _fetch_json(
+            f"https://api.yeswehack.com/programs/{quote(program_handle)}",
+            self._headers(),
+        )
         if not data:
             return None
         return ProgramPolicy(
@@ -205,20 +263,28 @@ class YesWeHackProvider(PlatformProvider):
         )
 
     async def search_hacktivity(self, program_handle: str, query: str = "", limit: int = 50) -> list[HacktivityEntry]:
+        # /programs/<slug>/reports requires auth. /hacktivity is public but
+        # only exposes hunter + bug_type + status + date — no titles or
+        # severity. We surface the CWE name as the title so downstream
+        # dup-check / intel still has something to match on.
         data = _fetch_json(
-            f"https://api.yeswehack.com/programs/{quote(program_handle)}/reports?nb_results={limit}",
+            f"https://api.yeswehack.com/hacktivity?programs[]={quote(program_handle)}&nb_results={limit}",
             self._headers(),
         )
-        return [
-            HacktivityEntry(
-                report_id=str(r.get("id", "")),
-                title=r.get("title", ""),
-                severity=SEVERITY_MAP.get(str(r.get("severity", "")).lower(), Severity.NONE),
-                state=r.get("status", ""),
+        entries = []
+        for it in data.get("items", [])[:limit]:
+            report = it.get("report") or {}
+            bug_type = report.get("bug_type") or {}
+            status = it.get("status") or {}
+            state = status.get("workflow_state", "") if isinstance(status, dict) else str(status)
+            entries.append(HacktivityEntry(
+                report_id=str(report.get("local_id") or ""),
+                title=bug_type.get("name") or bug_type.get("short_name", ""),
+                severity=SEVERITY_MAP.get(str(report.get("severity", "")).lower(), Severity.NONE),
+                state=state,
                 platform=Platform.YESWEHACK,
-            )
-            for r in data.get("items", [])
-        ][:limit]
+            ))
+        return entries
 
 
 # --- Stub provider for platforms without well-documented APIs ---

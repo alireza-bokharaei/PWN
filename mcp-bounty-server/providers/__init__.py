@@ -72,17 +72,20 @@ def build_registry() -> dict:
             p.is_configured = True  # Public API
             registry["immunefi"] = p
 
-    # Intigriti
-    mod = _try_import("intigriti")
-    if mod and os.environ.get("INTIGRITI_TOKEN"):
-        registry["intigriti"] = mod.IntigritiProvider(api_key=os.environ["INTIGRITI_TOKEN"])
+    # Intigriti and YesWeHack both live in providers/extra.py.
+    # Intigriti API requires a bearer token; YesWeHack public programs are
+    # reachable without one (token only needed for submission / private progs).
+    extra_mod = _try_import("extra")
+
+    if extra_mod and os.environ.get("INTIGRITI_TOKEN"):
+        registry["intigriti"] = extra_mod.IntigritiProvider(api_key=os.environ["INTIGRITI_TOKEN"])
     else:
         registry["intigriti"] = _StubProvider("Intigriti", "intigriti")
 
-    # YesWeHack
-    mod = _try_import("yeswehack")
-    if mod and os.environ.get("YESWEHACK_TOKEN"):
-        registry["yeswehack"] = mod.YesWeHackProvider(api_key=os.environ["YESWEHACK_TOKEN"])
+    if extra_mod:
+        registry["yeswehack"] = extra_mod.YesWeHackProvider(
+            api_key=os.environ.get("YESWEHACK_TOKEN") or None,
+        )
     else:
         registry["yeswehack"] = _StubProvider("YesWeHack", "yeswehack")
 

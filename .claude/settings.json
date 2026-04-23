@@ -44,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 tools/scope_hook.py",
+            "command": "python3 /root/Tools/pentest-agents-suite/pentest-agents/tools/scope_hook.py",
             "timeout": 5,
             "statusMessage": "Checking scope..."
           }
@@ -55,13 +55,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 tools/file_path_guard.py",
+            "command": "python3 /root/Tools/pentest-agents-suite/pentest-agents/tools/file_path_guard.py",
             "timeout": 3,
             "statusMessage": "Verifying referenced files..."
           },
           {
             "type": "command",
-            "command": "python3 tools/cvss_version_guard.py",
+            "command": "python3 /root/Tools/pentest-agents-suite/pentest-agents/tools/cvss_version_guard.py",
             "timeout": 3,
             "statusMessage": "Checking CVSS version..."
           }
