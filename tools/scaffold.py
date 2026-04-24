@@ -368,7 +368,7 @@ def scaffold(platform: str, program: str, template_type: str, base_dir: str = No
             (workspace / ".scope.txt").write_text(f"# {platform.title()} — {program}\n# Run /sync {platform} {program} to auto-populate\n\n# In Scope\n\n# Out of Scope\n")
 
         preserved = []
-        for f in ["scope.yaml", ".scope.txt", "findings.json", "findings.md", "hacktivity.md", "policy.md"]:
+        for f in ["scope.yaml", "scope.md", ".scope.txt", "findings.json", "findings.md", "hacktivity.md", "policy.md"]:
             if (workspace / f).exists():
                 preserved.append(f)
 

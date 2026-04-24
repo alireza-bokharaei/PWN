@@ -150,3 +150,41 @@ At Gate 2 (Dedup) you MUST call:
 If the pattern appears in multiple writeups, this strengthens Q5 (already known)
 and usually means KILL. If the technique isn't in the writeup DB at all, that's
 a weak signal the bug might be theoretical — check your evidence harder.
+
+## Evidence Sufficiency Gate (mandatory before PASS)
+
+Before returning `PASS`, run `evidence-score` with flags that match what you
+actually verified — do NOT set flags optimistically:
+
+```bash
+uv run python3 tools/intel_engine.py evidence-score \
+  [--has-http-pair] \
+  [--has-readback] \
+  [--has-browser-verification] \
+  --reliability-runs <N-runs-executed> \
+  --reliability-hits <N-runs-that-triggered> \
+  [--has-harm-artifact] \
+  --chain-depth <links>
+```
+
+Flag semantics — set ONLY if these are true:
+- `--has-http-pair`: you captured both the exploit request and the response
+  showing the vulnerability fired (not just an error page).
+- `--has-readback`: the finding was independently read back (e.g. stored XSS
+  fired in a separate session, SSRF payload returned internal data).
+- `--has-browser-verification`: a real browser (not curl) executed the sink
+  and you have a screenshot/video. Required for client-side findings.
+- `--has-harm-artifact`: the PoC produced a concrete harm artifact — token
+  exfil log, admin panel access, retrieved user data. NOT just "alert box".
+- `--reliability-runs`: how many times you attempted the exploit.
+- `--reliability-hits`: how many of those attempts succeeded. `runs=3 hits=3`
+  is "deterministic", `runs=10 hits=1` is "race/timing — needs chain".
+- `--chain-depth`: total bugs in the chain (1 for standalone, ≥2 for chain).
+
+If you don't know any of the above, **you have not finished validating** —
+go back and measure before scoring.
+
+Interpretation:
+- `PASS` score (>=75): keep PASS
+- `DOWNGRADE` score (55-74): return DOWNGRADE with concrete missing evidence
+- `KILL` score (<55): return KILL with the weakest failed evidence component

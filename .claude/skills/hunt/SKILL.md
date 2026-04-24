@@ -50,25 +50,20 @@ Map stack → primary bug class:
 - Next.js → SSRF via Server Actions, open redirect
 - GraphQL → introspection, IDOR via node(), auth bypass on mutations
 
-## Phase 2.5: Auto-Select Vuln Class
+## Phase 2.5: Auto-Select Vuln Class (autonomy-first)
 
-If --vuln-class was NOT specified, auto-select based on Phase 2 tech detection:
+If `--vuln-class` was NOT specified, generate ranked class hypotheses:
 
-- Rails/Django/Laravel → start with IDOR testing
+```bash
+uv run python3 $CLAUDE_PROJECT_DIR/tools/intel_engine.py classes \
+  --tech-stack "<detected stack + recon hints>" \
+  --target <target> \
+  --limit 8 \
+  --output CLASS_HYPOTHESES.md
+```
 
-- Express/Node → start with prototype pollution + path traversal
-
-- Next.js → start with SSRF via Server Actions
-
-- GraphQL detected → start with introspection + mutation auth
-
-- File upload found → start with extension bypass
-
-- OAuth/SSO detected → start with redirect_uri manipulation
-
-- Financial/billing endpoints → start with race conditions
-
-If none detected, default to IDOR (highest ROI across all stacks).
+Use the top-ranked class first, then continue in ranked order. This ranking
+combines stack signals + hacktivity ROI + brain exhaustion penalties.
 
 ## Phase 2.9: Writeup Intelligence (MANDATORY — do this BEFORE Phase 3)
 
@@ -89,6 +84,42 @@ Include the writeup intelligence results in every hunter agent prompt you dispat
 If a hunter signals a different vuln class mid-hunt:
 1. Call `search_techniques` + `search_payloads` for the new class
 2. Dispatch the appropriate specialized hunter with the fresh intelligence
+
+## Phase 2.95: Autonomous Budget + Exhaustion Gates (MANDATORY)
+
+Before dispatching classes, allocate budget:
+
+```bash
+uv run python3 $CLAUDE_PROJECT_DIR/tools/intel_engine.py budget \
+  --tech-stack "<detected stack + recon hints>" \
+  --target <target> \
+  --total-minutes 120 \
+  --total-tokens 30000 \
+  --output CLASS_BUDGET.md
+```
+
+After any class is "exhausted", enforce quality:
+
+```bash
+uv run python3 $CLAUDE_PROJECT_DIR/tools/intel_engine.py exhaustion-gate \
+  --attempts <N> \
+  --combos-tested <N> \
+  --combos-remaining <N> \
+  --encoding-steps <N> \
+  --differential-evidence
+```
+
+If gate fails, re-dispatch class with stricter matrix requirements.
+
+After each class run, update telemetry:
+
+```bash
+uv run python3 $CLAUDE_PROJECT_DIR/tools/intel_engine.py record-outcome \
+  --vuln-class <class> \
+  --result <confirmed|killed|downgraded|partial> \
+  --attempts <N> \
+  --elapsed-minutes <N>
+```
 
 ### WAF preamble (include when any probe in Phase 2 showed a WAF signal)
 
@@ -205,6 +236,7 @@ seq 1 20 | xargs -P 20 -I {} curl -s "https://$TARGET/api/apply-coupon" \
 
 After each hunter agent completes:
 `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> <status> "<technique>" "<details>"`
+`uv run python3 $CLAUDE_PROJECT_DIR/tools/intel_engine.py record-outcome --vuln-class "<class>" --result <confirmed|killed|downgraded|partial> --attempts <N> --elapsed-minutes <M>`
 
 ## Phase 4: The A→B Signal Method
 

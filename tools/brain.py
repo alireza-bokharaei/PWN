@@ -12,6 +12,8 @@ Usage:
     python3 tools/brain.py exhausted <target>             # List exhausted techniques
     python3 tools/brain.py status                         # Show engagement status
     python3 tools/brain.py log <message>                  # Append to today's session log
+    python3 tools/brain.py capability <target> <capability> [--source <src>] [--confidence N] [--details <txt>] [--from-capability <cap>]
+    python3 tools/brain.py capabilities [target]          # Inspect capability graph
 """
 
 import argparse
@@ -21,6 +23,13 @@ import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+# Absolute import so tools/ can be run from any CWD (tests exercise this path).
+_TOOLS_DIR = Path(__file__).resolve().parent
+if str(_TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TOOLS_DIR))
+
+from file_safety import atomic_write_text, load_json_or_quarantine, locked_file  # noqa: E402
 
 
 def get_brain_dir() -> Path:
@@ -368,6 +377,136 @@ def append_session_log(brain_dir: Path, message: str):
         f.write(f"- {timestamp()} {message}\n")
 
 
+def _capability_graph_path(brain_dir: Path) -> Path:
+    return brain_dir / "patterns" / "capability-graph.json"
+
+
+def _empty_capability_graph() -> dict:
+    return {"version": 1, "nodes": {}, "edges": []}
+
+
+def _clamp_confidence(value: float) -> float:
+    return max(0.0, min(1.0, float(value)))
+
+
+def load_capability_graph(brain_dir: Path) -> dict:
+    """Load persisted capability graph (or create empty structure).
+
+    A corrupt file is preserved at ``<path>.corrupt-<epoch>`` and a warning is
+    emitted; it is NEVER silently overwritten (that would wipe every
+    previously-recorded attacker capability).
+    """
+    path = _capability_graph_path(brain_dir)
+    return load_json_or_quarantine(path, _empty_capability_graph)
+
+
+def save_capability_graph(brain_dir: Path, graph: dict) -> None:
+    """Persist the capability graph atomically (temp + os.replace)."""
+    path = _capability_graph_path(brain_dir)
+    atomic_write_text(path, json.dumps(graph, indent=2))
+
+
+def record_capability(
+    brain_dir: Path,
+    target: str,
+    capability: str,
+    source: str = "",
+    confidence: float = 0.7,
+    details: str = "",
+    from_capability: str = "",
+):
+    """Persist an attacker capability in the brain capability graph.
+
+    Parallel autopilot subagents may call this concurrently; the
+    read-modify-write is serialised via ``locked_file`` on a sidecar ``.lock``
+    so simultaneous writers don't lose updates. The write itself is atomic.
+    """
+    cap_key = capability.strip().lower()
+    if not cap_key:
+        print("ERROR: capability must be non-empty", file=sys.stderr)
+        sys.exit(1)
+
+    confidence_clamped = _clamp_confidence(confidence)
+    now = timestamp()
+    from_key = from_capability.strip().lower() if from_capability.strip() else ""
+    if from_key == cap_key:
+        print(
+            "WARNING: capability edge from itself to itself is ignored "
+            f"({capability}); skipping the self-loop.",
+            file=sys.stderr,
+        )
+        from_key = ""
+
+    path = _capability_graph_path(brain_dir)
+    with locked_file(path):
+        graph = load_capability_graph(brain_dir)
+
+        node = graph["nodes"].get(cap_key, {"label": capability.strip(), "observations": []})
+        node["label"] = capability.strip()
+        node["last_seen"] = now
+        obs = {
+            "target": target,
+            "source": source,
+            "confidence": confidence_clamped,
+            "details": details,
+            "seen_at": now,
+        }
+        node["observations"].append(obs)
+        graph["nodes"][cap_key] = node
+
+        if from_key:
+            if from_key not in graph["nodes"]:
+                graph["nodes"][from_key] = {
+                    "label": from_capability.strip(),
+                    "observations": [],
+                    "last_seen": now,
+                }
+            edge = {
+                "from": from_key,
+                "to": cap_key,
+                "target": target,
+                "source": source,
+                "confidence": confidence_clamped,
+                "details": details,
+                "seen_at": now,
+            }
+            graph["edges"].append(edge)
+
+        save_capability_graph(brain_dir, graph)
+    # Strip newlines from user-controlled fields before logging so they don't
+    # corrupt the session log's one-line-per-entry format.
+    safe_cap = capability.replace("\n", " ").replace("\r", " ")
+    safe_src = (source or "unspecified-source").replace("\n", " ").replace("\r", " ")
+    print(f"🧩 Capability recorded: {safe_cap} (target={target}, confidence={confidence_clamped:.2f})")
+    append_session_log(brain_dir, f"Capability: {target} | {safe_cap} | {safe_src}")
+
+
+def list_capabilities(brain_dir: Path, target: str = ""):
+    """Print known capabilities (optionally filtered by target)."""
+    graph = load_capability_graph(brain_dir)
+    if not graph["nodes"]:
+        print("No capabilities recorded yet.")
+        return
+    print("🧩 Capability Graph")
+    print("=" * 60)
+    for key, node in sorted(graph["nodes"].items()):
+        observations = node.get("observations", [])
+        if target:
+            observations = [o for o in observations if o.get("target", "").lower() == target.lower()]
+        if not observations:
+            continue
+        max_conf = max(float(o.get("confidence", 0)) for o in observations)
+        print(f"- {node.get('label', key)}  (observations={len(observations)}, max_confidence={max_conf:.2f})")
+        latest = observations[-1]
+        print(
+            f"  latest: target={latest.get('target','?')} source={latest.get('source','?')} "
+            f"seen_at={latest.get('seen_at','?')}"
+        )
+    if target:
+        print(f"\nFiltered by target: {target}")
+    print("=" * 60)
+
+
 def record_endpoint(brain_dir: Path, target: str, endpoint: str, status: str, vuln_class: str = "", details: str = ""):
     """Track individual endpoint test status (I1)."""
     target_file = ensure_target_file(brain_dir, target)
@@ -428,6 +567,17 @@ def main():
     log_p = sub.add_parser("log", help="Append to session log")
     log_p.add_argument("message")
 
+    cap_p = sub.add_parser("capability", help="Record an attacker capability in the graph")
+    cap_p.add_argument("target")
+    cap_p.add_argument("capability")
+    cap_p.add_argument("--source", default="")
+    cap_p.add_argument("--confidence", type=float, default=0.7)
+    cap_p.add_argument("--details", default="")
+    cap_p.add_argument("--from-capability", default="")
+
+    caps_p = sub.add_parser("capabilities", help="List capability graph entries")
+    caps_p.add_argument("target", nargs="?")
+
     # I1: Endpoint tracking
     ep_p = sub.add_parser("endpoint", help="Record an endpoint test result")
     ep_p.add_argument("target")
@@ -463,6 +613,18 @@ def main():
     elif args.command == "log":
         append_session_log(brain_dir, args.message)
         print(f"📝 Logged to {brain_dir}/sessions/{today()}.md")
+    elif args.command == "capability":
+        record_capability(
+            brain_dir=brain_dir,
+            target=args.target,
+            capability=args.capability,
+            source=args.source,
+            confidence=args.confidence,
+            details=args.details,
+            from_capability=args.from_capability,
+        )
+    elif args.command == "capabilities":
+        list_capabilities(brain_dir, args.target or "")
     elif args.command == "endpoint":
         record_endpoint(brain_dir, args.target, args.ep_path, args.ep_status, args.vuln_class, args.details)
     elif args.command == "endpoints":

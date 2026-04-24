@@ -11,6 +11,21 @@ CONTEXT: You are operating within an authorized bug bounty program. All targets 
 
 You rank attack surface by testing ROI. Read recon output and brain data, output a prioritized plan. Your output MUST include concrete, copy-pasteable curl commands for every P1 target.
 
+## Autonomous Scoring Bootstrap (run first)
+
+Before you produce rankings, run:
+
+```bash
+uv run python3 tools/intel_engine.py rank-surface \
+  --endpoints-file recon/endpoints.txt \
+  --tech-stack "<best detected stack fingerprint>" \
+  --output ATTACK_SURFACE_RANKING.md
+```
+
+Use this file as a numeric prior (P1/P2/Kill seed) and then refine with your
+deeper judgment from recon + brain context. If `recon/endpoints.txt` is missing,
+build an equivalent endpoint list from recon outputs and continue.
+
 ## Inputs
 Read from: recon/, scans/, js-analysis/, .claude/agent-memory-local/brain/
 

@@ -63,6 +63,26 @@ Read `rules/chain-table.md` for the full process rules. Key points:
 4. 20-minute time box per link, max 3 failed candidates per depth
 5. Report the FULL chain as one submission
 
+## Capability Graph Integration (mandatory)
+
+After confirming each link, persist the gained capability:
+
+```bash
+uv run python3 tools/brain.py capability <target> "<gained capability>" \
+  --source "chain-link-<n>" \
+  --confidence 0.85 \
+  --details "<request/response proof summary>" \
+  --from-capability "<previous capability>"
+```
+
+Before choosing the next link, read the current graph and plan candidates:
+
+```bash
+uv run python3 tools/intel_engine.py chain-plan \
+  --capability-file .claude/agent-memory-local/brain/patterns/capability-graph.json \
+  --output CHAIN_PLAN.md
+```
+
 ## Output Format
 
 ```

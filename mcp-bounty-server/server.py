@@ -18,9 +18,29 @@ Configure via environment variables:
 import asyncio
 import json
 import os
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
+
+
+def _atomic_write_text(path: Path, content: str) -> None:
+    """Write ``content`` to ``path`` atomically via temp + os.replace.
+
+    Used for every scope/policy/hacktivity/brain file so a crash mid-sync
+    never leaves a truncated file that downstream scope_check might parse
+    as "scope is legitimately empty".
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        f.write(content)
+        f.flush()
+        try:
+            os.fsync(f.fileno())
+        except OSError:
+            pass
+    os.replace(tmp, path)
 
 # Ensure the server's own directory is on the import path,
 # regardless of what CWD the parent process uses.
@@ -31,7 +51,15 @@ if SERVER_DIR not in sys.path:
 # --- Import our modules (these don't need mcp) ---
 try:
     from models import (
-        Platform, ProgramScope, Severity, hacktivity_to_brain, scope_to_txt, scope_to_yaml,
+        Platform,
+        ProgramPolicy,
+        ProgramScope,
+        Severity,
+        _yaml_quote,
+        hacktivity_to_brain,
+        scope_to_markdown,
+        scope_to_txt,
+        scope_to_yaml,
     )
     from providers import build_registry, get_provider, list_platforms
     from submissions import ReportSubmission
@@ -92,6 +120,134 @@ except ImportError:
 
 server = Server("bounty-platforms")
 registry = build_registry()
+
+
+def _render_scope_placeholder(platform_name: str, platform_id: str, program: str) -> str:
+    """Fallback scope markdown when provider scope is unavailable."""
+    return "\n".join([
+        f"# Scope: {program}",
+        "",
+        f"- Platform: `{platform_id}` ({platform_name})",
+        "- Scope status: unavailable from API",
+        "",
+        "## In-Scope Assets",
+        "- (not returned by platform API; review program page manually)",
+        "",
+        "## Out-of-Scope Assets",
+        "- (not returned by platform API; review program page manually)",
+        "",
+        "## Notes",
+        "- Run `get_program_scope` again after verifying credentials and handle spelling.",
+        "- If still empty, populate `.scope.txt` / `scope.yaml` manually from the program scope page.",
+        "",
+    ])
+
+
+def _render_scope_yaml_placeholder(platform_id: str, program: str) -> str:
+    """Fallback valid scope.yaml for downstream tooling.
+
+    Critically, includes `scope_mode: placeholder` as a machine-readable
+    sentinel. `scope_check.py` treats any file with this flag as a hard
+    NO_SCOPE_FILE equivalent — empty `in_scope: []` / `out_of_scope: []`
+    without the sentinel looks identical to a legitimately-empty scope and
+    could otherwise be mis-interpreted downstream as "nothing is out of
+    scope" or "program is locked down". Do NOT remove the sentinel without
+    also updating `scope_check.load_scope_yaml`.
+    """
+    quoted_program = _yaml_quote(program)
+    return "\n".join([
+        "# Auto-generated placeholder: API did not return scope data.",
+        "# DO NOT test any target against this file — scope_check refuses it.",
+        "# Re-run sync with working credentials, or populate in_scope/out_of_scope",
+        "# manually, then remove the scope_mode line below.",
+        "scope_mode: placeholder",
+        f"program: {quoted_program}",
+        f"platform: {platform_id}",
+        'url: ""',
+        'last_updated: ""',
+        "",
+        "in_scope: []",
+        "out_of_scope: []",
+        "",
+    ])
+
+
+def _render_scope_txt_placeholder(platform_name: str, program: str) -> str:
+    return "\n".join([
+        f"# {program}",
+        f"# Platform: {platform_name}",
+        "# Scope status: unavailable from API",
+        "",
+        "# In Scope",
+        "# (populate manually)",
+        "",
+        "# Out of Scope",
+        "# (populate manually)",
+        "",
+    ])
+
+
+def _render_policy_markdown(
+    policy: ProgramPolicy | None,
+    provider_name: str,
+    provider_id: str,
+    program: str,
+    scope: ProgramScope | None,
+) -> str:
+    """Render policy.md with resilient fallbacks for empty API payloads."""
+    safe_harbor = "No/Unknown"
+    restrictions: list[str] = []
+    instructions: list[str] = []
+    policy_text = ""
+    disclosure_policy = ""
+
+    if policy is not None:
+        safe_harbor = "Yes" if policy.safe_harbor else "No/Unknown"
+        restrictions = list(policy.testing_restrictions or [])
+        instructions = list(policy.special_instructions or [])
+        policy_text = (policy.policy_text or "").strip()
+        disclosure_policy = (policy.disclosure_policy or "").strip()
+
+    lines = [
+        f"# Program Policy: {program}",
+        "",
+        f"- Platform: {provider_name} (`{provider_id}`)",
+        f"- Safe harbor: {safe_harbor}",
+    ]
+    if scope and scope.program_url:
+        lines.append(f"- Program URL: {scope.program_url}")
+
+    lines.extend(["", "## Testing Restrictions"])
+    if restrictions:
+        for item in restrictions:
+            lines.append(f"- {item}")
+    else:
+        lines.append("- (none returned by API)")
+
+    if instructions:
+        lines.extend(["", "## Special Instructions"])
+        for item in instructions:
+            lines.append(f"- {item}")
+
+    if disclosure_policy:
+        lines.extend(["", "## Disclosure Policy", disclosure_policy])
+
+    lines.extend(["", "## Full Policy Text"])
+    if policy_text:
+        lines.append(policy_text)
+    else:
+        lines.append(
+            "No structured policy text was returned by the platform API. "
+            "Review the program page manually before active testing."
+        )
+        lines.append("")
+        lines.append("Suggested follow-up:")
+        lines.append("- Verify your platform credentials (if required).")
+        lines.append("- Confirm the program handle is correct.")
+        lines.append("- Copy policy details from the platform page into this file.")
+
+    lines.append("")
+    return "\n".join(lines)
 
 
 @server.list_tools()
@@ -169,7 +325,7 @@ async def list_tools() -> list[Tool]:
             name="sync_program",
             description=(
                 "Fetch scope, policy, and hacktivity from a platform and write them to local files. "
-                "Creates .scope.txt, scope.yaml, policy.md, and hacktivity.md in the target directory. "
+                "Creates .scope.txt, scope.yaml, scope.md, policy.md, and hacktivity.md in the target directory. "
                 "Also updates the brain's target knowledge if a brain directory exists. "
                 "Run this when starting a new engagement to auto-populate everything."
             ),
@@ -286,7 +442,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
 
     if not provider:
         return [TextContent(type="text", text=f"Unknown platform: {platform_id}. Run list_platforms to see available options.")]
-    if not provider.is_configured:
+    if not provider.is_configured and name != "sync_program":
         return [TextContent(type="text", text=f"{provider.platform_name} is not configured. Set the required environment variables.")]
 
     try:
@@ -333,40 +489,54 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
             target_dir.mkdir(parents=True, exist_ok=True)
 
             results = []
+            if not provider.is_configured:
+                results.append(
+                    f"⚠  {provider.platform_name} is not configured (API calls will fail). "
+                    "Placeholder files will be written; scope_check refuses to use them."
+                )
 
             # Fetch scope
             scope = await provider.get_scope(program)
             if scope:
-                (target_dir / ".scope.txt").write_text(scope_to_txt(scope))
-                (target_dir / "scope.yaml").write_text(scope_to_yaml(scope))
+                _atomic_write_text(target_dir / ".scope.txt", scope_to_txt(scope))
+                _atomic_write_text(target_dir / "scope.yaml", scope_to_yaml(scope))
+                _atomic_write_text(target_dir / "scope.md", scope_to_markdown(scope))
                 results.append(f"✅ Scope written ({len(scope.in_scope)} in-scope, {len(scope.out_of_scope)} out-of-scope)")
             else:
-                results.append("⚠  Scope not available")
+                scope_txt = target_dir / ".scope.txt"
+                scope_yaml = target_dir / "scope.yaml"
+                scope_md = target_dir / "scope.md"
+                # Only preserve if existing scope.yaml is NOT a placeholder —
+                # otherwise we'd cache the "platform API is down" state forever.
+                existing_is_real = (
+                    scope_txt.exists() and scope_yaml.exists() and scope_md.exists()
+                    and "scope_mode: placeholder" not in scope_yaml.read_text()
+                )
+                if existing_is_real:
+                    results.append("⚠  Scope not available from API; kept existing .scope.txt, scope.yaml, and scope.md")
+                else:
+                    _atomic_write_text(scope_txt, _render_scope_txt_placeholder(provider.platform_name, program))
+                    _atomic_write_text(scope_yaml, _render_scope_yaml_placeholder(provider.platform_id, program))
+                    _atomic_write_text(scope_md, _render_scope_placeholder(provider.platform_name, provider.platform_id, program))
+                    results.append(
+                        "⚠  Scope not available from API; wrote placeholder files with `scope_mode: placeholder`. "
+                        "scope_check will REFUSE targets against this — populate manually or re-run sync."
+                    )
 
             # Fetch policy
             policy = await provider.get_policy(program)
-            if policy:
-                policy_lines = [
-                    f"# Program Policy: {program}\n",
-                    f"Platform: {provider.platform_name}",
-                    f"Safe harbor: {'Yes' if policy.safe_harbor else 'No/Unknown'}",
-                ]
-                if policy.testing_restrictions:
-                    policy_lines.append("\n## Restrictions")
-                    for r in policy.testing_restrictions:
-                        policy_lines.append(f"- {r}")
-                if policy.policy_text:
-                    policy_lines.append(f"\n## Policy\n{policy.policy_text}")
-                (target_dir / "policy.md").write_text("\n".join(policy_lines))
-                if policy.policy_text:
-                    results.append("✅ Policy written")
-                else:
-                    results.append(
-                        "⚠  Policy fetched but text was empty — "
-                        "populate policy.md manually from the program page"
-                    )
+            policy_md = _render_policy_markdown(
+                policy=policy,
+                provider_name=provider.platform_name,
+                provider_id=provider.platform_id,
+                program=program,
+                scope=scope,
+            )
+            _atomic_write_text(target_dir / "policy.md", policy_md)
+            if policy and (policy.policy_text or policy.testing_restrictions or policy.special_instructions):
+                results.append("✅ Policy written")
             else:
-                results.append("⚠  Policy not available")
+                results.append("⚠  Policy API returned limited data; wrote resilient policy.md fallback")
 
             # Fetch hacktivity
             entries = await provider.search_hacktivity(program, limit=50)
@@ -374,7 +544,7 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
             if entries:
                 program_name = scope.program_name if scope else program
                 hacktivity_md = hacktivity_to_brain(entries, program_name)
-                (target_dir / "hacktivity.md").write_text(hacktivity_md)
+                _atomic_write_text(target_dir / "hacktivity.md", hacktivity_md)
                 results.append(f"✅ Hacktivity written ({len(entries)} reports)")
             else:
                 results.append("⚠  No hacktivity available")
@@ -417,7 +587,6 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                 if target_file.exists():
                     # Preserve existing hunter notes; refresh timestamp and
                     # replace any stale hacktivity block with fresh data.
-                    import re
                     content = target_file.read_text()
                     content = re.sub(
                         r"^last_updated:.*$",
@@ -434,10 +603,10 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                     ).rstrip() + "\n"
                     if hacktivity_section:
                         content += hacktivity_section
-                    target_file.write_text(content)
+                    _atomic_write_text(target_file, content)
                     results.append(f"✅ Brain target refreshed: targets/{slug}.md")
                 else:
-                    target_file.write_text(header + hacktivity_section)
+                    _atomic_write_text(target_file, header + hacktivity_section)
                     results.append(f"✅ Brain target created: targets/{slug}.md")
 
             return [TextContent(type="text", text=f"# Sync: {program} ({provider.platform_name})\n\n" + "\n".join(results))]
@@ -530,8 +699,33 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
 
     except PermissionError as e:
         return [TextContent(type="text", text=f"Authentication error: {e}")]
+    except (KeyError, ValueError, TypeError) as e:
+        # Shape errors in the API response or tool arguments — not a bug in the
+        # server, but caller needs to know with the specific class so they can
+        # distinguish "wrong argument" from "bad upstream data".
+        return [TextContent(type="text", text=f"Input/schema error ({type(e).__name__}): {e}")]
+    except (OSError, IOError) as e:
+        # Filesystem write failure during sync — critical, the workspace may
+        # be left in a partial-sync state. Surface the specific errno so the
+        # operator can diagnose (disk full, permissions, etc.).
+        return [TextContent(type="text", text=f"Filesystem error during {name}: {e}")]
+    except (asyncio.TimeoutError, ConnectionError) as e:
+        # Transient network failures against the platform API. The operator
+        # should retry — but we must NOT write placeholder scope as if the
+        # API had returned "no data"; that's already prevented by the sentinel.
+        return [TextContent(type="text", text=f"Network error calling {provider.platform_name}: {e}")]
     except Exception as e:
-        return [TextContent(type="text", text=f"Error: {type(e).__name__}: {e}")]
+        # Anything else is a genuine bug — include traceback class so the
+        # operator can file an issue. Still return text (MCP requires it) but
+        # make it clear this is unexpected, not a handled error path.
+        import traceback
+        trace = traceback.format_exc()
+        print(f"UNEXPECTED ERROR in {name}: {trace}", file=sys.stderr)
+        return [TextContent(
+            type="text",
+            text=f"UNEXPECTED ERROR in {name}: {type(e).__name__}: {e}\n"
+                 f"(See server stderr for full traceback. This is a bug — please report.)",
+        )]
 
     return [TextContent(type="text", text=f"Unknown tool: {name}")]
 

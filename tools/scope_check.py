@@ -165,11 +165,29 @@ def _load_scope_yaml_fallback(path: Path) -> dict:
 
 
 def load_scope_yaml(path: Path) -> dict:
-    """Parse a scope.yaml file."""
+    """Parse a scope.yaml file.
+
+    Returns ``{"placeholder": True, ...}`` if the file carries the
+    ``scope_mode: placeholder`` sentinel emitted by ``sync_program`` when
+    the platform API returned no scope data. Callers must treat the
+    placeholder state identically to NO_SCOPE_FILE — NEVER as "empty scope
+    means everything is out-of-scope by default" and NEVER as "empty scope
+    means everything is in-scope". An incomplete scope is a hard stop.
+    """
     if not HAS_YAML:
         return _load_scope_yaml_fallback(path)
 
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text()) or {}
+    if str(data.get("scope_mode", "")).strip().lower() == "placeholder":
+        return {
+            "placeholder": True,
+            "in_scope": [],
+            "out_of_scope": [],
+            "notes": [],
+            "program": str(data.get("program", "")),
+            "source": str(path),
+        }
+
     in_scope = []
     out_of_scope = []
     notes = data.get("notes", [])
@@ -249,6 +267,23 @@ def check_scope(target_str: str, scope: dict) -> dict:
     """Check a target against scope rules. Returns verdict."""
     target = parse_target(target_str)
     hostname = target.get("hostname", "")
+
+    # Placeholder sentinel from sync_program: platform API returned no
+    # scope data, so we have no authority to answer. Refuse every target —
+    # this matches the NO_SCOPE_FILE behaviour and prevents testing against
+    # a scope that doesn't actually exist yet.
+    if scope.get("placeholder"):
+        return {
+            "target": target_str,
+            "status": "NO_SCOPE_FILE",
+            "matched_rule": None,
+            "source": scope.get("source", "unknown"),
+            "message": (
+                "scope.yaml is a placeholder (sync_program could not fetch scope "
+                "from the platform API). Populate scope manually or re-run sync "
+                "with working credentials before testing."
+            ),
+        }
 
     # Check out-of-scope FIRST (deny wins)
     for pattern in scope.get("out_of_scope", []):
