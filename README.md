@@ -5,30 +5,30 @@
 <h1 align="center">Pentest Agent Suite for Claude Code</h1>
 
 <p align="center">
-  <em>Autonomous bug-bounty framework for Claude Code and 6 other AI coding tools — 47 agents, 26 commands, 15 CLI tools, 2 MCP servers.</em>
+  <em>Autonomous bug-bounty framework for Claude Code and 6 other AI coding tools — 48 agents, 26 commands, 19 CLI tools, 2 MCP servers.</em>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/Claude-Code-d97757" alt="Claude Code"/>
   <img src="https://img.shields.io/badge/MCP-servers%20%C3%97%202-2ea043" alt="MCP servers"/>
-  <img src="https://img.shields.io/badge/agents-47-8957e5" alt="47 agents"/>
-  <img src="https://img.shields.io/badge/payloads-545%20lines-f85149" alt="Payloads"/>
+  <img src="https://img.shields.io/badge/agents-48-8957e5" alt="48 agents"/>
+  <img src="https://img.shields.io/badge/payloads-2047%20lines-f85149" alt="Payloads"/>
   <img src="https://img.shields.io/badge/IDEs-7-1f6feb" alt="7 IDE targets"/>
 </p>
 
 ---
 
-**152 files · 39k+ lines · 47 agents · 26 commands · 15 CLI tools · 6 skills · 2 MCP servers (16 bug-bounty platforms + BYO writeup search) · 545 payload lines**
+**~300 files · 49k+ lines · 48 agents · 26 commands · 19 CLI tools · 6 skills · 2 MCP servers (16 bug-bounty platforms + BYO writeup search) · 2,047 payload lines**
 
 A complete bug bounty framework. Battle-tested hunting methodology with concrete payloads, 7-Question Gate validation, autonomous hunt loops, A→B exploit chain building, persistent brain with endpoint tracking, optional semantic writeup search (bring your own index), automatic cost tracking via CC hooks, live platform integration, and a cross-IDE installer that emits the native format for Claude Code, Codex, Gemini, Cursor, Windsurf, and VS Code Copilot.
 
 ## Quick Start
 
 ```bash
-pip install mcp
+# MCP servers are launched via `uv run --with mcp` — no global pip install required.
 export HACKERONE_USERNAME=you HACKERONE_TOKEN=your_token
-python3 tools/scaffold.py hackerone tesla --type web-app
+uv run python3 tools/scaffold.py hackerone tesla --type web-app
 cd ~/bounties/hackerone-tesla && claude
 /model opus             # Opus 4.6 [1M] — subagents inherit via model: "inherit"
 /sync hackerone tesla
@@ -202,9 +202,9 @@ Statusline shows live cost from session token data: `$0.57`
 | `/new`, `/sync`, `/status` | Setup + dashboard |
 | `/pipeline`, `/quickscan`, `/fullscan` | Scanning pipelines |
 | `/correlate` | Chain discovery across findings |
-| `/evidence`, `/cost`, `/monitor` | Evidence, cost, monitoring |
+| `/cost`, `/monitor` | Cost tracking, target change detection |
 
-## Agents (50)
+## Agents (48)
 
 ### H1 Weakness Specialists (17)
 xss-hunter (#60/#61/#62), sqli-hunter (#67), csrf-hunter (#57), ssrf-hunter (#75), ssti-hunter (#74), idor-hunter (#55), auth-tester (#27), info-disclosure (#18), open-redirect (#38), rce-hunter (#70), xxe-hunter (#63), file-upload (#39), cors-hunter (#58), subdomain-takeover (#145), business-logic (#28), race-condition (#29), privilege-escalation (#26)
@@ -226,7 +226,7 @@ sast-file-ranker, sast-entry-mapper, sast-danger-mapper, sast-flow-tracer, sast-
 ### Specialized (1)
 web3-auditor — Solidity grep arsenal, Foundry PoC, DeFi patterns
 
-## CLI Tools (15)
+## CLI Tools (19)
 
 | Tool | Purpose |
 |------|---------|
@@ -237,6 +237,10 @@ web3-auditor — Solidity grep arsenal, Foundry PoC, DeFi patterns
 | cost_hook.py | CC hook: auto-logs agent completions via SubagentStop |
 | statusline.py | Dashboard (--compact/--watch/--json) |
 | scope_check.py | Scope validation with --list |
+| scope_hook.py | PreToolUse hook: blocks out-of-scope Bash commands (exact + wildcard) |
+| cvss_version_guard.py | Enforces H1 = CVSS 3.1, other platforms = CVSS 4.0 |
+| file_path_guard.py | Blocks hallucinated file paths in reports |
+| file_safety.py | Shared safety checks for agent-written files |
 | dedup_findings.py | Dedup + hacktivity cross-reference |
 | global_brain.py | Cross-engagement knowledge (incremental hash-based sync) |
 | response_tracker.py | Response learning + auto-boost paid techniques |
@@ -246,15 +250,31 @@ web3-auditor — Solidity grep arsenal, Foundry PoC, DeFi patterns
 | camofox_ctl.sh | Camoufox (stealth Firefox) lifecycle — Cloudflare/Akamai bypass |
 | pentest-statusline.sh | CC statusline: findings, brain, context, cost |
 
-## Payload Database (rules/payloads.md — 545 lines)
+## Rules Library (`rules/`)
 
-XSS (basic + WAF bypass + context-specific + impact proof), SSRF (internal targets + IP bypass), SQLi (detection + error-based), IDOR (ID manipulation + method variation + version downgrade), OAuth (redirect_uri bypass), File Upload (extension + content-type + magic bytes), Race Conditions, **SSTI** (Jinja2, Twig, EJS, Velocity with filter bypass), **Deserialization** (pickle, PHP, Java ysoserial, Node.js), **JWT** (alg:none, RS256→HS256 confusion, weak secret), **LFI** (PHP wrappers, log poisoning→RCE, bypass filters), **Prototype Pollution** (detection + RCE escalation), **NoSQL Injection** (auth bypass + data extraction), **DeFi** (reentrancy, flash loan, oracle manipulation)
+Single source of truth for every agent — all hunters, validators, and report-writers
+read the relevant files at session start.
+
+| File | Lines | Purpose |
+|------|-------|---------|
+| `hunting.md` | — | 23 hunting rules (Rule 0 harm check, Rule 8 sibling check, Rule 9 A→B signal, Rule 19 never-submit) |
+| `payloads.md` | 2,047 | XSS / SSRF / SQLi / IDOR / OAuth / upload / race / SSTI / deser / JWT / LFI / prototype pollution / NoSQLi / DeFi |
+| `techniques.md` | 389 | Proven attack techniques extracted from real paid engagements |
+| `waf-bypass-protocol.md` | 166 | WAF bypass iteration ladder for Akamai/Cloudflare/Imperva |
+| `vendor-status.md` | 126 | Patched vendor vectors, framework fingerprints, cooldown tables |
+| `chain-table.md` | — | Capability→next-bug chain table for `/chain` |
+| `never-submit.md` | — | Never-submit list + conditionally-valid-with-chain table |
+| `mistakes.md` | — | Top 10 most common mistakes — every agent reads this at session start |
 
 ## Key Features
 
 - **Writeup search MCP**: Agents query prior art during hunting — bring your own FAISS/SQLite writeup index, or fall back to the shipped payload/technique library
 - **CC hooks**: SubagentStop/Stop auto-log costs, statusline shows live `$X.XX` from token data
+- **PreToolUse scope hook**: Bash commands are matched (exact + wildcard) against `scope.yaml`; out-of-scope targets are blocked before the tool call fires
 - **7-Question Gate**: Every finding validated — first NO = KILL
+- **Depth Engine**: `/autopilot` enforces an anti-shallow protocol — no claim of "exhausted" until the exhaustion matrix is complete
+- **Stacked-encoding mandate**: `/hunt` and `/autopilot` require multi-layer encoding in every payload attempt before declaring a surface clean
+- **CVSS policy guard**: HackerOne findings use CVSS 3.1; every other platform uses CVSS 4.0 — enforced by `cvss_version_guard.py`
 - **Circuit breaker**: 5× consecutive 403/429 → auto-backoff 60s
 - **Endpoint tracking**: Brain records every endpoint tested per target
 - **Hard validation gates**: /report and /submit refuse without /validate PASS
@@ -265,8 +285,8 @@ XSS (basic + WAF bypass + context-specific + impact proof), SSRF (internal targe
 
 ## Requirements
 
-- Python 3.10+, `pip install mcp`
-- Optional: `pip install faiss-cpu sentence-transformers` (for writeup semantic search)
+- Python 3.10+, `uv` (MCP servers launch via `uv run --with mcp`)
+- Optional: `uv pip install faiss-cpu sentence-transformers` (for writeup semantic search)
 - Security tools: nmap, httpx, subfinder, nuclei, ffuf, katana, sqlmap
 - GraphQL hunter tools: `graphql-path-enum` — `cargo install --git https://gitlab.com/dee-see/graphql-path-enum` (auto-installed by `setup-mcp.sh` if `cargo` is present)
 - Evidence: grim/scrot, wf-recorder/ffmpeg
