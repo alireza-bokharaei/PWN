@@ -1,7 +1,7 @@
 # Authorized Security Testing Workspace
 
 ## Model Requirement
-**Inherit from the orchestrator.** The cyber use case permits Opus 4.6 [1M] end-to-end.
+**Inherit from the orchestrator.** The cyber use case permits Opus 4.7 [1M] end-to-end.
 - `/autopilot` runs on Opus (orchestrator) and dispatches subagents via `model: "inherit"`
 - `/hunt`, `/chain`, `/pipeline`, `/fullscan`, `/quickscan` — dispatch agents via `model: "inherit"`
 - All agents dispatched for security testing MUST use `model: "inherit"` unless a specific
@@ -64,7 +64,7 @@ Searchable knowledge base with 4 tools available to all agents:
 
 **Use these during /hunt**: before testing any vuln class, call `search_techniques` and `search_payloads` for the vuln type. Prior art saves time and reveals techniques you wouldn't think of.
 
-FAISS mode (10K+ writeup semantic search): `pip install faiss-cpu sentence-transformers`, place `metadata.db` + `index.faiss` in `~/.local/share/pentest-writeups/`. Without FAISS, falls back to local payload/skill search (always works).
+FAISS mode (50K+ writeup semantic search): `pip install faiss-cpu sentence-transformers`, place `metadata.db` + `index.faiss` in `~/.local/share/pentest-writeups/`. Without FAISS, falls back to local payload/skill search (always works).
 
 ## CC Hooks (automatic)
 

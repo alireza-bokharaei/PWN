@@ -244,7 +244,7 @@ def _generate_claude_md(workspace: Path, platform: str, program: str, template_t
     return f"""# Authorized Security Testing — {platform.title()} / {program}
 
 ## Model Requirement
-**Inherit from the orchestrator.** Opus 4.6 [1M] is the intended orchestrator now that
+**Inherit from the orchestrator.** Opus 4.7 [1M] is the intended orchestrator now that
 the cyber use case covers security testing workloads. Agents are dispatched with
 `model: "inherit"` so they match whatever the orchestrator is running.
 
@@ -262,6 +262,7 @@ Read `rules/hunting.md` before every hunt. Key rules:
 - **Rule 8**: The Sibling Rule — check EVERY sibling endpoint.
 - **Rule 9**: A→B Signal — confirmed bug A means B is nearby. Run /chain.
 - **Rule 19**: Never-submit list — don't report informational findings without chains.
+- **Be creative**: Each approach may require non-trivial, creative and novel elements.
 
 ## Template: {template_type} ({template['description']})
 Updated: {datetime.now().strftime('%Y-%m-%d')}
@@ -290,7 +291,7 @@ Updated: {datetime.now().strftime('%Y-%m-%d')}
 
 ## Notes
 - **Writeup search**: Agents can use `search_writeups`, `search_techniques`, and `search_payloads` MCP tools to find prior art, bypass techniques, and payloads during hunting
-- To enable 10K+ writeup semantic search: `pip install faiss-cpu sentence-transformers` and place metadata.db + index.faiss in `~/.local/share/pentest-writeups/`
+- To enable 50K+ writeup semantic search: `pip install faiss-cpu sentence-transformers` and place metadata.db + index.faiss in `~/.local/share/pentest-writeups/`
 - Cost is tracked automatically via CC hooks (SubagentStop) and displayed in the statusline
 - Run `/triage` to batch-validate all findings through the 7-Question Gate
 - See `rules/payloads.md` for payloads (XSS, SSRF, SQLi, IDOR, OAuth, SSTI, JWT, deserialization, LFI, prototype pollution, NoSQL, DeFi)
