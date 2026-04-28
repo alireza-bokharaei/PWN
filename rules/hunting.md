@@ -4,7 +4,7 @@ These rules are ALWAYS active. Breaking them wastes time and tanks your validity
 
 ## Rule 0: THE ONLY QUESTION THAT MATTERS
 
-> "Can an attacker do this RIGHT NOW against a real user who has taken NO unusual actions — and does it cause real harm (stolen money, leaked PII, account takeover, code execution)?"
+> "Can an attacker do this RIGHT NOW against a real user who has taken NO unusual actions — and does it cause real harm (expose sensitive functionality or data, stolen money, leaked PII, account takeover, code execution)?"
 >
 > If NO — STOP. Do not write. Do not explore further. Move on.
 
