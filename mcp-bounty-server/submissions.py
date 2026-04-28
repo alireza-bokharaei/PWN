@@ -17,6 +17,7 @@ class ReportSubmission:
     asset: str  # The in-scope asset this affects
     cvss_vector: str = ""  # CVSS 4.0 vector string
     poc_files: list[str] = field(default_factory=list)  # Paths to PoC files
+    evidence_files: list[str] = field(default_factory=list)  # Paths to screenshots/recordings
     remediation: str = ""  # Fix recommendation
     references: list[str] = field(default_factory=list)  # CWE/CVE/OWASP refs
 

@@ -5,11 +5,12 @@ Each handler takes a ReportSubmission and returns a SubmissionResult.
 """
 
 import json
+import mimetypes
+import secrets
 from base64 import b64encode
 from pathlib import Path
-from typing import Optional
 from urllib.request import Request, urlopen
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 
 from models import Platform
@@ -20,18 +21,255 @@ from submissions import (
 )
 
 
+# --- HTTP helpers (stdlib only) ---
+
+
 def _post_json(url: str, headers: dict, body: dict, timeout: int = 30) -> dict:
     data = json.dumps(body).encode()
     req = Request(url, data=data, headers={**headers, "Content-Type": "application/json"}, method="POST")
     try:
         with urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode())
+            raw = resp.read().decode()
+            return json.loads(raw) if raw else {}
     except HTTPError as e:
         error_body = e.read().decode() if e.fp else ""
         return {"error": True, "status": e.code, "message": error_body}
+    except URLError as e:
+        return {"error": True, "status": 0, "message": str(e.reason)}
+
+
+def _build_multipart_body(
+    files: list[tuple[str, bytes, str]], boundary: str
+) -> bytes:
+    """Build a multipart/form-data body where each file is sent under name 'files[]'.
+
+    files: list of (filename, content_bytes, mime_type) tuples.
+    """
+    parts: list[bytes] = []
+    for filename, content, mime in files:
+        parts.append(f"--{boundary}\r\n".encode())
+        parts.append(
+            f'Content-Disposition: form-data; name="files[]"; '
+            f'filename="{filename}"\r\n'.encode()
+        )
+        parts.append(f"Content-Type: {mime}\r\n\r\n".encode())
+        parts.append(content)
+        parts.append(b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    return b"".join(parts)
+
+
+def _post_multipart(
+    url: str,
+    headers: dict,
+    files: list[tuple[str, bytes, str]],
+    timeout: int = 60,
+) -> dict:
+    """POST multipart/form-data with each file under the 'files[]' field."""
+    boundary = "h1mcp" + secrets.token_hex(16)
+    body = _build_multipart_body(files, boundary)
+    req_headers = {
+        **{k: v for k, v in headers.items() if k.lower() != "content-type"},
+        "Content-Type": f"multipart/form-data; boundary={boundary}",
+    }
+    req = Request(url, data=body, headers=req_headers, method="POST")
+    try:
+        with urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode()
+            return json.loads(raw) if raw else {}
+    except HTTPError as e:
+        error_body = e.read().decode() if e.fp else ""
+        return {"error": True, "status": e.code, "message": error_body}
+    except URLError as e:
+        return {"error": True, "status": 0, "message": str(e.reason)}
+
+
+def _read_attachments(
+    paths: list[str],
+) -> tuple[list[tuple[str, bytes, str]], list[str]]:
+    """Load files for upload. Returns (files, missing_paths).
+
+    Missing files are skipped, not raised — submission should not be aborted
+    just because one screenshot path was wrong. The caller decides what to do
+    with the missing list.
+    """
+    files: list[tuple[str, bytes, str]] = []
+    missing: list[str] = []
+    for raw in paths:
+        path = Path(raw).expanduser()
+        if not path.is_file():
+            missing.append(str(path))
+            continue
+        mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        files.append((path.name, path.read_bytes(), mime))
+    return files, missing
 
 
 # --- HackerOne ---
+
+H1_BASE = "https://api.hackerone.com/v1"
+
+
+def _h1_auth_header(username: str, token: str) -> dict:
+    creds = b64encode(f"{username}:{token}".encode()).decode()
+    return {"Authorization": f"Basic {creds}", "Accept": "application/json"}
+
+
+def _h1_create_intent(
+    headers: dict, team_handle: str, report: ReportSubmission, weakness_id: int,
+) -> dict:
+    """POST /v1/hackers/report_intents — returns the response dict."""
+    body = {
+        "data": {
+            "type": "report-intent",
+            "attributes": {
+                "team_handle": team_handle,
+                "title": report.title,
+                "vulnerability_information": format_h1_report_body(report),
+                "impact": report.impact,
+                "severity_rating": SEVERITY_TO_H1.get(report.severity, "medium"),
+                "weakness_id": weakness_id,
+            },
+        }
+    }
+    return _post_json(f"{H1_BASE}/hackers/report_intents", headers, body)
+
+
+def _h1_upload_attachments(
+    headers: dict, intent_id: str, files: list[tuple[str, bytes, str]],
+) -> dict:
+    """POST /v1/hackers/report_intents/{id}/attachments (multipart, files[])."""
+    return _post_multipart(
+        f"{H1_BASE}/hackers/report_intents/{quote(intent_id)}/attachments",
+        headers,
+        files,
+    )
+
+
+def _h1_submit_intent(headers: dict, intent_id: str) -> dict:
+    """POST /v1/hackers/report_intents/{id}/submit — converts intent to report."""
+    return _post_json(
+        f"{H1_BASE}/hackers/report_intents/{quote(intent_id)}/submit",
+        headers,
+        {},
+    )
+
+
+def _h1_result(result: dict, success_message: str) -> SubmissionResult:
+    """Normalize a successful H1 response into a SubmissionResult.
+
+    Handles two shapes: a `report` data object (direct POST), or a
+    `report-intent` data object whose relationships.report.data.id holds
+    the final report id (intent submit response).
+    """
+    if result.get("error"):
+        return SubmissionResult(
+            success=False, status="error",
+            message=f"HackerOne API error {result.get('status')}: {result.get('message', '')}",
+            platform=Platform.HACKERONE,
+        )
+
+    data = result.get("data", {})
+    report_id = ""
+    if data.get("type") == "report":
+        report_id = str(data.get("id", ""))
+    else:
+        rel = data.get("relationships", {}).get("report", {}).get("data", {}) or {}
+        report_id = str(rel.get("id", "")) or str(data.get("id", ""))
+
+    return SubmissionResult(
+        success=True,
+        report_id=report_id,
+        report_url=f"https://hackerone.com/reports/{report_id}" if report_id else None,
+        status="submitted",
+        message=success_message,
+        platform=Platform.HACKERONE,
+    )
+
+
+def _submit_h1_direct(
+    report: ReportSubmission, team_handle: str, headers: dict, weakness_id: int,
+) -> SubmissionResult:
+    """No-attachment path: POST /v1/hackers/reports directly."""
+    body = {
+        "data": {
+            "type": "report",
+            "attributes": {
+                "team_handle": team_handle,
+                "title": report.title,
+                "vulnerability_information": format_h1_report_body(report),
+                "severity_rating": SEVERITY_TO_H1.get(report.severity, "medium"),
+                "impact": report.impact,
+            },
+            "relationships": {
+                "weakness": {"data": {"type": "weakness", "id": weakness_id}},
+            },
+        }
+    }
+    result = _post_json(f"{H1_BASE}/hackers/reports", headers, body)
+    return _h1_result(result, "Report submitted successfully to HackerOne")
+
+
+def _submit_h1_via_intent(
+    report: ReportSubmission,
+    team_handle: str,
+    headers: dict,
+    weakness_id: int,
+    attachment_paths: list[str],
+) -> SubmissionResult:
+    """Attachment path: create intent -> upload files -> submit intent."""
+    intent_resp = _h1_create_intent(headers, team_handle, report, weakness_id)
+    if intent_resp.get("error"):
+        return SubmissionResult(
+            success=False, status="error",
+            message=(
+                f"HackerOne report_intent creation failed "
+                f"(status {intent_resp.get('status')}): {intent_resp.get('message', '')}"
+            ),
+            platform=Platform.HACKERONE,
+        )
+
+    intent_id = str(intent_resp.get("data", {}).get("id", ""))
+    if not intent_id:
+        return SubmissionResult(
+            success=False, status="error",
+            message=f"HackerOne report_intent response missing data.id: {intent_resp}",
+            platform=Platform.HACKERONE,
+        )
+
+    files, missing = _read_attachments(attachment_paths)
+    warnings: list[str] = []
+    if missing:
+        warnings.append(f"Skipped missing attachment paths: {', '.join(missing)}")
+
+    if files:
+        upload_resp = _h1_upload_attachments(headers, intent_id, files)
+        if upload_resp.get("error"):
+            warnings.append(
+                f"Attachment upload failed "
+                f"(status {upload_resp.get('status')}): "
+                f"{upload_resp.get('message', '')}. "
+                f"Intent {intent_id} will be submitted without these files."
+            )
+
+    submit_resp = _h1_submit_intent(headers, intent_id)
+    if submit_resp.get("error"):
+        return SubmissionResult(
+            success=False, status="error",
+            report_id=intent_id,
+            message=(
+                f"HackerOne intent {intent_id} created but submit failed "
+                f"(status {submit_resp.get('status')}): {submit_resp.get('message', '')}. "
+                f"Recover the draft from your HackerOne dashboard."
+            ),
+            platform=Platform.HACKERONE,
+        )
+
+    final = _h1_result(submit_resp, "Report submitted to HackerOne via report_intent")
+    if warnings:
+        final.message = final.message + "\n\nWarnings:\n" + "\n".join(f"- {w}" for w in warnings)
+    return final
+
 
 def submit_hackerone(
     report: ReportSubmission,
@@ -39,59 +277,20 @@ def submit_hackerone(
     username: str,
     token: str,
 ) -> SubmissionResult:
-    """Submit a report to HackerOne via their API.
+    """Submit a report to HackerOne via their hacker API.
 
-    POST https://api.hackerone.com/v1/hackers/reports
+    With attachments, uses the documented `report_intent` flow:
+    POST /v1/hackers/report_intents -> POST attachments -> POST submit.
+    Without attachments, uses the simpler direct POST /v1/hackers/reports.
     """
-    creds = b64encode(f"{username}:{token}".encode()).decode()
+    headers = _h1_auth_header(username, token)
+    weakness_id = int(H1_WEAKNESS_MAP.get(report.vulnerability_type, "18"))
 
-    # Map vulnerability type to H1 weakness ID
-    weakness_id = H1_WEAKNESS_MAP.get(report.vulnerability_type, "18")  # Default: Info Disclosure
-
-    body = {
-        "data": {
-            "type": "report",
-            "attributes": {
-                "team_handle": program_handle,
-                "title": report.title,
-                "vulnerability_information": format_h1_report_body(report),
-                "severity_rating": SEVERITY_TO_H1.get(report.severity, "medium"),
-                "impact": report.impact,
-            },
-            "relationships": {
-                "weakness": {
-                    "data": {
-                        "type": "weakness",
-                        "id": int(weakness_id),
-                    }
-                },
-            },
-        }
-    }
-
-    result = _post_json(
-        "https://api.hackerone.com/v1/hackers/reports",
-        {"Authorization": f"Basic {creds}", "Accept": "application/json"},
-        body,
-    )
-
-    if result.get("error"):
-        return SubmissionResult(
-            success=False,
-            status="error",
-            message=f"HackerOne API error {result.get('status')}: {result.get('message', '')}",
-            platform=Platform.HACKERONE,
-        )
-
-    report_data = result.get("data", {})
-    report_id = report_data.get("id", "")
-    return SubmissionResult(
-        success=True,
-        report_id=report_id,
-        report_url=f"https://hackerone.com/reports/{report_id}",
-        status="submitted",
-        message="Report submitted successfully to HackerOne",
-        platform=Platform.HACKERONE,
+    attachment_paths = list(report.poc_files) + list(report.evidence_files)
+    if not attachment_paths:
+        return _submit_h1_direct(report, program_handle, headers, weakness_id)
+    return _submit_h1_via_intent(
+        report, program_handle, headers, weakness_id, attachment_paths,
     )
 
 

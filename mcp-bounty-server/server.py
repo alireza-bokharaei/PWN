@@ -623,6 +623,8 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                 asset=arguments.get("asset", ""),
                 cvss_vector=arguments.get("cvss_vector", ""),
                 remediation=arguments.get("remediation", ""),
+                poc_files=list(arguments.get("poc_files") or []),
+                evidence_files=list(arguments.get("evidence_files") or []),
             )
             draft_path = save_draft(report, platform_id, program)
             return [TextContent(type="text", text=(
@@ -655,6 +657,8 @@ async def call_tool(name: str, arguments: dict) -> list[TextContent]:
                 asset=arguments.get("asset", ""),
                 cvss_vector=arguments.get("cvss_vector", ""),
                 remediation=arguments.get("remediation", ""),
+                poc_files=list(arguments.get("poc_files") or []),
+                evidence_files=list(arguments.get("evidence_files") or []),
             )
 
             # Build platform-specific kwargs
