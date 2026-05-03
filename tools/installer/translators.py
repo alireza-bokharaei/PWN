@@ -6,10 +6,39 @@ output = the rendered text we'll write to disk. No I/O here.
 """
 from __future__ import annotations
 
+import enum
 import re
+from pathlib import Path
 from typing import Iterable
 
 from .sources import Agent, Command, Rule
+
+
+# ---------------------------------------------------------------------------
+# Path / prose preprocessing — applied to every translator's body so the
+# same .claude/ source can target Codex/Gemini/Cursor/etc. without manual
+# edits per provider.
+# ---------------------------------------------------------------------------
+
+class PathMode(enum.Enum):
+    """How to rewrite $CLAUDE_PROJECT_DIR references in agent/command bodies.
+
+    RENDER             — rewrite to ".." (relative to providers/<id>/).
+    INSTALL_PROJECT    — rewrite to absolute path of cloned pentest-agents repo.
+    INSTALL_GLOBAL     — same as INSTALL_PROJECT (the source repo is the anchor).
+    """
+    RENDER = "render"
+    INSTALL_PROJECT = "install_project"
+    INSTALL_GLOBAL = "install_global"
+
+
+def rewrite_paths(text: str, mode: PathMode, repo_root: Path) -> str:
+    """Replace $CLAUDE_PROJECT_DIR references with the right anchor for the mode."""
+    if mode is PathMode.RENDER:
+        replacement = ".."
+    else:
+        replacement = str(repo_root)
+    return text.replace("$CLAUDE_PROJECT_DIR", replacement)
 
 
 # ---------------------------------------------------------------------------
