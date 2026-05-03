@@ -82,3 +82,37 @@ def test_preprocess_body_combines_strip_and_rewrite():
     assert "$CLAUDE_PROJECT_DIR" not in out
     assert "../tools/brain.py" in out
     assert "the subagent dispatch tool" in out
+
+
+# ---------------------------------------------------------------------------
+# Agent.effort field
+# ---------------------------------------------------------------------------
+
+from tools.installer import sources as sources_mod
+
+
+def test_load_agent_reads_effort_from_frontmatter(tmp_path: Path):
+    md = tmp_path / "x.md"
+    md.write_text(
+        "---\n"
+        "name: x\n"
+        "description: x\n"
+        "effort: low\n"
+        "---\n"
+        "body\n"
+    )
+    agent = sources_mod._load_agent(md)
+    assert agent.effort == "low"
+
+
+def test_load_agent_omits_effort_when_absent(tmp_path: Path):
+    md = tmp_path / "x.md"
+    md.write_text(
+        "---\n"
+        "name: x\n"
+        "description: x\n"
+        "---\n"
+        "body\n"
+    )
+    agent = sources_mod._load_agent(md)
+    assert agent.effort is None

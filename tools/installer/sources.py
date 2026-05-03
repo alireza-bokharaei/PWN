@@ -28,6 +28,7 @@ class Agent:
     color: str | None = None
     max_turns: int | None = None
     memory: str | None = None
+    effort: str | None = None  # low | medium | high — maps to model_reasoning_effort on Codex
     raw_frontmatter: dict = field(default_factory=dict)
     source_path: Path | None = None
 
@@ -167,6 +168,7 @@ def _load_agent(path: Path) -> Agent:
         color=fm.get("color"),
         max_turns=fm.get("maxTurns") or fm.get("max_turns"),
         memory=fm.get("memory"),
+        effort=fm.get("effort"),
         raw_frontmatter=fm,
         source_path=path,
     )
