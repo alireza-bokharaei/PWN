@@ -167,22 +167,27 @@ def render_agent_for_claude(agent: Agent) -> str:
     return _render_yaml_frontmatter(pairs) + agent.body
 
 
-def render_agent_for_codex(agent: Agent) -> str:
+def render_agent_for_codex(
+    agent: Agent, mode: PathMode, repo_root: Path,
+) -> str:
     """Codex TOML schema per https://developers.openai.com/codex/subagents .
 
     Required: name, description, developer_instructions.
-    Optional we map: model.
-    Codex-safe name: lowercase alphanumeric + underscore (no hyphens in the
-    `name` field). Filename stays with hyphens for consistency with source.
+    Optional we map: model_reasoning_effort (from `effort:` frontmatter).
+    `model` is omitted unconditionally so Codex uses its default — Claude
+    model IDs ("inherit", "claude-opus-4-6", "haiku", etc.) don't translate.
+    Body is run through preprocess_body (strip Claude prose + rewrite paths).
+    Codex-safe name: lowercase alphanumeric + underscore.
     """
     safe_name = agent.name.replace("-", "_")
+    body = preprocess_body(agent.body.strip(), mode, repo_root)
     parts = [
         f"name = {_toml_string(safe_name)}",
         f"description = {_toml_string(agent.description or agent.name)}",
-        f"developer_instructions = {_toml_string(agent.body.strip())}",
+        f"developer_instructions = {_toml_string(body)}",
     ]
-    if agent.model and agent.model.lower() not in ("sonnet", "opus", "haiku"):
-        parts.append(f"model = {_toml_string(agent.model)}")
+    if agent.effort in ("low", "medium", "high"):
+        parts.append(f"model_reasoning_effort = {_toml_string(agent.effort)}")
     return "\n".join(parts) + "\n"
 
 

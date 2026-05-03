@@ -116,3 +116,73 @@ def test_load_agent_omits_effort_when_absent(tmp_path: Path):
     )
     agent = sources_mod._load_agent(md)
     assert agent.effort is None
+
+
+# ---------------------------------------------------------------------------
+# render_agent_for_codex
+# ---------------------------------------------------------------------------
+
+from tools.installer.sources import Agent
+from tools.installer.translators import render_agent_for_codex
+
+
+def test_render_agent_for_codex_omits_model():
+    agent = Agent(
+        name="recon",
+        description="Recon agent.",
+        body="Do recon.",
+        model="inherit",
+    )
+    out = render_agent_for_codex(agent, PathMode.RENDER, repo_root=Path("/r"))
+    assert "model = " not in out
+
+
+def test_render_agent_for_codex_omits_claude_model_id():
+    agent = Agent(
+        name="x",
+        description="x",
+        body="x",
+        model="claude-opus-4-6",
+    )
+    out = render_agent_for_codex(agent, PathMode.RENDER, repo_root=Path("/r"))
+    assert "claude-opus-4-6" not in out
+    assert "model = " not in out
+
+
+def test_render_agent_for_codex_strips_claude_prose():
+    agent = Agent(
+        name="orchestrator",
+        description="Orchestrator.",
+        body="Use the Agent tool to dispatch subagents.",
+    )
+    out = render_agent_for_codex(agent, PathMode.RENDER, repo_root=Path("/r"))
+    assert "the Agent tool" not in out
+
+
+def test_render_agent_for_codex_rewrites_paths():
+    agent = Agent(
+        name="hunter",
+        description="Hunter.",
+        body="Run $CLAUDE_PROJECT_DIR/tools/brain.py",
+    )
+    out = render_agent_for_codex(agent, PathMode.RENDER, repo_root=Path("/r"))
+    assert "$CLAUDE_PROJECT_DIR" not in out
+    assert "../tools/brain.py" in out
+
+
+def test_render_agent_for_codex_includes_effort_field():
+    agent = Agent(name="recon", description="Recon.", body="x", effort="low")
+    out = render_agent_for_codex(agent, PathMode.RENDER, repo_root=Path("/r"))
+    assert 'model_reasoning_effort = "low"' in out
+
+
+def test_render_agent_for_codex_omits_effort_when_absent():
+    agent = Agent(name="x", description="x", body="x")
+    out = render_agent_for_codex(agent, PathMode.RENDER, repo_root=Path("/r"))
+    assert "model_reasoning_effort" not in out
+
+
+def test_render_agent_for_codex_safe_name_replaces_hyphens():
+    agent = Agent(name="chain-builder", description="x", body="x")
+    out = render_agent_for_codex(agent, PathMode.RENDER, repo_root=Path("/r"))
+    assert 'name = "chain_builder"' in out
