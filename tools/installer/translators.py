@@ -41,6 +41,46 @@ def rewrite_paths(text: str, mode: PathMode, repo_root: Path) -> str:
     return text.replace("$CLAUDE_PROJECT_DIR", replacement)
 
 
+# (Pattern, replacement) — applied in order. Plain-string substitution.
+# Order matters: longer / more-specific patterns first so we don't leave
+# fragments behind.
+_CLAUDE_SUBSTITUTIONS: list[tuple[str, str]] = [
+    # Tool-name swaps (run BEFORE brand swap so "the Agent tool" doesn't
+    # become "the AI coding tool tool" via partial matches).
+    ("the Agent tool", "the subagent dispatch tool"),
+    ("the Task tool", "the subagent dispatch tool"),
+    # Brand swaps.
+    ("Claude Code", "the AI coding tool"),
+    ("Claude Sonnet 4.5", "the model"),
+    ("Claude Sonnet 4.6", "the model"),
+    ("Claude Sonnet", "the model"),
+    ("Claude Opus 4.6", "the model"),
+    ("Claude Opus 4.7", "the model"),
+    ("Claude Opus", "the model"),
+    ("Claude Haiku", "the model"),
+    ("Opus 4.7", "the model"),
+    ("Opus 4.6", "the model"),
+    ("Sonnet 4.6", "the model"),
+    ("Sonnet 4.5", "the model"),
+    # Inherited-model directives — these are Claude-specific dispatch
+    # instructions that don't apply to other tools.
+    ('`model: "inherit"`', ""),
+    ('model: "inherit"', ""),
+]
+
+
+def strip_claude_prose(text: str) -> str:
+    """Remove or rewrite Claude-specific phrasing from agent/command bodies.
+
+    Idempotent: running twice produces the same output as running once.
+    Plain-string substitution; order is significant (see table above).
+    """
+    out = text
+    for pat, repl in _CLAUDE_SUBSTITUTIONS:
+        out = out.replace(pat, repl)
+    return out
+
+
 # ---------------------------------------------------------------------------
 # YAML emission (stdlib-only — matches the subset our parser accepts)
 # ---------------------------------------------------------------------------

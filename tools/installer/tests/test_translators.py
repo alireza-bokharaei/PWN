@@ -30,3 +30,36 @@ def test_rewrite_paths_no_op_when_no_placeholder():
     body = "Plain text with no placeholder."
     out = rewrite_paths(body, PathMode.RENDER, repo_root=Path("/repo"))
     assert out == body
+
+
+# ---------------------------------------------------------------------------
+# strip_claude_prose
+# ---------------------------------------------------------------------------
+
+from tools.installer.translators import strip_claude_prose
+
+
+def test_strip_claude_prose_removes_claude_code_brand():
+    body = "Use Claude Code to dispatch this agent."
+    assert "Claude Code" not in strip_claude_prose(body)
+
+
+def test_strip_claude_prose_removes_tool_names():
+    body = "Dispatch via the Agent tool. Or use the Task tool."
+    out = strip_claude_prose(body)
+    assert "the Agent tool" not in out
+    assert "the Task tool" not in out
+    assert "the subagent dispatch tool" in out
+
+
+def test_strip_claude_prose_removes_model_inherit_directive():
+    body = 'ALL agents MUST use `model: "inherit"` in the dispatch.'
+    out = strip_claude_prose(body)
+    assert 'model: "inherit"' not in out
+
+
+def test_strip_claude_prose_is_idempotent():
+    body = "Claude Code uses the Agent tool."
+    once = strip_claude_prose(body)
+    twice = strip_claude_prose(once)
+    assert once == twice
