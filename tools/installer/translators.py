@@ -81,6 +81,15 @@ def strip_claude_prose(text: str) -> str:
     return out
 
 
+def preprocess_body(text: str, mode: PathMode, repo_root: Path) -> str:
+    """Apply all per-translator preprocessing in one place.
+
+    Order matters: strip prose first (so the model-inherit directive is
+    removed before any path rewriting), then rewrite paths.
+    """
+    return rewrite_paths(strip_claude_prose(text), mode, repo_root)
+
+
 # ---------------------------------------------------------------------------
 # YAML emission (stdlib-only — matches the subset our parser accepts)
 # ---------------------------------------------------------------------------

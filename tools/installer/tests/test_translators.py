@@ -63,3 +63,22 @@ def test_strip_claude_prose_is_idempotent():
     once = strip_claude_prose(body)
     twice = strip_claude_prose(once)
     assert once == twice
+
+
+# ---------------------------------------------------------------------------
+# preprocess_body (combo)
+# ---------------------------------------------------------------------------
+
+from tools.installer.translators import preprocess_body
+
+
+def test_preprocess_body_combines_strip_and_rewrite():
+    body = (
+        "Use the Agent tool to dispatch.\n"
+        "Run: $CLAUDE_PROJECT_DIR/tools/brain.py"
+    )
+    out = preprocess_body(body, PathMode.RENDER, repo_root=Path("/repo"))
+    assert "the Agent tool" not in out
+    assert "$CLAUDE_PROJECT_DIR" not in out
+    assert "../tools/brain.py" in out
+    assert "the subagent dispatch tool" in out
