@@ -48,3 +48,4 @@ Screenshot*.png
 # Local-only files not meant for the repo
 uv.lock
 docs/superpowers/plans/
+docs/superpowers/specs/
