@@ -100,6 +100,8 @@ class CodexCli(Target):
         text = translators.rules_digest(
             ctx.sources.rules,
             heading=translators.SHARED_AGENTS_MD_HEADING,
+            mode=self._mode_for_install(ctx),
+            repo_root=ctx.sources.repo_root,
             max_chars=30_000,
         )
         self._write_text(self._agents_md_dest(ctx), text, ctx, result)

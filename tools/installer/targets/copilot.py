@@ -92,6 +92,8 @@ class VsCodeCopilot(Target):
         text = translators.rules_digest(
             ctx.sources.rules,
             heading="# pentest-agents — repository instructions\n",
+            mode=self._mode_for_install(ctx),
+            repo_root=ctx.sources.repo_root,
         )
         self._write_text(dest, text, ctx, result)
 

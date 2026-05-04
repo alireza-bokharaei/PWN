@@ -68,6 +68,8 @@ class Windsurf(Target):
         text = translators.rules_digest(
             ctx.sources.rules,
             heading=translators.SHARED_AGENTS_MD_HEADING,
+            mode=self._mode_for_install(ctx),
+            repo_root=ctx.sources.repo_root,
             max_chars=30_000,
         )
         self._write_text(dest, text, ctx, result)
@@ -117,6 +119,8 @@ class Windsurf(Target):
         text = translators.rules_digest(
             ctx.sources.rules,
             heading="# pentest-agents — Windsurf global rules\n",
+            mode=self._mode_for_install(ctx),
+            repo_root=ctx.sources.repo_root,
             max_chars=MAX_GLOBAL_RULE_CHARS,
         )
         self._write_text(dest, text, ctx, result)
@@ -148,11 +152,12 @@ class Windsurf(Target):
                 translators.render_skill_from_agent(agent, mode, repo_root),
                 ctx, result,
             )
-        # Native repo skills pass through.
+        # Native repo skills pass through (with body preprocessing).
         for skill in ctx.sources.skills:
             root = skills_dir / f"pentest-agents-{translators.slug(skill.name)}"
             source = (skill.source_dir or Path()) / "SKILL.md"
-            body = source.read_text(encoding="utf-8") if source.exists() else skill.body
+            raw = source.read_text(encoding="utf-8") if source.exists() else skill.body
+            body = translators.preprocess_body(raw, mode, repo_root)
             self._write_text(root / "SKILL.md", body, ctx, result)
             for rel, data in skill.supporting_files.items():
                 self._write_bytes(root / rel, data, ctx, result)

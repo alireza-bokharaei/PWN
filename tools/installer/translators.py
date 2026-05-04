@@ -362,13 +362,24 @@ when multiple targets all own the same file.
 """
 
 
-def rules_digest(rules: list[Rule], heading: str, max_chars: int | None = None) -> str:
+def rules_digest(
+    rules: list[Rule], heading: str,
+    mode: PathMode = PathMode.RENDER,
+    repo_root: Path | None = None,
+    max_chars: int | None = None,
+) -> str:
     """Flatten rules into a single Markdown doc (for CLAUDE.md, AGENTS.md,
-    GEMINI.md, copilot-instructions.md, etc.)."""
+    GEMINI.md, copilot-instructions.md, etc.).
+
+    Each rule body is preprocessed (strip Claude prose, rewrite paths) so
+    the resulting digest works in non-Claude environments.
+    """
+    if repo_root is None:
+        repo_root = Path("/")  # never used in render mode; safe default
     parts = [heading.rstrip() + "\n"]
     for rule in rules:
         parts.append(f"\n## {rule.name}\n\n")
-        body = rule.body
+        body = preprocess_body(rule.body, mode, repo_root)
         if max_chars is not None and sum(len(p) for p in parts) + len(body) > max_chars:
             remaining = max_chars - sum(len(p) for p in parts)
             if remaining <= 0:
