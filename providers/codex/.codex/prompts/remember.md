@@ -1,0 +1,26 @@
+---
+description: Log a finding or pattern to persistent brain memory. Auto-fills from session context. Usage: /remember
+---
+
+Save current finding/pattern to brain memory.
+
+## Flow
+1. Read current session context — what target, endpoint, vuln class
+2. Ask user to confirm or edit:
+   - Target: (auto-detected)
+   - Endpoint: (from session)
+   - Vuln class: (from session)
+   - Result: confirmed / rejected / partial
+   - Severity: critical / high / medium / low
+   - Bounty: $___
+   - Notes: ___
+3. Write to brain:
+   - If confirmed: `uv run python3 ../tools/brain.py record <target> confirmed "<description>" "<details>"`
+   - If rejected: `uv run python3 ../tools/brain.py record <target> exhausted "<what failed>" "<why>"`
+4. Sync to global brain: `uv run python3 ../tools/global_brain.py learn technique "<pattern>"`
+5. Track response if submitted: `uv run python3 ../tools/response_tracker.py log <id> <status>`
+
+## Why This Matters
+- /resume shows which endpoints you've tested and which remain
+- Cross-target learning: patterns from target A inform hunting on target B
+- Global brain accumulates technique knowledge across all engagements

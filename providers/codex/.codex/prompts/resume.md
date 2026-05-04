@@ -1,0 +1,38 @@
+---
+description: Resume a previous hunt. Shows hunt history, untested endpoints, memory-informed suggestions. Usage: /resume target.com
+---
+
+Resume hunt on: $ARGUMENTS
+
+## What This Does
+1. Read brain for target: `uv run python3 ../tools/brain.py brief $ARGUMENTS`
+2. Read brain exhausted: `uv run python3 ../tools/brain.py exhausted $ARGUMENTS`
+3. Read recon data from recon/ directory
+4. Show what's been tested vs what remains
+5. Suggest next techniques based on brain patterns
+
+## Output
+```
+RESUME: target.com
+═══════════════════
+
+Brain Status:
+  Confirmed findings: N
+  Exhausted techniques: N
+  Effective techniques: N
+
+Untested Surface:
+  1. /api/v2/users/{id}/export — not tested
+  2. /api/v2/users/{id}/share — not tested
+  ...
+
+Suggestions:
+  - Tech stack [X] matches pattern where IDOR was found before
+  - Sibling endpoints of confirmed finding not yet tested
+
+Actions:
+  [h] /hunt target.com — resume hunting
+  [s] /surface target.com — re-rank attack surface
+  [r] /recon target.com — re-run recon (surface may have changed)
+  [m] /monitor check — check for target changes since last session
+```
