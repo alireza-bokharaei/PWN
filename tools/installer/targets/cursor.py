@@ -61,18 +61,32 @@ class Cursor(Target):
             self._install_mcp(ctx, result, base / "mcp.json")
         return result
 
+    @staticmethod
+    def _mode_for_install(ctx: InstallContext) -> "translators.PathMode":
+        if ctx.render_root is not None:
+            return translators.PathMode.RENDER
+        return (
+            translators.PathMode.INSTALL_GLOBAL if ctx.scope is Scope.GLOBAL
+            else translators.PathMode.INSTALL_PROJECT
+        )
+
     # ---------------------------------------------------------------
     def _install_project_rules(self, ctx, result, base: Path) -> None:
         rules_dir = base / "rules"
+        mode = self._mode_for_install(ctx)
+        repo_root = ctx.sources.repo_root
         for rule in ctx.sources.rules:
             dest = rules_dir / f"pentest-agents-{translators.slug(rule.name)}.mdc"
             text = translators.render_cursor_rule(
-                rule, always_apply=(rule.name in ("hunting", "never-submit"))
+                rule, mode, repo_root,
+                always_apply=(rule.name in ("hunting", "never-submit")),
             )
             self._write_text(dest, text, ctx, result)
 
     def _install_skills(self, ctx, result, base: Path) -> None:
         skills_dir = base / "skills"
+        mode = self._mode_for_install(ctx)
+        repo_root = ctx.sources.repo_root
         # Native skills shipped by the repo.
         for skill in ctx.sources.skills:
             root = skills_dir / f"pentest-agents-{translators.slug(skill.name)}"
@@ -86,16 +100,17 @@ class Cursor(Target):
             root = skills_dir / f"agent-{translators.slug(agent.name)}"
             self._write_text(
                 root / "SKILL.md",
-                translators.render_skill_from_agent(agent),
+                translators.render_skill_from_agent(agent, mode, repo_root),
                 ctx, result,
             )
         # Commands also degrade to skills (Cursor is steering that way).
         for cmd in ctx.sources.commands:
             root = skills_dir / f"cmd-{translators.slug(cmd.name)}"
+            cmd_body = translators.preprocess_body(cmd.body, mode, repo_root)
             text = (
                 f"---\nname: {cmd.name}\ndescription: "
                 f"{translators._yaml_scalar(cmd.description or cmd.name)}\n---\n\n"
-                f"{cmd.body}"
+                f"{cmd_body}"
             )
             self._write_text(root / "SKILL.md", text, ctx, result)
 

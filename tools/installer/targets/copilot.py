@@ -61,6 +61,15 @@ class VsCodeCopilot(Target):
             )
         return result
 
+    @staticmethod
+    def _mode_for_install(ctx: InstallContext) -> "translators.PathMode":
+        if ctx.render_root is not None:
+            return translators.PathMode.RENDER
+        return (
+            translators.PathMode.INSTALL_GLOBAL if ctx.scope is Scope.GLOBAL
+            else translators.PathMode.INSTALL_PROJECT
+        )
+
     # ---------------------------------------------------------------
     def _install_repo_instructions(self, ctx, result) -> None:
         # The always-on one:
@@ -73,22 +82,41 @@ class VsCodeCopilot(Target):
 
         # Per-rule path-scoped instructions (`**` applies everywhere).
         ins_dir = ctx.project_root / ".github" / "instructions"
+        mode = self._mode_for_install(ctx)
+        repo_root = ctx.sources.repo_root
         for rule in ctx.sources.rules:
             dest = ins_dir / f"pentest-agents-{translators.slug(rule.name)}.instructions.md"
-            self._write_text(dest, translators.render_copilot_instruction(rule), ctx, result)
+            self._write_text(
+                dest,
+                translators.render_copilot_instruction(rule, mode, repo_root),
+                ctx, result,
+            )
 
     def _install_prompts(self, ctx, result) -> None:
         prompts_dir = ctx.project_root / ".github" / "prompts"
+        mode = self._mode_for_install(ctx)
+        repo_root = ctx.sources.repo_root
         for cmd in ctx.sources.commands:
             dest = prompts_dir / f"{cmd.name}.prompt.md"
-            self._write_text(dest, translators.render_copilot_prompt(cmd), ctx, result)
+            self._write_text(
+                dest,
+                translators.render_copilot_prompt(cmd, mode, repo_root),
+                ctx, result,
+            )
 
     def _install_custom_agents(self, ctx, result) -> None:
         agents_dir = ctx.project_root / ".github" / "agents"
+        mode = self._mode_for_install(ctx)
+        repo_root = ctx.sources.repo_root
+        all_agent_names = [a.name for a in ctx.sources.agents]
         for agent in ctx.sources.agents:
             dest = agents_dir / f"{agent.name}.agent.md"
             self._write_text(
-                dest, translators.render_agent_for_copilot(agent), ctx, result
+                dest,
+                translators.render_agent_for_copilot(
+                    agent, mode, repo_root, all_agent_names,
+                ),
+                ctx, result,
             )
 
     def _install_mcp(self, ctx, result, dest: Path) -> None:

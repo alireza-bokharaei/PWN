@@ -186,3 +186,37 @@ def test_render_agent_for_codex_safe_name_replaces_hyphens():
     agent = Agent(name="chain-builder", description="x", body="x")
     out = render_agent_for_codex(agent, PathMode.RENDER, repo_root=Path("/r"))
     assert 'name = "chain_builder"' in out
+
+
+# ---------------------------------------------------------------------------
+# render_agent_for_gemini
+# ---------------------------------------------------------------------------
+
+from tools.installer.translators import render_agent_for_gemini
+
+
+def test_render_agent_for_gemini_omits_model():
+    agent = Agent(name="x", description="d", body="b", model="inherit")
+    out = render_agent_for_gemini(agent, PathMode.RENDER, Path("/r"))
+    # model is omitted (inherit is the default)
+    assert "model:" not in out
+
+
+def test_render_agent_for_gemini_emits_tools_wildcard():
+    agent = Agent(name="x", description="d", body="b")
+    out = render_agent_for_gemini(agent, PathMode.RENDER, Path("/r"))
+    # tools: "*" — inherit parent toolset (otherwise empty = no tools)
+    assert 'tools: "*"' in out
+
+
+def test_render_agent_for_gemini_strips_claude_prose():
+    agent = Agent(name="x", description="d", body="Use the Agent tool.")
+    out = render_agent_for_gemini(agent, PathMode.RENDER, Path("/r"))
+    assert "the Agent tool" not in out
+
+
+def test_render_agent_for_gemini_rewrites_paths():
+    agent = Agent(name="x", description="d", body="$CLAUDE_PROJECT_DIR/x")
+    out = render_agent_for_gemini(agent, PathMode.RENDER, Path("/r"))
+    assert "$CLAUDE_PROJECT_DIR" not in out
+    assert "../x" in out

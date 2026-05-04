@@ -51,17 +51,38 @@ class GeminiCli(Target):
         )
         self._write_text(dest, text, ctx, result)
 
+    @staticmethod
+    def _mode_for_install(ctx: InstallContext) -> "translators.PathMode":
+        if ctx.render_root is not None:
+            return translators.PathMode.RENDER
+        return (
+            translators.PathMode.INSTALL_GLOBAL if ctx.scope is Scope.GLOBAL
+            else translators.PathMode.INSTALL_PROJECT
+        )
+
     def _install_agents(self, ctx, result, base: Path) -> None:
         agents_dir = base / "agents"
+        mode = self._mode_for_install(ctx)
+        repo_root = ctx.sources.repo_root
         for agent in ctx.sources.agents:
             dest = agents_dir / f"{agent.name}.md"
-            self._write_text(dest, translators.render_agent_for_gemini(agent), ctx, result)
+            self._write_text(
+                dest,
+                translators.render_agent_for_gemini(agent, mode, repo_root),
+                ctx, result,
+            )
 
     def _install_commands(self, ctx, result, base: Path) -> None:
         commands_dir = base / "commands"
+        mode = self._mode_for_install(ctx)
+        repo_root = ctx.sources.repo_root
         for cmd in ctx.sources.commands:
             dest = commands_dir / f"{cmd.name}.toml"
-            self._write_text(dest, translators.render_gemini_command(cmd), ctx, result)
+            self._write_text(
+                dest,
+                translators.render_gemini_command(cmd, mode, repo_root),
+                ctx, result,
+            )
 
     def _install_mcp(self, ctx, result, base: Path) -> None:
         if not ctx.sources.mcp_servers:

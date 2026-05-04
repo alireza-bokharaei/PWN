@@ -91,7 +91,19 @@ class OpenClaw(Target):
     # ----------------------------------------------------------------------
     # shared writers
     # ----------------------------------------------------------------------
+    @staticmethod
+    def _mode_for_install(ctx: InstallContext) -> "translators.PathMode":
+        from ..scopes import Scope as _S
+        if ctx.render_root is not None:
+            return translators.PathMode.RENDER
+        return (
+            translators.PathMode.INSTALL_GLOBAL if ctx.scope is _S.GLOBAL
+            else translators.PathMode.INSTALL_PROJECT
+        )
+
     def _install_skills(self, ctx, result, skills_dir: Path) -> None:
+        mode = self._mode_for_install(ctx)
+        repo_root = ctx.sources.repo_root
         # 1) Repo-native skills — pass through.
         for skill in ctx.sources.skills:
             root = skills_dir / f"pentest-agents-{translators.slug(skill.name)}"
@@ -107,7 +119,7 @@ class OpenClaw(Target):
             root = skills_dir / f"agent-{translators.slug(agent.name)}"
             self._write_text(
                 root / "SKILL.md",
-                translators.render_skill_from_agent(agent),
+                translators.render_skill_from_agent(agent, mode, repo_root),
                 ctx,
                 result,
             )
@@ -122,7 +134,8 @@ class OpenClaw(Target):
                 ("description", cmd.description or cmd.name),
             ]
             frontmatter = translators._render_yaml_frontmatter(pairs)
-            self._write_text(root / "SKILL.md", frontmatter + cmd.body, ctx, result)
+            cmd_body = translators.preprocess_body(cmd.body, mode, repo_root)
+            self._write_text(root / "SKILL.md", frontmatter + cmd_body, ctx, result)
 
     def _install_agents_md(self, ctx, result, dest: Path) -> None:
         # OpenClaw's AGENTS.md template (docs/reference/templates/AGENTS.md)

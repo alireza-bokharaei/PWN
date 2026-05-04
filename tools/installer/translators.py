@@ -191,39 +191,70 @@ def render_agent_for_codex(
     return "\n".join(parts) + "\n"
 
 
-def render_agent_for_gemini(agent: Agent) -> str:
+def render_agent_for_gemini(
+    agent: Agent, mode: PathMode, repo_root: Path,
+) -> str:
     """Gemini native subagent format — YAML frontmatter + body.
 
-    Schema: name, description, kind, tools[], model, temperature,
-    max_turns, timeout_mins. Tools become an array; we keep only
-    generic names that aren't Claude-specific prefixes.
+    Schema (April 2026): name, description, tools[], mcpServers, model,
+    temperature, maxTurns, maxTime. tools "*" inherits the parent's
+    toolset; an empty list would mean "no tools". Model is omitted —
+    Gemini default is "inherit" which is what we want.
     """
     pairs: list[tuple[str, object]] = [
         ("name", agent.name),
         ("description", agent.description),
+        ("tools", "*"),  # inherit parent's full toolset
     ]
-    if agent.model:
-        pairs.append(("model", _translate_model(agent.model, "gemini")))
     if agent.max_turns:
-        pairs.append(("max_turns", int(agent.max_turns)))
-    return _render_yaml_frontmatter(pairs) + agent.body
+        pairs.append(("maxTurns", int(agent.max_turns)))
+    body = preprocess_body(agent.body, mode, repo_root)
+    return _render_yaml_frontmatter(pairs) + body
 
 
-def render_agent_for_copilot(agent: Agent) -> str:
+# Orchestrators — agents whose body explicitly dispatches other agents.
+# Maintained as a small allowlist; missing names get no `agents:` field.
+_COPILOT_ORCHESTRATORS = frozenset({
+    "chain-builder",
+    "correlator",
+    "recon-ranker",
+})
+
+# Copilot enforces this on .agent.md body length.
+_COPILOT_BODY_MAX = 30_000
+
+
+def render_agent_for_copilot(
+    agent: Agent, mode: PathMode, repo_root: Path,
+    all_agent_names: list[str] | None = None,
+) -> str:
     """VS Code Copilot custom-agent file format (.agent.md).
 
-    Schema: name, description, tools[], model, user-invocable,
-    disable-model-invocation. Tools referenced here are built-in /
-    MCP / extension tools — NOT Claude tool IDs. We strip those.
+    Schema (verified May 2026): name, description, target, tools, agents
+    (subagents), model, mcp, handoffs, hooks. Body capped at 30,000 chars.
+    Orchestrators (chain-builder etc.) get an `agents:` list of siblings
+    so Copilot wires the dispatch graph.
     """
     pairs: list[tuple[str, object]] = [
         ("name", agent.name),
         ("description", agent.description),
+        ("target", "vscode"),
     ]
-    return _render_yaml_frontmatter(pairs) + agent.body
+    if agent.name in _COPILOT_ORCHESTRATORS and all_agent_names:
+        siblings = [n for n in all_agent_names if n != agent.name]
+        if siblings:
+            pairs.append(("agents", siblings))
+    body = preprocess_body(agent.body, mode, repo_root)
+    if len(body) > _COPILOT_BODY_MAX:
+        body = body[:_COPILOT_BODY_MAX - 100].rstrip() + (
+            "\n...[truncated for Copilot 30K cap]\n"
+        )
+    return _render_yaml_frontmatter(pairs) + body
 
 
-def render_skill_from_agent(agent: Agent) -> str:
+def render_skill_from_agent(
+    agent: Agent, mode: PathMode, repo_root: Path,
+) -> str:
     """Degrade an agent into a Skill for targets without native subagents.
 
     Claude's subagents are full autonomous workers with their own tool
@@ -235,11 +266,15 @@ def render_skill_from_agent(agent: Agent) -> str:
         ("name", agent.name),
         ("description", agent.description),
     ]
-    return _render_yaml_frontmatter(pairs) + agent.body
+    body = preprocess_body(agent.body, mode, repo_root)
+    return _render_yaml_frontmatter(pairs) + body
 
 
-def render_cursor_rule(rule: Rule, globs: list[str] | None = None,
-                       always_apply: bool = False) -> str:
+def render_cursor_rule(
+    rule: Rule, mode: PathMode, repo_root: Path,
+    globs: list[str] | None = None,
+    always_apply: bool = False,
+) -> str:
     """Cursor .mdc format — description, globs, alwaysApply frontmatter."""
     pairs: list[tuple[str, object]] = [
         ("description", f"pentest-agents rule: {rule.name}"),
@@ -247,31 +282,39 @@ def render_cursor_rule(rule: Rule, globs: list[str] | None = None,
     if globs:
         pairs.append(("globs", globs))
     pairs.append(("alwaysApply", always_apply))
-    return _render_yaml_frontmatter(pairs) + rule.body
+    return _render_yaml_frontmatter(pairs) + preprocess_body(rule.body, mode, repo_root)
 
 
-def render_windsurf_rule(rule: Rule, trigger: str = "always_on") -> str:
+def render_windsurf_rule(
+    rule: Rule, mode: PathMode, repo_root: Path,
+    trigger: str = "always_on",
+) -> str:
     """Windsurf .windsurf/rules/*.md format.
 
     Each file ≤12K chars. Caller is responsible for chunking if needed.
     """
     pairs: list[tuple[str, object]] = [("trigger", trigger)]
-    return _render_yaml_frontmatter(pairs) + rule.body
+    return _render_yaml_frontmatter(pairs) + preprocess_body(rule.body, mode, repo_root)
 
 
-def render_copilot_instruction(rule: Rule, apply_to: str = "**") -> str:
+def render_copilot_instruction(
+    rule: Rule, mode: PathMode, repo_root: Path,
+    apply_to: str = "**",
+) -> str:
     """VS Code Copilot `.instructions.md` — applyTo glob frontmatter."""
     pairs: list[tuple[str, object]] = [
         ("name", rule.name),
         ("description", f"pentest-agents rule: {rule.name}"),
         ("applyTo", apply_to),
     ]
-    return _render_yaml_frontmatter(pairs) + rule.body
+    return _render_yaml_frontmatter(pairs) + preprocess_body(rule.body, mode, repo_root)
 
 
-def render_gemini_command(cmd: Command) -> str:
+def render_gemini_command(
+    cmd: Command, mode: PathMode, repo_root: Path,
+) -> str:
     """Gemini custom commands are TOML with prompt + description."""
-    prompt = cmd.body.strip()
+    prompt = preprocess_body(cmd.body.strip(), mode, repo_root)
     desc = cmd.description or cmd.name
     return (
         f"description = {_toml_string(desc)}\n"
@@ -279,7 +322,9 @@ def render_gemini_command(cmd: Command) -> str:
     )
 
 
-def render_copilot_prompt(cmd: Command) -> str:
+def render_copilot_prompt(
+    cmd: Command, mode: PathMode, repo_root: Path,
+) -> str:
     """VS Code `.prompt.md` — frontmatter: description, argument-hint."""
     pairs: list[tuple[str, object]] = [
         ("name", cmd.name),
@@ -287,7 +332,7 @@ def render_copilot_prompt(cmd: Command) -> str:
     ]
     if cmd.argument_hint:
         pairs.append(("argument-hint", cmd.argument_hint))
-    return _render_yaml_frontmatter(pairs) + cmd.body
+    return _render_yaml_frontmatter(pairs) + preprocess_body(cmd.body, mode, repo_root)
 
 
 def _translate_model(claude_model: str, target: str) -> str | None:

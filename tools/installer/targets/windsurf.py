@@ -56,14 +56,27 @@ class Windsurf(Target):
         self._install_mcp(ctx, result)
         return result
 
+    @staticmethod
+    def _mode_for_install(ctx: InstallContext) -> "translators.PathMode":
+        if ctx.render_root is not None:
+            return translators.PathMode.RENDER
+        return (
+            translators.PathMode.INSTALL_GLOBAL if ctx.scope is Scope.GLOBAL
+            else translators.PathMode.INSTALL_PROJECT
+        )
+
     # ---------------------------------------------------------------
     def _install_project_rules(self, ctx, result, base: Path) -> None:
         rules_dir = base / "rules"
+        mode = self._mode_for_install(ctx)
+        repo_root = ctx.sources.repo_root
         for rule in ctx.sources.rules:
             body = rule.body
             if len(body) <= MAX_RULE_CHARS:
                 dest = rules_dir / f"pentest-agents-{translators.slug(rule.name)}.md"
-                text = translators.render_windsurf_rule(rule, trigger="always_on")
+                text = translators.render_windsurf_rule(
+                    rule, mode, repo_root, trigger="always_on",
+                )
                 self._write_text(dest, text, ctx, result)
                 continue
             # Chunk
@@ -74,7 +87,9 @@ class Windsurf(Target):
                 sub = Rule(name=f"{rule.name}-{idx}", body=chunk, source_path=rule.source_path)
                 self._write_text(
                     dest,
-                    translators.render_windsurf_rule(sub, trigger="always_on"),
+                    translators.render_windsurf_rule(
+                        sub, mode, repo_root, trigger="always_on",
+                    ),
                     ctx, result,
                 )
             result.warnings.append(
@@ -94,8 +109,10 @@ class Windsurf(Target):
         # Project: .windsurf/workflows/  |  Global: ~/.codeium/windsurf/global_workflows/
         subdir = "workflows" if base.name == ".windsurf" else "global_workflows"
         workflows_dir = base / subdir
+        mode = self._mode_for_install(ctx)
+        repo_root = ctx.sources.repo_root
         for cmd in ctx.sources.commands:
-            body = cmd.body
+            body = translators.preprocess_body(cmd.body, mode, repo_root)
             if len(body) > MAX_RULE_CHARS:
                 body = body[:MAX_RULE_CHARS].rstrip() + "\n\n...[truncated]\n"
             # Workflows don't take frontmatter per current docs — plain MD only.
@@ -105,12 +122,14 @@ class Windsurf(Target):
 
     def _install_skills(self, ctx, result, base: Path) -> None:
         skills_dir = base / "skills"
+        mode = self._mode_for_install(ctx)
+        repo_root = ctx.sources.repo_root
         # Agents become skills (no subagents in Windsurf).
         for agent in ctx.sources.agents:
             root = skills_dir / f"agent-{translators.slug(agent.name)}"
             self._write_text(
                 root / "SKILL.md",
-                translators.render_skill_from_agent(agent),
+                translators.render_skill_from_agent(agent, mode, repo_root),
                 ctx, result,
             )
         # Native repo skills pass through.
