@@ -5,23 +5,23 @@
 <h1 align="center">Pentest Agent Suite for Claude Code</h1>
 
 <p align="center">
-  <em>Autonomous bug-bounty framework for Claude Code and 6 other AI coding tools — 48 agents, 26 commands, 19 CLI tools, 2 MCP servers.</em>
+  <em>Autonomous bug-bounty framework for Claude Code and 6 other AI coding tools — 50 agents, 26 commands, 19 CLI tools, 11 skills, 2 MCP servers.</em>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/Claude-Code-d97757" alt="Claude Code"/>
   <img src="https://img.shields.io/badge/MCP-servers%20%C3%97%202-2ea043" alt="MCP servers"/>
-  <img src="https://img.shields.io/badge/agents-48-8957e5" alt="48 agents"/>
-  <img src="https://img.shields.io/badge/payloads-2047%20lines-f85149" alt="Payloads"/>
+  <img src="https://img.shields.io/badge/agents-50-8957e5" alt="50 agents"/>
+  <img src="https://img.shields.io/badge/payloads-2500%20lines-f85149" alt="Payloads"/>
   <img src="https://img.shields.io/badge/IDEs-7-1f6feb" alt="7 IDE targets"/>
 </p>
 
 ---
 
-**~300 files · 49k+ lines · 48 agents · 26 commands · 19 CLI tools · 6 skills · 2 MCP servers (16 bug-bounty platforms + BYO writeup search) · 2,047 payload lines**
+**~760 files · ~118k lines · 50 agents · 26 commands · 19 CLI tools · 11 skills · 2 MCP servers (16 bug-bounty platforms + BYO writeup search) · 2,500 payload lines**
 
-A complete bug bounty framework. Battle-tested hunting methodology with concrete payloads, 7-Question Gate validation, autonomous hunt loops, A→B exploit chain building, persistent brain with endpoint tracking, optional semantic writeup search (bring your own index), automatic cost tracking via CC hooks, live platform integration, and a cross-IDE installer that emits the native format for Claude Code, Codex, Gemini, Cursor, Windsurf, and VS Code Copilot.
+A complete bug bounty framework. Battle-tested hunting methodology with concrete payloads, 7-Question Gate validation, autonomous hunt loops, A→B exploit chain building, persistent brain with endpoint tracking, optional semantic writeup search (bring your own index), automatic cost tracking via CC hooks, live platform integration, and a cross-IDE installer that emits the native format for Claude Code, Codex, Gemini, Cursor, Windsurf, VS Code Copilot, and OpenClaw.
 
 ## Quick Start
 
@@ -30,7 +30,7 @@ A complete bug bounty framework. Battle-tested hunting methodology with concrete
 export HACKERONE_USERNAME=you HACKERONE_TOKEN=your_token
 uv run python3 tools/scaffold.py hackerone tesla --type web-app
 cd ~/bounties/hackerone-tesla && claude
-/model opus             # Opus 4.6 [1M] — subagents inherit via model: "inherit"
+/model opus             # Opus 4.7 [1M] — subagents inherit via model: "inherit"
 /sync hackerone tesla
 /brain init && /status
 /hunt tesla.com
@@ -70,7 +70,7 @@ project lives.
 | **Claude Code** | native `.claude/agents/*.md` | `.claude/skills/<name>/SKILL.md` | `CLAUDE.md` | `.mcp.json` / `~/.claude.json` | global + project |
 | **OpenAI Codex** | native `.codex/agents/*.toml` | `~/.codex/prompts/*.md` *(user-only — no project-scope prompt loading)* | `AGENTS.md` (≤32 KiB) | `[mcp_servers.*]` in `config.toml` | global + project (prompts always go to `~/.codex/`) |
 | **Google Gemini** | native `.gemini/agents/*.md` | TOML in `.gemini/commands/` | `GEMINI.md` | `mcpServers` in `settings.json` | global + project |
-| **Cursor** | → rules (no native subagents) | → rules | `.cursor/rules/*.mdc` + `AGENTS.md` | `.cursor/mcp.json` | global + project |
+| **Cursor** | → skills `.cursor/skills/agent-*/SKILL.md` (no native subagents) | → skills `.cursor/skills/cmd-*/SKILL.md` | `.cursor/rules/*.mdc` + `AGENTS.md` | `.cursor/mcp.json` | global + project |
 | **Windsurf** | → skills | Workflows | `.windsurf/rules/*.md` (≤12 KiB / file) | `~/.codeium/windsurf/mcp_config.json` | global + project |
 | **VS Code Copilot** | `.github/agents/*.agent.md` (≤30 KiB / agent) | `.github/prompts/*.prompt.md` | `.github/copilot-instructions.md` + `.github/instructions/*` | `.vscode/mcp.json` | project + global-MCP |
 | **OpenClaw** | → skills | → skills | `~/.openclaw/workspace/AGENTS.md` or `<proj>/AGENTS.md` | `mcp.servers` in `~/.openclaw/openclaw.json` | global + project *(MCP is user-level)* |
@@ -220,7 +220,7 @@ Statusline shows live cost from session token data: `$0.57`
 | `/hunt <target> [--vuln-class]` | Active hunting — searches writeup DB for techniques first, then tests with concrete payloads |
 | `/autopilot <target>` | Autonomous loop with --paranoid/--normal/--yolo checkpoints |
 | `/surface <target>` | P1/P2/Kill ranked attack surface |
-| `/chain` | Build A→B→C exploit chains (12 patterns, 6 high-value templates) |
+| `/chain` | Build A→B→C exploit chains via chain-builder agent (9 capability rows + 4 documented deep chains in `rules/chain-table.md`) |
 | `/analyze <target>` | AI analysis: crown jewels, attack paths, blind spots |
 | `/mindmap <target>` | Attack surface tree with brain status |
 | `/sast <repo>` | Source-code vulnerability hunting (entry → flow → gap → exploit pipeline) |
@@ -251,14 +251,14 @@ Statusline shows live cost from session token data: `$0.57`
 | `/correlate` | Chain discovery across findings |
 | `/cost`, `/monitor` | Cost tracking, target change detection |
 
-## Agents (48)
+## Agents (50)
 
-### H1 Weakness Specialists (17)
-xss-hunter (#60/#61/#62), sqli-hunter (#67), csrf-hunter (#57), ssrf-hunter (#75), ssti-hunter (#74), idor-hunter (#55), auth-tester (#27), info-disclosure (#18), open-redirect (#38), rce-hunter (#70), xxe-hunter (#63), file-upload (#39), cors-hunter (#58), subdomain-takeover (#145), business-logic (#28), race-condition (#29), privilege-escalation (#26)
+### H1 Weakness Specialists (19)
+xss-hunter (#60/#61/#62), sqli-hunter (#67), csrf-hunter (#57), ssrf-hunter (#75), ssti-hunter (#74), idor-hunter (#55), auth-tester (#27), info-disclosure (#18), open-redirect (#38), rce-hunter (#70), xxe-hunter (#63), file-upload (#39), cors-hunter (#58), subdomain-takeover (#145), business-logic (#28), race-condition (#29), privilege-escalation (#26), oauth-hunter (#1/#22/#106/#137), llm-ai-hunter (chains under #18/#55/#61/#70/#106)
 
 ### Hunting & Analysis (3)
 - **validator** — 7-Question Gate + never-submit list (PASS/KILL/DOWNGRADE/CHAIN)
-- **chain-builder** — A→B chain table, searches writeup DB for proven chains
+- **chain-builder** — A→B chain walk against the capability table, searches writeup DB for proven chains
 - **recon-ranker** — P1/P2/Kill surface ranking
 
 ### Infrastructure / Recon (10)
@@ -272,6 +272,25 @@ sast-file-ranker, sast-entry-mapper, sast-danger-mapper, sast-flow-tracer, sast-
 
 ### Specialized (1)
 web3-auditor — Solidity grep arsenal, Foundry PoC, DeFi patterns
+
+## Hunting Skills (5 deep methodology skills + 6 reference skills = 11)
+
+The hunt-* skills are vuln-class-specific methodology files distilled from
+public bug-bounty reports. Each has a verified 2024-2026 CVE catalog and
+sub-techniques. The matching specialist agent reads its skill via
+`Read $CLAUDE_PROJECT_DIR/skills/hunt-<class>/SKILL.md` before testing.
+
+| Skill | Lines | Pairs With | Highlights |
+|-------|-------|------------|------------|
+| `skills/hunt-rce/SKILL.md` | 1,135 | rce-hunter | 1,218-report distillation. RSC CVE-2025-55182, runc Leaky Vessels, BentoML pickle, LangChain REPL, Tekton/OpenProject git arg injection, ingress-nginx, container/runtime, ML serving, agentic LLM tool-use, OSS supply chain |
+| `skills/hunt-idor/SKILL.md` | 969 | idor-hunter | 1,117-report distillation. Sam Curry automotive chain, OneUptime CVE-2026-30956, Zitadel V2Beta/Mgmt API, Inforcer tenant enum, Apache Answer UUIDv1 prediction, Indico BOLA, GraphQL field-level pivots, agentic AI cross-tenant |
+| `skills/hunt-xss/SKILL.md` | 948 | xss-hunter | DOMPurify mXSS family, Auth0 nextjs-auth0 returnTo, RSC DoS family, markdown-to-jsx, listmonk admin-ATO, 10 sub-techniques (A-J), Semgrep / ast-grep / ripgrep / CodeQL patterns |
+| `skills/hunt-oauth/SKILL.md` | 770 | oauth-hunter | 365-report distillation. ruby-saml parser differentials, Authentik regex `redirect_uri`, workers-oauth-provider PKCE downgrade, Entra ID actor token, Hono JWT alg confusion, nOAuth, Tekton token exfil, Argo CD project token, tinyauth |
+| `skills/hunt-llm-ai/SKILL.md` | 930 | llm-ai-hunter | OWASP LLM Top 10 v2025 + Agentic AI Top 10. Microsoft 365 Copilot ASCII Smuggling, LangChain GmailToolkit indirect injection (CVE-2025-46059), LangChain PythonREPLTool semantic RCE (CVE-2025-68613), BentoML pickle, Ollama RCE family, Open WebUI SSE injection, MLflow path traversal |
+
+Reference skills (read by methodology-aware agents): `hunting-methodology`,
+`recon-methodology`, `report-writing`, `sast-methodology`,
+`triage-validation`, `vuln-classes`.
 
 ## CLI Tools (19)
 
@@ -304,14 +323,14 @@ read the relevant files at session start.
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `hunting.md` | — | 23 hunting rules (Rule 0 harm check, Rule 8 sibling check, Rule 9 A→B signal, Rule 19 never-submit) |
-| `payloads.md` | 2,047 | XSS / SSRF / SQLi / IDOR / OAuth / upload / race / SSTI / deser / JWT / LFI / prototype pollution / NoSQLi / DeFi |
+| `hunting.md` | 267 | 23 hunting rules (Rule 0 harm check, Rule 8 sibling check, Rule 9 A→B signal, Rule 19 never-submit) |
+| `payloads.md` | 2,500 | XSS / SSRF / SQLi / IDOR / OAuth / upload / race / SSTI / deser / JWT / LFI / prototype pollution / NoSQLi / DeFi |
 | `techniques.md` | 389 | Proven attack techniques extracted from real paid engagements |
 | `waf-bypass-protocol.md` | 166 | WAF bypass iteration ladder for Akamai/Cloudflare/Imperva |
 | `vendor-status.md` | 126 | Patched vendor vectors, framework fingerprints, cooldown tables |
-| `chain-table.md` | — | Capability→next-bug chain table for `/chain` |
-| `never-submit.md` | — | Never-submit list + conditionally-valid-with-chain table |
-| `mistakes.md` | — | Top 10 most common mistakes — every agent reads this at session start |
+| `chain-table.md` | 79 | Capability→next-bug chain table for `/chain` (9 capability rows + 4 documented deep chains) |
+| `never-submit.md` | 42 | Never-submit list + conditionally-valid-with-chain table |
+| `mistakes.md` | 661 | Top 10 most common mistakes — every agent reads this at session start |
 
 ## Key Features
 
