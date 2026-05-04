@@ -57,11 +57,22 @@ class OpenClaw(Target):
     # ----------------------------------------------------------------------
     def install(self, ctx: InstallContext) -> InstallResult:
         result = InstallResult(target=self.id, scope=ctx.scope)
-        if ctx.scope is Scope.GLOBAL:
+        if ctx.render_root is not None:
+            self._install_render(ctx, result)
+        elif ctx.scope is Scope.GLOBAL:
             self._install_global(ctx, result)
         else:
             self._install_project(ctx, result)
         return result
+
+    # ----------------------------------------------------------------------
+    # RENDER — providers/openclaw/{AGENTS.md, .agents/skills/, openclaw.json}
+    # ----------------------------------------------------------------------
+    def _install_render(self, ctx: InstallContext, result: InstallResult) -> None:
+        bundle = ctx.render_root / "providers" / "openclaw"
+        self._install_skills(ctx, result, bundle / ".agents" / "skills")
+        self._install_agents_md(ctx, result, bundle / "AGENTS.md")
+        self._install_mcp(ctx, result, bundle / "openclaw.json")
 
     # ----------------------------------------------------------------------
     # GLOBAL
@@ -152,13 +163,21 @@ class OpenClaw(Target):
     def _install_mcp(self, ctx, result, dest: Path) -> None:
         if not ctx.sources.mcp_servers:
             return
+        in_render = ctx.render_root is not None
+        repo_str = str(ctx.sources.repo_root)
         servers_patch: dict = {}
         for s in ctx.sources.mcp_servers:
+            args = list(s.args)
+            if in_render:
+                args = [
+                    a.replace(repo_str, "..") if isinstance(a, str) else a
+                    for a in args
+                ]
             entry: dict = {}
             if s.is_stdio():
                 entry["command"] = s.command
-                if s.args:
-                    entry["args"] = list(s.args)
+                if args:
+                    entry["args"] = args
                 if s.env:
                     entry["env"] = dict(s.env)
             if s.url:

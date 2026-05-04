@@ -44,11 +44,20 @@ class Cursor(Target):
 
     def install(self, ctx: InstallContext) -> InstallResult:
         result = InstallResult(target=self.id, scope=ctx.scope)
-        if ctx.scope is Scope.PROJECT:
+        if ctx.render_root is not None:
+            # Render: behave like project install but redirect everything
+            # under providers/cursor/.
+            bundle = ctx.render_root / "providers" / "cursor"
+            base = bundle / ".cursor"
+            self._install_project_rules(ctx, result, base)
+            self._install_skills(ctx, result, base)
+            self._install_agents_md_at(ctx, result, bundle / "AGENTS.md")
+            self._install_mcp(ctx, result, base / "mcp.json")
+        elif ctx.scope is Scope.PROJECT:
             base = ctx.project_root / ".cursor"
             self._install_project_rules(ctx, result, base)
             self._install_skills(ctx, result, base)
-            self._install_agents_md(ctx, result)
+            self._install_agents_md_at(ctx, result, ctx.project_root / "AGENTS.md")
             self._install_mcp(ctx, result, base / "mcp.json")
         else:
             base = cursor_home()
@@ -114,8 +123,7 @@ class Cursor(Target):
             )
             self._write_text(root / "SKILL.md", text, ctx, result)
 
-    def _install_agents_md(self, ctx, result) -> None:
-        dest = ctx.project_root / "AGENTS.md"
+    def _install_agents_md_at(self, ctx, result, dest: Path) -> None:
         # Matches the Codex heading exactly so both targets write the same
         # bytes and neither drifts after the other rewrites it.
         text = translators.rules_digest(
@@ -128,14 +136,22 @@ class Cursor(Target):
     def _install_mcp(self, ctx, result, dest: Path) -> None:
         if not ctx.sources.mcp_servers:
             return
+        in_render = ctx.render_root is not None
+        repo_str = str(ctx.sources.repo_root)
         patch = {}
         for s in ctx.sources.mcp_servers:
+            args = list(s.args)
+            if in_render:
+                args = [
+                    a.replace(repo_str, "..") if isinstance(a, str) else a
+                    for a in args
+                ]
             entry: dict = {}
             if s.is_stdio():
                 entry["type"] = "stdio"
                 entry["command"] = s.command
-                if s.args:
-                    entry["args"] = list(s.args)
+                if args:
+                    entry["args"] = args
             if s.url:
                 entry["url"] = s.url
             if s.env:

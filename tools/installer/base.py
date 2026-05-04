@@ -83,6 +83,17 @@ class Target(ABC):
     @abstractmethod
     def install(self, ctx: InstallContext) -> InstallResult: ...
 
+    def render(self, ctx: InstallContext) -> InstallResult:
+        """Render provider output to <ctx.render_root>/providers/<id>/.
+
+        Default implementation calls install() — subclasses with non-trivial
+        install paths (Codex, Copilot, etc.) must override to redirect file
+        destinations into the providers/ tree. ctx.render_root must be set.
+        """
+        if ctx.render_root is None:
+            raise ValueError(f"{self.id}.render() requires ctx.render_root")
+        return self.install(ctx)
+
     # Uninstall is shared — reads manifest, removes files/merges we wrote.
     def uninstall(self, scope: Scope, manifest_path: Path) -> InstallResult:
         result = InstallResult(target=self.id, scope=scope)

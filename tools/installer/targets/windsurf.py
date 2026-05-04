@@ -42,19 +42,35 @@ class Windsurf(Target):
 
     def install(self, ctx: InstallContext) -> InstallResult:
         result = InstallResult(target=self.id, scope=ctx.scope)
-        if ctx.scope is Scope.PROJECT:
+        if ctx.render_root is not None:
+            bundle = ctx.render_root / "providers" / "windsurf"
+            base = bundle / ".windsurf"
+            self._install_project_rules(ctx, result, base)
+            self._install_workflows(ctx, result, base)
+            self._install_skills(ctx, result, base)
+            self._install_agents_md_at(ctx, result, bundle / "AGENTS.md")
+            self._install_mcp(ctx, result, dest=bundle / "mcp_config.json")
+        elif ctx.scope is Scope.PROJECT:
             base = ctx.project_root / ".windsurf"
             self._install_project_rules(ctx, result, base)
             self._install_workflows(ctx, result, base)
             self._install_skills(ctx, result, base)
+            self._install_mcp(ctx, result)
         else:
             base = windsurf_home()
             self._install_global_rules(ctx, result)
             self._install_workflows(ctx, result, base)  # base/global_workflows/
             self._install_skills(ctx, result, base)
-        # MCP lives only at user scope per current docs.
-        self._install_mcp(ctx, result)
+            self._install_mcp(ctx, result)
         return result
+
+    def _install_agents_md_at(self, ctx, result, dest: Path) -> None:
+        text = translators.rules_digest(
+            ctx.sources.rules,
+            heading=translators.SHARED_AGENTS_MD_HEADING,
+            max_chars=30_000,
+        )
+        self._write_text(dest, text, ctx, result)
 
     @staticmethod
     def _mode_for_install(ctx: InstallContext) -> "translators.PathMode":
@@ -141,24 +157,33 @@ class Windsurf(Target):
             for rel, data in skill.supporting_files.items():
                 self._write_bytes(root / rel, data, ctx, result)
 
-    def _install_mcp(self, ctx, result) -> None:
+    def _install_mcp(self, ctx, result, dest: Path | None = None) -> None:
         if not ctx.sources.mcp_servers:
             return
-        dest = windsurf_home() / "mcp_config.json"
+        if dest is None:
+            dest = windsurf_home() / "mcp_config.json"
+        in_render = ctx.render_root is not None
+        repo_str = str(ctx.sources.repo_root)
         patch = {}
         for s in ctx.sources.mcp_servers:
+            args = list(s.args)
+            if in_render:
+                args = [
+                    a.replace(repo_str, "..") if isinstance(a, str) else a
+                    for a in args
+                ]
             entry: dict = {}
             if s.is_stdio():
                 entry["command"] = s.command
-                if s.args:
-                    entry["args"] = list(s.args)
+                if args:
+                    entry["args"] = args
             if s.url:
                 entry["serverUrl"] = s.url
             if s.env:
                 entry["env"] = dict(s.env)
             patch[s.name] = entry
         self._merge_json(dest, patch, "mcpServers", ctx, result)
-        if ctx.scope is Scope.PROJECT:
+        if not in_render and ctx.scope is Scope.PROJECT:
             result.warnings.append(
                 "Windsurf MCP config is user-scope only — wrote "
                 f"{dest} regardless of --scope project"

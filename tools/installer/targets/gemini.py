@@ -31,7 +31,7 @@ class GeminiCli(Target):
 
     def install(self, ctx: InstallContext) -> InstallResult:
         result = InstallResult(target=self.id, scope=ctx.scope)
-        base = gemini_home() if ctx.scope is Scope.GLOBAL else ctx.project_root / ".gemini"
+        base = self._gemini_dir(ctx)
         self._install_gemini_md(ctx, result)
         self._install_agents(ctx, result, base)
         self._install_commands(ctx, result, base)
@@ -39,17 +39,25 @@ class GeminiCli(Target):
         return result
 
     # ---------------------------------------------------------------
+    def _gemini_dir(self, ctx: InstallContext) -> Path:
+        """Where the .gemini/ tree lives."""
+        if ctx.render_root is not None:
+            return ctx.render_root / "providers" / "gemini" / ".gemini"
+        return gemini_home() if ctx.scope is Scope.GLOBAL else ctx.project_root / ".gemini"
+
+    def _gemini_md_dest(self, ctx: InstallContext) -> Path:
+        if ctx.render_root is not None:
+            return ctx.render_root / "providers" / "gemini" / "GEMINI.md"
+        if ctx.scope is Scope.GLOBAL:
+            return gemini_home() / "GEMINI.md"
+        return ctx.project_root / "GEMINI.md"
+
     def _install_gemini_md(self, ctx, result) -> None:
-        dest = (
-            gemini_home() / "GEMINI.md"
-            if ctx.scope is Scope.GLOBAL
-            else ctx.project_root / "GEMINI.md"
-        )
         text = translators.rules_digest(
             ctx.sources.rules,
             heading="# pentest-agents — persistent instructions for Gemini\n",
         )
-        self._write_text(dest, text, ctx, result)
+        self._write_text(self._gemini_md_dest(ctx), text, ctx, result)
 
     @staticmethod
     def _mode_for_install(ctx: InstallContext) -> "translators.PathMode":
@@ -87,14 +95,27 @@ class GeminiCli(Target):
     def _install_mcp(self, ctx, result, base: Path) -> None:
         if not ctx.sources.mcp_servers:
             return
-        settings = base / "settings.json"
+        # Render mode: settings.json sits one dir above .gemini/, in the
+        # bundle root (Gemini reads it from project root or ~/.gemini/).
+        if ctx.render_root is not None:
+            settings = ctx.render_root / "providers" / "gemini" / "settings.json"
+        else:
+            settings = base / "settings.json"
+        in_render = ctx.render_root is not None
+        repo_str = str(ctx.sources.repo_root)
         patch = {}
         for s in ctx.sources.mcp_servers:
+            args = list(s.args)
+            if in_render:
+                args = [
+                    a.replace(repo_str, "..") if isinstance(a, str) else a
+                    for a in args
+                ]
             entry: dict = {}
             if s.is_stdio():
                 entry["command"] = s.command
-                if s.args:
-                    entry["args"] = list(s.args)
+                if args:
+                    entry["args"] = args
             if s.url:
                 # Gemini uses `httpUrl` for streamable HTTP, `url` for SSE.
                 entry["httpUrl" if s.transport == "http" else "url"] = s.url

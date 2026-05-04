@@ -44,19 +44,43 @@ class CodexCli(Target):
 
     def install(self, ctx: InstallContext) -> InstallResult:
         result = InstallResult(target=self.id, scope=ctx.scope)
-        base = codex_home() if ctx.scope is Scope.GLOBAL else ctx.project_root / ".codex"
+        base = self._codex_dir(ctx)
         # AGENTS.md
-        self._install_agents_md(ctx, result, base)
+        self._install_agents_md(ctx, result)
         # Native subagents
         self._install_subagents(ctx, result, base)
         # Custom prompts (Codex calls these "prompts", not "commands").
-        # Codex only loads from ~/.codex/prompts/ regardless of scope, so
-        # we always write to the global path even when --scope project.
-        prompts_base = codex_home()
-        self._install_prompts(ctx, result, prompts_base)
+        # In install mode Codex only loads prompts from ~/.codex/prompts/
+        # regardless of scope; in render mode they go inside the bundle.
+        self._install_prompts(ctx, result, self._prompts_parent_dir(ctx))
         # config.toml with MCP entries
         self._install_config_toml(ctx, result, base)
         return result
+
+    # ---------------------------------------------------------------
+    # Path resolution — single source of truth for where each piece lands.
+    # ---------------------------------------------------------------
+
+    def _codex_dir(self, ctx: InstallContext) -> Path:
+        """Where the .codex/ tree (agents, config.toml) goes."""
+        if ctx.render_root is not None:
+            return ctx.render_root / "providers" / "codex" / ".codex"
+        return codex_home() if ctx.scope is Scope.GLOBAL else ctx.project_root / ".codex"
+
+    def _agents_md_dest(self, ctx: InstallContext) -> Path:
+        """Where AGENTS.md lands."""
+        if ctx.render_root is not None:
+            return ctx.render_root / "providers" / "codex" / "AGENTS.md"
+        if ctx.scope is Scope.GLOBAL:
+            return codex_home() / "AGENTS.md"
+        return ctx.project_root / "AGENTS.md"
+
+    def _prompts_parent_dir(self, ctx: InstallContext) -> Path:
+        """Parent of prompts/ — Codex always reads from ~/.codex/prompts in
+        install mode; render mode mirrors what would be installed there."""
+        if ctx.render_root is not None:
+            return ctx.render_root / "providers" / "codex" / ".codex"
+        return codex_home()
 
     @staticmethod
     def _mode_for_install(ctx: InstallContext) -> "translators.PathMode":
@@ -69,13 +93,7 @@ class CodexCli(Target):
         )
 
     # ---------------------------------------------------------------
-    def _install_agents_md(self, ctx, result, base: Path) -> None:
-        # AGENTS.md lives in $CODEX_HOME (global) or at project root (project).
-        dest = (
-            base / "AGENTS.md"
-            if ctx.scope is Scope.GLOBAL
-            else ctx.project_root / "AGENTS.md"
-        )
+    def _install_agents_md(self, ctx, result) -> None:
         # Codex respects project_doc_max_bytes (default 32 KiB). Keep a margin.
         # The heading is shared with other AGENTS.md-reading targets so that
         # all co-installers write byte-identical content.
@@ -84,7 +102,7 @@ class CodexCli(Target):
             heading=translators.SHARED_AGENTS_MD_HEADING,
             max_chars=30_000,
         )
-        self._write_text(dest, text, ctx, result)
+        self._write_text(self._agents_md_dest(ctx), text, ctx, result)
 
     def _install_subagents(self, ctx, result, base: Path) -> None:
         agents_dir = base / "agents"
@@ -139,14 +157,27 @@ class CodexCli(Target):
         names = [s.name for s in ctx.sources.mcp_servers]
         stripped = _strip_mcp_blocks(existing, names)
 
+        # In render mode the bundle lives at <repo>/providers/codex/.
+        # The MCP server scripts live at <repo>/mcp-*-server/server.py.
+        # Sources.load() absolutizes those paths; rewrite them back to
+        # ".." so the bundle stays portable inside the cloned repo.
+        in_render = ctx.render_root is not None
+        repo_str = str(ctx.sources.repo_root)
+
         # Build our blocks.
         blocks: list[str] = []
         for s in ctx.sources.mcp_servers:
+            args = list(s.args)
+            if in_render:
+                args = [
+                    a.replace(repo_str, "..") if isinstance(a, str) else a
+                    for a in args
+                ]
             lines = [f"[mcp_servers.{s.name}]"]
             if s.is_stdio():
                 lines.append(f'command = "{s.command}"')
-                if s.args:
-                    arr = ", ".join(f'"{a}"' for a in s.args)
+                if args:
+                    arr = ", ".join(f'"{a}"' for a in args)
                     lines.append(f"args = [{arr}]")
             if s.url:
                 lines.append(f'url = "{s.url}"')

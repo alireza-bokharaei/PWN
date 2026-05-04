@@ -42,14 +42,16 @@ class VsCodeCopilot(Target):
 
     def install(self, ctx: InstallContext) -> InstallResult:
         result = InstallResult(target=self.id, scope=ctx.scope)
-        if ctx.scope is Scope.PROJECT:
+        if ctx.render_root is not None:
             self._install_repo_instructions(ctx, result)
             self._install_prompts(ctx, result)
             self._install_custom_agents(ctx, result)
-            self._install_mcp(
-                ctx, result,
-                ctx.project_root / ".vscode" / "mcp.json",
-            )
+            self._install_mcp(ctx, result, self._mcp_dest(ctx))
+        elif ctx.scope is Scope.PROJECT:
+            self._install_repo_instructions(ctx, result)
+            self._install_prompts(ctx, result)
+            self._install_custom_agents(ctx, result)
+            self._install_mcp(ctx, result, self._mcp_dest(ctx))
         else:
             # Only MCP has a documented cross-platform user path.
             self._install_mcp(ctx, result, vscode_user_dir() / "mcp.json")
@@ -60,6 +62,18 @@ class VsCodeCopilot(Target):
                 "to add prompts per user."
             )
         return result
+
+    # ---------------------------------------------------------------
+    def _github_dir(self, ctx: InstallContext) -> Path:
+        """Where the .github/ subtree lives."""
+        if ctx.render_root is not None:
+            return ctx.render_root / "providers" / "copilot" / ".github"
+        return ctx.project_root / ".github"
+
+    def _mcp_dest(self, ctx: InstallContext) -> Path:
+        if ctx.render_root is not None:
+            return ctx.render_root / "providers" / "copilot" / ".vscode" / "mcp.json"
+        return ctx.project_root / ".vscode" / "mcp.json"
 
     @staticmethod
     def _mode_for_install(ctx: InstallContext) -> "translators.PathMode":
@@ -73,7 +87,8 @@ class VsCodeCopilot(Target):
     # ---------------------------------------------------------------
     def _install_repo_instructions(self, ctx, result) -> None:
         # The always-on one:
-        dest = ctx.project_root / ".github" / "copilot-instructions.md"
+        gh = self._github_dir(ctx)
+        dest = gh / "copilot-instructions.md"
         text = translators.rules_digest(
             ctx.sources.rules,
             heading="# pentest-agents — repository instructions\n",
@@ -81,7 +96,7 @@ class VsCodeCopilot(Target):
         self._write_text(dest, text, ctx, result)
 
         # Per-rule path-scoped instructions (`**` applies everywhere).
-        ins_dir = ctx.project_root / ".github" / "instructions"
+        ins_dir = gh / "instructions"
         mode = self._mode_for_install(ctx)
         repo_root = ctx.sources.repo_root
         for rule in ctx.sources.rules:
@@ -93,7 +108,7 @@ class VsCodeCopilot(Target):
             )
 
     def _install_prompts(self, ctx, result) -> None:
-        prompts_dir = ctx.project_root / ".github" / "prompts"
+        prompts_dir = self._github_dir(ctx) / "prompts"
         mode = self._mode_for_install(ctx)
         repo_root = ctx.sources.repo_root
         for cmd in ctx.sources.commands:
@@ -105,7 +120,7 @@ class VsCodeCopilot(Target):
             )
 
     def _install_custom_agents(self, ctx, result) -> None:
-        agents_dir = ctx.project_root / ".github" / "agents"
+        agents_dir = self._github_dir(ctx) / "agents"
         mode = self._mode_for_install(ctx)
         repo_root = ctx.sources.repo_root
         all_agent_names = [a.name for a in ctx.sources.agents]
@@ -122,15 +137,23 @@ class VsCodeCopilot(Target):
     def _install_mcp(self, ctx, result, dest: Path) -> None:
         if not ctx.sources.mcp_servers:
             return
+        in_render = ctx.render_root is not None
+        repo_str = str(ctx.sources.repo_root)
         # VS Code's mcp.json uses a "servers" top-level key, NOT "mcpServers".
         patch = {}
         for s in ctx.sources.mcp_servers:
+            args = list(s.args)
+            if in_render:
+                args = [
+                    a.replace(repo_str, "..") if isinstance(a, str) else a
+                    for a in args
+                ]
             entry: dict = {}
             if s.is_stdio():
                 entry["type"] = "stdio"
                 entry["command"] = s.command
-                if s.args:
-                    entry["args"] = list(s.args)
+                if args:
+                    entry["args"] = args
             if s.url:
                 entry["type"] = s.transport
                 entry["url"] = s.url
