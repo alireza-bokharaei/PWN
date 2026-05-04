@@ -170,11 +170,14 @@ class Target(ABC):
                     (dest, "exists (use --force to overwrite)")
                 )
                 return False
-            # Back up the existing file before overwriting.
-            backup = dest.with_suffix(dest.suffix + ".pa-backup")
-            if not ctx.dry_run:
-                backup.write_bytes(existing)
-            entry.backup_path = str(backup)
+            # Back up the existing file before overwriting — but only in
+            # install mode. Render mode regenerates the providers/ tree
+            # in-place; we don't want stray .pa-backup files committed.
+            if ctx.render_root is None:
+                backup = dest.with_suffix(dest.suffix + ".pa-backup")
+                if not ctx.dry_run:
+                    backup.write_bytes(existing)
+                entry.backup_path = str(backup)
 
         if ctx.dry_run:
             result.files_written.append(dest)

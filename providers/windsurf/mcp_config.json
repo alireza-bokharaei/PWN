@@ -6,7 +6,7 @@
         "run",
         "--with",
         "mcp",
-        "../mcp-bounty-server/server.py"
+        "../../mcp-bounty-server/server.py"
       ]
     },
     "writeup-search": {
@@ -15,7 +15,7 @@
         "run",
         "--with",
         "mcp",
-        "../mcp-writeup-server/server.py"
+        "../../mcp-writeup-server/server.py"
       ]
     }
   }

@@ -5,9 +5,9 @@ description: Generate a text-based attack surface mindmap. Shows tech stack → 
 Generate attack surface mindmap for: $ARGUMENTS
 
 ## Process
-1. Read brain data: `uv run python3 ../tools/brain.py brief $ARGUMENTS`
+1. Read brain data: `uv run python3 ../../tools/brain.py brief $ARGUMENTS`
 2. Read recon data from recon/ directory
-3. Read intel data: `uv run python3 ../tools/intel_engine.py suggest <tech-stack>`
+3. Read intel data: `uv run python3 ../../tools/intel_engine.py suggest <tech-stack>`
 4. Generate a tree-format mindmap:
 
 ```

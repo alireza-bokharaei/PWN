@@ -7,7 +7,7 @@ Check for duplicate reports: $ARGUMENTS
 
 1. Determine the platform and program from `scope.yaml` in the current directory.
 2. Use `bounty-platforms` MCP tool `search_hacktivity` with platform, program, and "$ARGUMENTS" as the query.
-3. Also search local findings: `uv run python3 ../tools/dedup_findings.py --stats --db findings.json`
+3. Also search local findings: `uv run python3 ../../tools/dedup_findings.py --stats --db findings.json`
 4. Read `hacktivity.md` if it exists and grep for related terms.
 5. Report:
    - Exact or near matches from hacktivity (potential duplicates)

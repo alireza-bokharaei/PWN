@@ -33,9 +33,15 @@ class PathMode(enum.Enum):
 
 
 def rewrite_paths(text: str, mode: PathMode, repo_root: Path) -> str:
-    """Replace $CLAUDE_PROJECT_DIR references with the right anchor for the mode."""
+    """Replace $CLAUDE_PROJECT_DIR references with the right anchor for the mode.
+
+    Render mode: bundles live at <repo>/providers/<id>/, so the repo root
+    is two levels up. Use '../..' so paths like 'tools/brain.py',
+    'skills/hunt-rce/SKILL.md', and 'mcp-*-server/server.py' resolve from
+    the repo root regardless of where inside the bundle the path appears.
+    """
     if mode is PathMode.RENDER:
-        replacement = ".."
+        replacement = "../.."
     else:
         replacement = str(repo_root)
     return text.replace("$CLAUDE_PROJECT_DIR", replacement)

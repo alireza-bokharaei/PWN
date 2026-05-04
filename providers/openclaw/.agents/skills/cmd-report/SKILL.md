@@ -7,7 +7,7 @@ Generate reports for confirmed findings. Format: $ARGUMENTS (default: bounty)
 This runs the full reporting pipeline. Run this AFTER /pipeline and /validate.
 
 ## Step 1: Dedup and Inventory
-Run `uv run python3 ../tools/dedup_findings.py --scan-dir scans/ --db findings.json --stats`
+Run `uv run python3 ../../tools/dedup_findings.py --scan-dir scans/ --db findings.json --stats`
 Read findings.md and brain effective techniques.
 Show the user a numbered list of confirmed findings.
 
@@ -56,5 +56,5 @@ Ready for submission:
 ```
 
 ## Step 4: Sync
-Run `uv run python3 ../tools/global_brain.py sync-from-local`
-Run `uv run python3 ../tools/statusline.py`
+Run `uv run python3 ../../tools/global_brain.py sync-from-local`
+Run `uv run python3 ../../tools/statusline.py`

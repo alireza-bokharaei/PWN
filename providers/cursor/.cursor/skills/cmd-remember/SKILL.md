@@ -16,10 +16,10 @@ Save current finding/pattern to brain memory.
    - Bounty: $___
    - Notes: ___
 3. Write to brain:
-   - If confirmed: `uv run python3 ../tools/brain.py record <target> confirmed "<description>" "<details>"`
-   - If rejected: `uv run python3 ../tools/brain.py record <target> exhausted "<what failed>" "<why>"`
-4. Sync to global brain: `uv run python3 ../tools/global_brain.py learn technique "<pattern>"`
-5. Track response if submitted: `uv run python3 ../tools/response_tracker.py log <id> <status>`
+   - If confirmed: `uv run python3 ../../tools/brain.py record <target> confirmed "<description>" "<details>"`
+   - If rejected: `uv run python3 ../../tools/brain.py record <target> exhausted "<what failed>" "<why>"`
+4. Sync to global brain: `uv run python3 ../../tools/global_brain.py learn technique "<pattern>"`
+5. Track response if submitted: `uv run python3 ../../tools/response_tracker.py log <id> <status>`
 
 ## Why This Matters
 - /resume shows which endpoints you've tested and which remain

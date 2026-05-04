@@ -8,19 +8,19 @@ It does NOT hunt, validate, or report. Use `/hunt` or `/autopilot` for that.
 ## Phase 0: SETUP
 
 1. Read `scope.yaml` — resolve and verify targets
-   - If `$ARGUMENTS` is empty: `uv run python3 ../tools/scope_check.py --list`
-   - If `$ARGUMENTS` is a domain: `uv run python3 ../tools/scope_check.py $ARGUMENTS`
+   - If `$ARGUMENTS` is empty: `uv run python3 ../../tools/scope_check.py --list`
+   - If `$ARGUMENTS` is a domain: `uv run python3 ../../tools/scope_check.py $ARGUMENTS`
 2. Read `policy.md` — extract policy preamble for all agent dispatches
 3. Brain init or brief:
-   - If no brain exists: `uv run python3 ../tools/brain.py init`
-   - If brain exists: `uv run python3 ../tools/brain.py brief <target>`
+   - If no brain exists: `uv run python3 ../../tools/brain.py init`
+   - If brain exists: `uv run python3 ../../tools/brain.py brief <target>`
 
 ## Phase 1: RECON
 
 4. Dispatch `recon` agent (model: inherit) with policy preamble and scope
 5. After recon: dispatch `config-auditor` agent (model: inherit) for header/TLS/cookie review
 6. After config: dispatch `js-analyzer` agent (model: inherit) for JavaScript analysis
-7. Brain update: `uv run python3 ../tools/brain.py record <target> recon "<results summary>"`
+7. Brain update: `uv run python3 ../../tools/brain.py record <target> recon "<results summary>"`
 
 ## Phase 2: SCANNING (parallel, max 3)
 
@@ -49,5 +49,5 @@ Next steps:
   /surface           — re-rank surface with current brain knowledge
 ```
 
-Sync brain: `uv run python3 ../tools/global_brain.py sync-from-local`
+Sync brain: `uv run python3 ../../tools/global_brain.py sync-from-local`
 """

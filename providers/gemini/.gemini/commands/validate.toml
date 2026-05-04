@@ -16,14 +16,14 @@ Launch `validator` agent:
 
 **If PASS:**
 1. Launch `poc-builder` agent to create minimal PoC
-2. Capture evidence: `uv run python3 ../tools/capture.py screenshot`
+2. Capture evidence: `uv run python3 ../../tools/capture.py screenshot`
 3. Launch `report-writer` agent for platform-ready draft
 4. Launch `quality-check` agent — block if score < 7
 5. Show: score, draft path, PoC path, suggested title
 6. Suggest: `/dupcheck <finding>` then `/submit <finding>`
 
 **If KILL:**
-1. Record to brain: `uv run python3 ../tools/brain.py record <target> exhausted "<finding>" "<kill reason>"`
+1. Record to brain: `uv run python3 ../../tools/brain.py record <target> exhausted "<finding>" "<kill reason>"`
 2. Tell user: "Finding killed at Q[N]: [reason]. Move on."
 3. Suggest next action: `/hunt <target>` or `/surface <target>`
 

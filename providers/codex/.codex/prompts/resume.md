@@ -5,8 +5,8 @@ description: Resume a previous hunt. Shows hunt history, untested endpoints, mem
 Resume hunt on: $ARGUMENTS
 
 ## What This Does
-1. Read brain for target: `uv run python3 ../tools/brain.py brief $ARGUMENTS`
-2. Read brain exhausted: `uv run python3 ../tools/brain.py exhausted $ARGUMENTS`
+1. Read brain for target: `uv run python3 ../../tools/brain.py brief $ARGUMENTS`
+2. Read brain exhausted: `uv run python3 ../../tools/brain.py exhausted $ARGUMENTS`
 3. Read recon data from recon/ directory
 4. Show what's been tested vs what remains
 5. Suggest next techniques based on brain patterns

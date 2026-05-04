@@ -146,7 +146,7 @@ class Cursor(Target):
             args = list(s.args)
             if in_render:
                 args = [
-                    a.replace(repo_str, "..") if isinstance(a, str) else a
+                    a.replace(repo_str, "../..") if isinstance(a, str) else a
                     for a in args
                 ]
             entry: dict = {}

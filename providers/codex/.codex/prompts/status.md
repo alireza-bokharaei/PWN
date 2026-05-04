@@ -4,7 +4,7 @@ description: Show engagement dashboard with program info, scope, brain state, fi
 
 Show the engagement status dashboard.
 
-Run `uv run python3 ../tools/statusline.py` to display the full dashboard.
+Run `uv run python3 ../../tools/statusline.py` to display the full dashboard.
 
 After displaying, offer relevant next actions based on the state:
 - If no scope: suggest `/sync`

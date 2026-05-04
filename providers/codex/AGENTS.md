@@ -318,7 +318,7 @@ Never mark a vuln class "tested" after a single payload family. Minimum baseline
 3. **Encodings:** raw, URL, double-URL, unicode escape, HTML-entity, mixed-case / separator insertion, **and stacked** (multiple encodings in the same payload, e.g. `html-entity+url` → `%26lt%3Bscript%26gt%3B`, `unicode-escape+url`, `base64+url`). WAFs typically decode once; targets decode twice — stacking beats the gap. For a worked triple-stack (Akamai bypass, HTML-entity + URL + Unicode) see the "Stacked-encoding DOM XSS" payload in `rules/payloads.md`.
 4. **Bypasses:** parser differential, alternate delimiters, allowlist confusion, host normalization.
 
-If fewer than 30 meaningful combinations were attempted on a P1 surface, the class is not exhausted. `uv run python3 ../tools/intel_engine.py matrix <class>` generates the starting combinations; `uv run python3 ../tools/brain.py record <target> recon "coverage-<class>" "<cells tested>"` persists what was covered.
+If fewer than 30 meaningful combinations were attempted on a P1 surface, the class is not exhausted. `uv run python3 ../../tools/intel_engine.py matrix <class>` generates the starting combinations; `uv run python3 ../../tools/brain.py record <target> recon "coverage-<class>" "<cells tested>"` persists what was covered.
 
 ## Rule 25: DIFFERENTIAL TESTING OVER SINGLE RESPONSES
 
@@ -487,5 +487,5 @@ Apply: Turn each sentence in the rejection into a checklist item. Ship the resub
 
 ### Demonstrate impact with actual data — never theoretical phrasing
 Why: The #1 reason bounty reports are marked Informative is theoretical impact language. "Could result in disclosure" reads as speculation. "Here is the data I accessed" reads as a confirmed bug.
-Apply: Every finding section includes a real response body, modified state, or bypassed-control delta — not just a status code. If concrete impac
+Apply: Every finding section includes a real response body, modified state, or bypassed-control delta — not just a status code. If concrete
 ...[truncated]
