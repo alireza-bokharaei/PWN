@@ -38,45 +38,90 @@ cd ~/bounties/hackerone-tesla && claude
 
 ## Install (Claude Code + 6 other AI coding tools)
 
-`pentest-agents` ships a cross-IDE installer that emits each target's native
-format — agents, skills, commands, rules, and MCP configuration — so the same
-framework works everywhere.
+The framework ships pre-rendered for every supported tool. There are two ways
+to use it:
+
+**1. Use the bundles directly (no install step)**
 
 ```bash
-# From a clone:
-python3 -m tools.installer install --targets all --scope project
+git clone https://github.com/H-mmer/pentest-agents-suite
+cd pentest-agents-suite/pentest-agents/providers/codex
+codex                       # or: cd ../gemini && gemini, etc.
 ```
 
-> **PyPI distribution is WIP.** `uv build` produces a working wheel, but the
-> installed CLI currently resolves source files relative to a repo clone layout
-> (`.claude/agents`, `.claude/skills`, `skills/`, `rules/`, `rules/payloads.md`,
-> `mcp-*-server/`). Running via `pipx install` / `uvx pentest-agents` will
-> execute but install an empty manifest. Until this is fixed, run the installer
-> from a clone.
+The `providers/<id>/` tree contains a fully-translated, ready-to-use bundle
+for each non-Claude target. Path references inside use `..` to reach the
+repo's `tools/`, `rules/`, and `mcp-*-server/` — so the bundle works as
+long as it stays inside the cloned repo.
 
-| Target | Agents | Commands | Rules | MCP | Scopes |
+**2. Run the installer (writes into your own project or `~/.codex/` etc.)**
+
+```bash
+python3 -m tools.installer install --targets all --scope project
+python3 -m tools.installer install --targets codex --scope global
+```
+
+Install mode rewrites paths to absolute references back into the cloned
+pentest-agents repo, so the install works no matter where the user's own
+project lives.
+
+| Target | Agents | Slash commands | Rules | MCP | Scopes |
 |---|---|---|---|---|---|
 | **Claude Code** | native `.claude/agents/*.md` | `.claude/skills/<name>/SKILL.md` | `CLAUDE.md` | `.mcp.json` / `~/.claude.json` | global + project |
-| **OpenAI Codex** | native `.codex/agents/*.toml` | `.codex/commands/*.md` | `AGENTS.md` | `[mcp_servers.*]` in `config.toml` | global + project |
+| **OpenAI Codex** | native `.codex/agents/*.toml` | `~/.codex/prompts/*.md` *(user-only — no project-scope prompt loading)* | `AGENTS.md` (≤32 KiB) | `[mcp_servers.*]` in `config.toml` | global + project (prompts always go to `~/.codex/`) |
 | **Google Gemini** | native `.gemini/agents/*.md` | TOML in `.gemini/commands/` | `GEMINI.md` | `mcpServers` in `settings.json` | global + project |
-| **Cursor** | → Skills | → Skills | `.cursor/rules/*.mdc` + `AGENTS.md` | `.cursor/mcp.json` | global + project |
-| **Windsurf** | → Skills | Workflows | `.windsurf/rules/*.md` (≤12K / file) | `~/.codeium/windsurf/mcp_config.json` | global + project |
-| **VS Code Copilot** | `.github/agents/*.agent.md` | `.github/prompts/*.prompt.md` | `.github/copilot-instructions.md` + `.github/instructions/*` | `.vscode/mcp.json` | project + global-MCP |
-| **OpenClaw** | → Skills | → Skills | `~/.openclaw/workspace/AGENTS.md` or `<proj>/AGENTS.md` | `mcp.servers` in `~/.openclaw/openclaw.json` | global + project *(skills/rules only; MCP is user-level)* |
+| **Cursor** | → rules (no native subagents) | → rules | `.cursor/rules/*.mdc` + `AGENTS.md` | `.cursor/mcp.json` | global + project |
+| **Windsurf** | → skills | Workflows | `.windsurf/rules/*.md` (≤12 KiB / file) | `~/.codeium/windsurf/mcp_config.json` | global + project |
+| **VS Code Copilot** | `.github/agents/*.agent.md` (≤30 KiB / agent) | `.github/prompts/*.prompt.md` | `.github/copilot-instructions.md` + `.github/instructions/*` | `.vscode/mcp.json` | project + global-MCP |
+| **OpenClaw** | → skills | → skills | `~/.openclaw/workspace/AGENTS.md` or `<proj>/AGENTS.md` | `mcp.servers` in `~/.openclaw/openclaw.json` | global + project *(MCP is user-level)* |
 
-Cursor, Windsurf, and OpenClaw have no native subagent concept, so Claude-format
-agents are rendered as Skills for those three (the closest analogue). Every
-target's rule digest is a single canonical `AGENTS.md`-compatible file when
-supported.
+Cursor, Windsurf, and OpenClaw have no native subagent concept; Claude-format
+agents render as skills/rules. Codex slash commands only load from
+`~/.codex/prompts/`; project-scope prompt loading is unsupported by Codex.
 
-**OpenClaw specifics** (verified against `docs.openclaw.ai`, April 2026):
-skills install into `~/.openclaw/skills/<name>/SKILL.md` (global) or
-`<project>/.agents/skills/<name>/SKILL.md` (project — AgentSkills convention).
-MCP is always wired into the user-level `~/.openclaw/openclaw.json` under
-`mcp.servers.*`; project-scope installs emit a warning reminding you to run
-`--scope global` once if you need the MCP servers.
+**`providers/` directory** (in the cloned repo):
 
-Management:
+```
+providers/
+├── codex/    AGENTS.md + .codex/{agents,prompts,config.toml}
+├── gemini/   GEMINI.md + .gemini/{agents,commands} + settings.json
+├── cursor/   AGENTS.md + .cursor/{rules,skills,mcp.json}
+├── windsurf/ AGENTS.md + .windsurf/{rules,workflows,skills} + mcp_config.json
+├── copilot/  .github/{copilot-instructions.md,instructions,prompts,agents} + .vscode/mcp.json
+└── openclaw/ AGENTS.md + .agents/skills/ + openclaw.json
+```
+
+`providers/` is **generated**, not edited by hand. Re-render after editing
+`.claude/`, `rules/`, or `skills/` source:
+
+```bash
+python3 -m tools.installer render --targets all
+python3 -m tools.installer render --check        # exits 1 if drift
+```
+
+The `test_committed_providers_match_render` pytest case enforces drift
+detection locally — there is no GitHub Actions CI by project policy.
+
+### What gets translated
+
+When `.claude/` content is rendered for non-Claude targets, the translator:
+
+- **Drops the `model:` field** — each target uses its own default model.
+- **Strips Claude-specific prose** — "Claude Code" → "the AI coding tool",
+  "the Agent tool" → "the subagent dispatch tool", `model: "inherit"` is
+  removed entirely.
+- **Rewrites `$CLAUDE_PROJECT_DIR`** — to `..` in `providers/` (relative
+  to the cloned repo), or to absolute paths into the cloned source repo
+  when installing into a user's project.
+- **Maps `effort:` frontmatter** to `model_reasoning_effort` in Codex TOML.
+- **Caps body length** — Copilot agents are truncated at 30,000 chars
+  (Copilot's hard limit). Windsurf rules are chunked at 12,000 chars
+  (workspace) / 6,000 chars (global).
+- **Adds Copilot subagent links** — orchestrator agents (chain-builder,
+  correlator, recon-ranker) get an `agents:` list of siblings so Copilot
+  wires the dispatch graph.
+
+### Installer management
 
 ```bash
 pentest-agents list                      # detect which targets are installed
@@ -84,6 +129,8 @@ pentest-agents install --targets claude_code,codex --scope global
 pentest-agents install --dry-run         # preview every file + JSON merge
 pentest-agents verify                    # check manifest vs. disk (drift)
 pentest-agents uninstall                 # reverse, restore .pa-backup files
+pentest-agents render --targets all      # regenerate providers/<id>/
+pentest-agents render --check            # drift gate (exit 1 if dirty)
 ```
 
 Every install records a manifest (`.pentest-agents/manifest.json` for project
