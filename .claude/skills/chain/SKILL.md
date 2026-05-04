@@ -1,7 +1,7 @@
 ---
 name: chain
 description: "Build deep exploit chains — dispatches chain-builder agent. Given bug A, recursively walks the chain graph. Usage: /chain (then describe bug A)"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Build exploit chain from: $ARGUMENTS
 

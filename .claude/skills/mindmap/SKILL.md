@@ -1,7 +1,7 @@
 ---
 name: mindmap
 description: "Generate a text-based attack surface mindmap. Shows tech stack → vuln class → endpoint relationships. Usage: /mindmap <target>"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Generate attack surface mindmap for: $ARGUMENTS
 

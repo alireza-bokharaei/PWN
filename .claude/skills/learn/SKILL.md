@@ -1,7 +1,7 @@
 ---
 name: learn
 description: "Record a platform response and update learning. Usage: /learn <report_id> <status> [--bounty 500] [--vuln-type XSS]"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Record platform response: $ARGUMENTS
 

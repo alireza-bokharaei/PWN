@@ -1,7 +1,7 @@
 ---
 name: surface
 description: "Show ranked attack surface for a target. Invokes recon-ranker agent. Usage: /surface target.com"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Rank attack surface for: $ARGUMENTS
 

@@ -1,7 +1,7 @@
 ---
 name: triage
 description: "Batch-validate ALL findings through the 7-Question Gate. Kills weak findings in bulk. Usage: /triage"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Batch triage all findings.
 

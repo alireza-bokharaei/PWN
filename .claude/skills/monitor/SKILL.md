@@ -1,7 +1,7 @@
 ---
 name: monitor
 description: "Monitor targets for changes. Usage: /monitor baseline (first run), /monitor check (detect changes), /monitor scope (check platform for scope updates)"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Run the monitoring agent: $ARGUMENTS
 

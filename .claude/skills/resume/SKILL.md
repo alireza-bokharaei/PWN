@@ -1,7 +1,7 @@
 ---
 name: resume
 description: "Resume a previous hunt. Shows hunt history, untested endpoints, memory-informed suggestions. Usage: /resume target.com"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Resume hunt on: $ARGUMENTS
 

@@ -1,7 +1,7 @@
 ---
 name: submit
 description: "Draft and submit a vulnerability report to the bug bounty platform. Reads scope.yaml for platform/program, uses brain + findings for content. Always drafts first for review."
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Prepare and submit a report for finding: $ARGUMENTS
 

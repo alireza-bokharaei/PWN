@@ -1,7 +1,7 @@
 ---
 name: validate
 description: "Validate a finding through the 7-Question Gate + 4 gates. Kills weak findings FAST. Usage: /validate <finding description>"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Validate finding: $ARGUMENTS
 

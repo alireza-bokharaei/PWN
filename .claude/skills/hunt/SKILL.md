@@ -1,7 +1,7 @@
 ---
 name: hunt
 description: "Active vulnerability hunting on a target. Loads scope, reads brain, detects tech stack, runs targeted tests with concrete payloads. Usage: /hunt target.com [--vuln-class idor|xss|ssrf|sqli|ssti|oauth|rce|race|graphql|upload|business-logic|llm-ai]"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Active hunting on: $ARGUMENTS
 

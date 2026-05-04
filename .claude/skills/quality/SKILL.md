@@ -1,7 +1,7 @@
 ---
 name: quality
 description: "Score a report draft before submission. Usage: /quality <draft-path-or-finding-description>"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Quality-check a report draft: $ARGUMENTS
 

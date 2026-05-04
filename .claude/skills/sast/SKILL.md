@@ -1,7 +1,7 @@
 ---
 name: sast
 description: "Source code vulnerability hunting (SAST). Decomposes analysis into specialized passes: map entry points, map dangerous ops, trace flows, find gaps, adversarial validation, exploit. Usage: /sast <repo_path> [--lang c|cpp|rust|java|python|go|php] [--min-score 4] [--max-files 30] [--skip-static] [--best-of N]"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Source code hunt on: $ARGUMENTS
 

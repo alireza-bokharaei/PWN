@@ -1,7 +1,7 @@
 ---
 name: fullscan
 description: "Full security assessment with brain coordination. Multi-phase, skips known-exhausted areas, builds on prior knowledge."
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 
 ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent tool call.

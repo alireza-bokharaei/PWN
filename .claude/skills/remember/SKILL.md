@@ -1,7 +1,7 @@
 ---
 name: remember
 description: "Log a finding or pattern to persistent brain memory. Auto-fills from session context. Usage: /remember"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Save current finding/pattern to brain memory.
 

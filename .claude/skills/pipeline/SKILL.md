@@ -1,7 +1,7 @@
 ---
 name: pipeline
 description: "Prepare the battlefield — recon, scanning, and surface ranking. Stops before hunting. Run /hunt or /autopilot after. Usage: /pipeline or /pipeline <target>"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Prepare the battlefield for: $ARGUMENTS
 

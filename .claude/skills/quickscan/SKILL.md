@@ -1,7 +1,7 @@
 ---
 name: quickscan
 description: "Run a quick security scan on a target. Consults the Brain first, validates scope, runs passive recon + vuln scan in parallel."
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 
 ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent tool call.

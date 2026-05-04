@@ -1,7 +1,7 @@
 ---
 name: brain
 description: "Manage the engagement brain. Subcommands: 'init' to set up, 'brief <target>' for pre-flight, 'status' for overview, 'exhausted [target]' to see dead ends."
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Brain management: $ARGUMENTS
 

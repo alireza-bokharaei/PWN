@@ -1,7 +1,7 @@
 ---
 name: cost
 description: "Show cost tracking and ROI for this engagement."
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Show engagement cost data.
 

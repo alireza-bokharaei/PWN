@@ -1,7 +1,7 @@
 ---
 name: analyze
 description: "Analyze recon output with AI to suggest high-value targets and attack strategies. Usage: /analyze <target>"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 AI-powered analysis of recon data for: $ARGUMENTS
 

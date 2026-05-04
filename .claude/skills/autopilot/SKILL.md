@@ -1,7 +1,7 @@
 ---
 name: autopilot
 description: "Autonomous hunt orchestrator — dispatches subagents for recon, ranking, hunting, validation, browser verification, adversarial review, chaining, and reporting. Opus 4.6 [1M] recommended. Usage: /autopilot target.com [--interactive|--autonomous] [--20m-off] [--resume]"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Autonomous hunt on: $ARGUMENTS
 

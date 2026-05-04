@@ -1,7 +1,7 @@
 ---
 name: report
 description: "Generate submission-ready reports for all confirmed findings. Runs dedup, PoC builder, quality check, and report writer. Usage: /report bounty or /report pentest"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Generate reports for confirmed findings. Format: $ARGUMENTS (default: bounty)
 

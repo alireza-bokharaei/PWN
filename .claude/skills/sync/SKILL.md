@@ -1,7 +1,7 @@
 ---
 name: sync
 description: "Sync program scope, policy, and hacktivity from a bug bounty platform. Usage: /sync hackerone tesla or /sync bugcrowd uber"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Sync bug bounty program data: $ARGUMENTS
 

@@ -1,7 +1,7 @@
 ---
 name: status
 description: "Show engagement dashboard with program info, scope, brain state, findings, agent activity, and cost estimate."
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Show the engagement status dashboard.
 

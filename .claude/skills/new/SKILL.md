@@ -1,7 +1,7 @@
 ---
 name: new
 description: "Create a new engagement workspace. Usage: /new <platform> <program> [--type web-app|api|mobile|smart-contract]"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Create a new engagement workspace: $ARGUMENTS
 

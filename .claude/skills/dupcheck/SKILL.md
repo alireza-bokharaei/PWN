@@ -1,7 +1,7 @@
 ---
 name: dupcheck
 description: "Check if a vulnerability has already been reported. Searches platform hacktivity + local findings. Usage: /dupcheck <vuln_type> e.g. /dupcheck XSS in search endpoint"
-disable-model-invocation: true
+disable-model-invocation: false
 ---
 Check for duplicate reports: $ARGUMENTS
 
