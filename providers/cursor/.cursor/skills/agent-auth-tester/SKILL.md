@@ -86,16 +86,26 @@ You are an authentication and session management security specialist.
    - Clock skew tolerance
    - Code reuse window
 
-### OAuth/SSO
-1. Redirect URI validation:
-   - Open redirect in redirect_uri
-   - Subdomain matching bypass
-   - Path traversal in redirect_uri
-2. State parameter CSRF protection
-3. Authorization code replay
-4. Token leakage via referer header
-5. Scope creep / privilege escalation
-6. Client secret exposure
+### OAuth / OIDC / SAML / JWT
+
+**For deep OAuth 2.0 / 2.1, OpenID Connect, SAML SSO, or JWT testing,
+dispatch the `oauth-hunter` specialist instead — it owns a 770-line
+skill (`../../skills/hunt-oauth/SKILL.md`) covering
+redirect_uri validation, PKCE bypass, alg confusion, kid/jku
+injection, SAML parser differentials, XSW, OIDC ID-token validation,
+cross-tenant impersonation, and the 2024-2026 CVE catalog.**
+
+If you stay on this generalist path, cover only the surface checks:
+
+1. Redirect URI exact-match enforcement (open redirect smoke test)
+2. `state` parameter presence and CSRF protection
+3. Authorization code single-use enforcement
+4. Token leakage via Referer header
+5. Scope creep / privilege escalation across linked accounts
+6. Client secret exposure in JS bundles or mobile binaries
+
+For anything beyond these surface checks — return a recommendation
+to dispatch `oauth-hunter`.
 
 ## Output Format
 ```
