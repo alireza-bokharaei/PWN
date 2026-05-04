@@ -97,6 +97,23 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("list", help="print supported targets and detection result")
 
+    sp_render = sub.add_parser(
+        "render",
+        help="render providers/<id>/ for each target (committed to git)",
+    )
+    sp_render.add_argument(
+        "--targets", type=_parse_target_list, default=all_ids(),
+        help="comma-separated target IDs or 'all' (default: all)",
+    )
+    sp_render.add_argument(
+        "--render-root", type=Path, default=None,
+        help="output root (default: repo root); writes to <root>/providers/<id>/",
+    )
+    sp_render.add_argument(
+        "--check", action="store_true",
+        help="render to a temp dir and exit non-zero if it differs from on-disk",
+    )
+
     return p
 
 
@@ -208,6 +225,95 @@ def _cmd_verify(ns) -> int:
     return 0 if all_ok else 2
 
 
+def _cmd_render(ns) -> int:
+    repo = _repo_root_for_sources(Path.cwd())
+    sources = sources_mod.load(repo)
+    render_root = ns.render_root or repo
+
+    if ns.check:
+        return _cmd_render_check(ns, repo, sources)
+
+    print(f"Loaded sources from {repo} ({sources.summary()})")
+    print(f"Render root: {render_root}")
+    print(f"Targets: {', '.join(ns.targets)}\n")
+
+    report = Report()
+    for target_id in ns.targets:
+        if target_id == "claude_code":
+            continue  # source target, no rendering needed
+        cls = by_id(target_id)
+        if cls is None:
+            continue
+        target = cls()
+        ctx = InstallContext(
+            sources=sources,
+            scope=Scope.PROJECT,  # arbitrary — render uses render_root
+            project_root=repo,
+            render_root=render_root,
+            force=True,  # render is always force-overwrite
+        )
+        result = target.render(ctx)
+        report.add(result)
+
+    print(report.render(dry_run=False))
+    return 0 if report.ok else 1
+
+
+def _cmd_render_check(ns, repo: Path, sources) -> int:
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        for target_id in ns.targets:
+            if target_id == "claude_code":
+                continue
+            cls = by_id(target_id)
+            if cls is None:
+                continue
+            target = cls()
+            ctx = InstallContext(
+                sources=sources,
+                scope=Scope.PROJECT,
+                project_root=repo,
+                render_root=tmp,
+                force=True,
+            )
+            target.render(ctx)
+
+        committed = repo / "providers"
+        rendered = tmp / "providers"
+        if not committed.exists():
+            print(
+                f"DRIFT: {committed} does not exist. Run "
+                f"`pentest-agents render` to generate it."
+            )
+            return 1
+        diffs = _dirs_diff(committed, rendered)
+        if diffs:
+            for d in diffs[:30]:
+                print(f"  ~ {d}")
+            if len(diffs) > 30:
+                print(f"  ... and {len(diffs) - 30} more")
+            print(
+                f"\nDRIFT: {len(diffs)} file(s) differ. Run "
+                f"`pentest-agents render --targets all`."
+            )
+            return 1
+        print("OK: providers/ is in sync with .claude/ source.")
+        return 0
+
+
+def _dirs_diff(a: Path, b: Path) -> list[Path]:
+    """Return relative paths that differ (presence or content)."""
+    a_files = {p.relative_to(a) for p in a.rglob("*") if p.is_file()}
+    b_files = {p.relative_to(b) for p in b.rglob("*") if p.is_file()}
+    diffs: list[Path] = list(a_files ^ b_files)
+    for rel in a_files & b_files:
+        if (a / rel).read_bytes() != (b / rel).read_bytes():
+            diffs.append(rel)
+    return sorted(diffs)
+
+
 def main(argv: list[str] | None = None) -> int:
     ns = build_parser().parse_args(argv)
     if ns.command == "install":
@@ -218,6 +324,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_verify(ns)
     if ns.command == "list":
         return _cmd_list(ns)
+    if ns.command == "render":
+        return _cmd_render(ns)
     return 2
 
 
