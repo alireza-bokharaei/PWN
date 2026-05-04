@@ -43,6 +43,9 @@ preamble into every agent prompt. SCOPE AND POLICY MUST BE OBEYED AT ALL TIMES.
 - `rules/mistakes.md` — lessons from real engagements: mistakes NOT to repeat (all agents)
 - `rules/vendor-status.md` — patched vendor vectors, framework fingerprints, cooldown tables (recon, takeover, hunters)
 - `rules/waf-bypass-protocol.md` — WAF bypass iteration ladder (hunter agents on WAF'd targets)
+- `providers/` — generated bundles for non-Claude tools (Codex, Gemini, Cursor,
+  Windsurf, Copilot, OpenClaw). NEVER edit by hand; regenerate with
+  `python3 -m tools.installer render --targets all`. See `docs/providers.md`.
 
 ### Mistake Prevention (MANDATORY)
 Every hunter, validator, and report-writer agent MUST read `rules/mistakes.md` at session start.
