@@ -274,28 +274,29 @@ def load(repo_root: Path) -> SourceBundle:
         key=lambda a: a.name,
     ) if agents_dir.exists() else []
 
-    # Commands: post-April-2026, slash commands live as Claude Code skills
-    # under .claude/skills/<name>/SKILL.md with disable-model-invocation: true.
-    # Pre-migration fallback: .claude/commands/<name>.md (still supported by
-    # Claude Code as legacy).
+    # Commands: slash commands live as Claude Code skills under
+    # .claude/skills/<name>/SKILL.md (post-April-2026 migration).
+    # All entries here are slash commands by convention regardless of
+    # disable-model-invocation — that flag only toggles Claude Code's
+    # own model-auto-invocation; their semantic identity as slash
+    # commands (with description, argument-hint, $ARGUMENTS body) is
+    # what non-Claude providers (Codex prompts, Gemini commands,
+    # Copilot prompts, etc.) need to install.
+    # Pre-migration fallback: .claude/commands/<name>.md (legacy).
     commands: list[Command] = []
     if claude_skills_dir.exists():
         for sub in sorted(claude_skills_dir.iterdir()):
             skill_md = sub / "SKILL.md"
             if sub.is_dir() and skill_md.exists():
                 fm, body = split_frontmatter(skill_md.read_text(encoding="utf-8"))
-                # Only treat it as a command (slash command) if it's marked
-                # user-invocation-only — otherwise the skill is meant for the
-                # model to auto-invoke and is already picked up as a Skill.
-                if fm.get("disable-model-invocation") is True:
-                    commands.append(Command(
-                        name=str(fm.get("name") or sub.name),
-                        description=str(fm.get("description") or ""),
-                        body=body.strip() + "\n",
-                        argument_hint=fm.get("argument-hint"),
-                        raw_frontmatter=fm,
-                        source_path=skill_md,
-                    ))
+                commands.append(Command(
+                    name=str(fm.get("name") or sub.name),
+                    description=str(fm.get("description") or ""),
+                    body=body.strip() + "\n",
+                    argument_hint=fm.get("argument-hint"),
+                    raw_frontmatter=fm,
+                    source_path=skill_md,
+                ))
     if not commands and legacy_commands_dir.exists():
         commands = sorted(
             (_load_command(p) for p in legacy_commands_dir.glob("*.md")),
@@ -303,31 +304,18 @@ def load(repo_root: Path) -> SourceBundle:
         )
     commands.sort(key=lambda c: c.name)
 
-    # Native Claude Code skills (model-invokable) — either in .claude/skills/
-    # (without disable-model-invocation) or at repo-root skills/ (legacy docs).
+    # Skills: only the top-level skills/ directory (hunting-methodology,
+    # hunt-rce, etc.). The .claude/skills/ entries are always commands —
+    # see above. Avoiding double-classification keeps cursor / windsurf /
+    # openclaw from emitting two copies of every slash command (one as
+    # cmd-* and one as pentest-agents-*).
     skills: list[Skill] = []
-    seen_skill_names: set[str] = set()
-    if claude_skills_dir.exists():
-        for sub in sorted(claude_skills_dir.iterdir()):
-            if not sub.is_dir():
-                continue
-            skill_md = sub / "SKILL.md"
-            if not skill_md.exists():
-                continue
-            fm, _ = split_frontmatter(skill_md.read_text(encoding="utf-8"))
-            if fm.get("disable-model-invocation") is True:
-                continue  # already captured as a Command
-            skill = _load_skill(sub)
-            if skill:
-                skills.append(skill)
-                seen_skill_names.add(skill.name)
     if top_skills_dir.exists():
         for sub in sorted(top_skills_dir.iterdir()):
             if sub.is_dir():
                 skill = _load_skill(sub)
-                if skill and skill.name not in seen_skill_names:
+                if skill:
                     skills.append(skill)
-                    seen_skill_names.add(skill.name)
 
     rules = sorted(
         (_load_rule(p) for p in rules_dir.glob("*.md")),

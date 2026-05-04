@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """
-scaffold.py — Create new engagement workspaces from templates.
+scaffold.py — Create new engagement workspaces.
 
 Usage:
-    python3 tools/scaffold.py <platform> <program> [--type web-app|api|mobile|smart-contract]
-    python3 tools/scaffold.py hackerone tesla --type web-app
-    python3 tools/scaffold.py immunefi uniswap --type smart-contract
+    python3 tools/scaffold.py <platform> <program>
+    python3 tools/scaffold.py hackerone tesla
+    python3 tools/scaffold.py immunefi uniswap
+
+Every workspace ships with the full agent + skill + tool inventory; the
+generated CLAUDE.md is a universal hunting brief with a surface-driven
+dispatch map (no per-template branching). The hunter reads recon output
+and routes through the matching specialist skill/agent.
 """
 
 import argparse
@@ -14,79 +19,6 @@ import shutil
 import sys
 from pathlib import Path
 from datetime import datetime
-
-TEMPLATES = {
-    "web-app": {
-        "description": "Standard web application bug bounty",
-        "agents": [
-            "recon", "vuln-scanner", "config-auditor", "js-analyzer",
-            "xss-hunter", "sqli-hunter",
-            "csrf-hunter", "ssrf-hunter", "idor-hunter", "auth-tester",
-            "info-disclosure", "open-redirect", "file-upload", "cors-hunter",
-            "business-logic", "privilege-escalation",
-            "brain", "poc-builder", "report-writer", "waf-profiler",
-        ],
-        "priority_checks": [
-            "XSS (all types) — most common web app bounty",
-            "IDOR on API endpoints",
-            "Authentication/session flaws",
-            "CSRF on state-changing actions",
-            "Information disclosure (debug endpoints, stack traces)",
-        ],
-    },
-    "api": {
-        "description": "REST/GraphQL API security assessment",
-        "agents": [
-            "recon", "config-auditor", "js-analyzer",
-            "api-audit", "graphql-audit", "sqli-hunter", "ssrf-hunter",
-            "idor-hunter", "auth-tester", "race-condition",
-            "business-logic", "privilege-escalation", "info-disclosure",
-            "cors-hunter", "rce-hunter",
-            "brain", "poc-builder", "report-writer",
-        ],
-        "priority_checks": [
-            "IDOR/BOLA on all endpoints with object references",
-            "Authentication bypass (JWT, OAuth, API keys)",
-            "Rate limiting and race conditions",
-            "GraphQL introspection and query abuse",
-            "Mass assignment / parameter pollution",
-        ],
-    },
-    "mobile": {
-        "description": "Mobile application (iOS/Android) + backend API",
-        "agents": [
-            "recon", "config-auditor", "js-analyzer",
-            "api-audit", "auth-tester", "idor-hunter", "ssrf-hunter",
-            "info-disclosure", "cors-hunter", "sqli-hunter",
-            "business-logic", "privilege-escalation", "race-condition",
-            "brain", "poc-builder", "report-writer",
-        ],
-        "priority_checks": [
-            "Hardcoded secrets in mobile app binaries",
-            "Certificate pinning bypass",
-            "API endpoint discovery from mobile traffic",
-            "IDOR on mobile-specific API endpoints",
-            "Deep link / intent hijacking",
-        ],
-    },
-    "smart-contract": {
-        "description": "Web3/DeFi smart contract + protocol security",
-        "agents": [
-            "recon", "config-auditor", "info-disclosure",
-            "business-logic", "race-condition", "privilege-escalation",
-            "auth-tester", "api-audit",
-            "brain", "poc-builder", "report-writer",
-        ],
-        "priority_checks": [
-            "Reentrancy attacks",
-            "Flash loan attack vectors",
-            "Oracle manipulation",
-            "Access control on privileged functions",
-            "Front-running / MEV vulnerabilities",
-            "Integer overflow/underflow",
-        ],
-    },
-}
 
 
 def _copy_shared_files(workspace: Path, suite_dir: Path):
@@ -236,83 +168,239 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
     return agent_count, skill_count, tool_count
 
 
-def _generate_claude_md(workspace: Path, platform: str, program: str, template_type: str, template: dict) -> str:
-    """Generate the CLAUDE.md content for a workspace."""
-    agent_list = "\n".join(f"- `{a}`" for a in template["agents"])
-    priority_list = "\n".join(f"{i+1}. {p}" for i, p in enumerate(template["priority_checks"]))
+def _generate_claude_md(workspace: Path, platform: str, program: str) -> str:
+    """Generate the CLAUDE.md hunting brief for a workspace.
 
+    Universal — no per-template branching. Surface-driven dispatch via the
+    Skill Dispatch Map; the hunter routes by what recon finds, not by what
+    template the workspace was scaffolded from.
+    """
     return f"""# Authorized Security Testing — {platform.title()} / {program}
 
+## Authorization
+
+This workspace is for **authorized bug bounty research** on the {program} program ({platform}). Targets verified in-scope via the official platform API before testing. Scope, policy, and safe-harbor in `scope.yaml` and `policy.md`. No destructive testing, no DoS, no data modification. Findings reported through the official platform.
+
 ## Model Requirement
-**Inherit from the orchestrator.** Opus 4.7 [1M] is the intended orchestrator now that
-the cyber use case covers security testing workloads. Agents are dispatched with
-`model: "inherit"` so they match whatever the orchestrator is running.
 
-## Authorization Context
-This workspace is used for **authorized bug bounty security research** on the {program} program ({platform}). All targets are verified in-scope via the official platform API before testing. The program scope, policy, and safe harbor status are in scope.yaml and policy.md.
-
-All testing follows responsible disclosure. No destructive testing, no denial of service, no data modification. Findings are reported through the official platform.
+**Inherit from the orchestrator.** Opus 4.7 [1M] is the intended orchestrator for this cyber use case. Subagents dispatched with `model: "inherit"`. SAST reasoning agents (`sast-flow-tracer`, `sast-gap-analyzer`) pin `model: "opus"` explicitly.
 
 ---
 
-## Core Methodology
-Read `rules/hunting.md` before every hunt. Key rules:
-- **Rule 0**: "Can an attacker do this RIGHT NOW causing real harm?" If NO → STOP.
-- **Rule 2**: Kill weak findings FAST. Run /validate before writing any report.
-- **Rule 8**: The Sibling Rule — check EVERY sibling endpoint.
-- **Rule 9**: A→B Signal — confirmed bug A means B is nearby. Run /chain.
-- **Rule 19**: Never-submit list — don't report informational findings without chains.
-- **Be creative**: Each approach may require non-trivial, creative and novel elements.
+## The Hunting Bias (read BEFORE every hunt)
 
-## Template: {template_type} ({template['description']})
-Updated: {datetime.now().strftime('%Y-%m-%d')}
+Your job is paying impact, not coverage. Decision-making, not checklists.
 
-## Priority Checks
-{priority_list}
+- **Validity ratio > volume.** N/A submissions hurt your ratio AND clog the program's queue. 1 mid-five-figure beats 5 informational.
+- **Chain-first default.** Single-bug findings on H1 frequently pay $0–$500. Chains pay 10x. After confirming bug A, run `/chain` BEFORE `/report` unless impact is already terminal (RCE, full ATO, cross-tenant data dump).
+- **First NO from the 7-Question Gate kills the finding.** Run `/validate` before drafting. Don't write a single line of report prose without PASS.
+- **Read brain BEFORE testing.** `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py brief <target>`. Skip EXHAUSTED vectors. Cross-target learning compounds when you record outcomes.
+- **WAF block is not "not vulnerable".** Read `rules/waf-bypass-protocol.md` and work levels 1→7 with at least 3 payloads each before concluding.
+- **Stop fast.** 5× consecutive 403/429 → circuit breaker triggers, back off 60s, switch endpoint.
+- **Be ruthless about the never-submit list** (`rules/never-submit.md`). Don't even draft from it.
 
-## Active Agents
-{agent_list}
+---
 
-## Workflow
-1. `/sync {platform} {program}` — fetch scope, policy, hacktivity
-2. `/brain init` — initialize knowledge base
-3. `/status` — verify setup
-4. `/analyze <target>` — AI-powered attack path analysis
-5. `/surface <target>` — rank attack surface (P1/P2/Kill)
-6. `/hunt <target>` — active hunting with concrete payloads
-7. `/autopilot <target>` — or autonomous loop until exhausted
-8. `/validate <finding>` — 7-Question Gate before any report
-9. `/chain` — if finding needs escalation
-10. `/triage` — batch-validate all findings
-11. `/dupcheck <finding>` — check for duplicates
-12. `/submit <finding>` — submit (requires your approval)
-13. `/remember` — log patterns for next time
-14. `/resume <target>` — pick up where you left off
+## Skill Dispatch Map
+
+The `hunt-*` skills carry 700–1,100 lines each of methodology + 2024-2026 CVE catalog. **Route hunting through the matching specialist BEFORE generic enumeration** — it's how you avoid reinventing the wheel and submitting duplicates.
+
+### Highest 2025-2026 meta — check FIRST after recon
+
+| Signal in target | Dispatch |
+|------------------|----------|
+| RSC fingerprint (`__NEXT_DATA__`, `_next/static/`, `Server-Action:` header) | `rce-hunter` — CVE-2025-55182 candidate (CVSS 10.0, exploited in wild within 24h) |
+| Chatbot / RAG / "AI assistant" / MCP server / model registry | `llm-ai-hunter` — OWASP LLM Top 10 v2025, FIRST priority on AI features |
+| OAuth / OIDC / SAML / JWT in headers or login flow | `oauth-hunter` — 770-line skill, PKCE downgrade / alg confusion / SAML XSW |
+| Multi-tenant SaaS (tenant ID in URL/header/query) | `idor-hunter` — OneUptime CVE-2026-30956 / Zitadel / Inforcer cross-tenant patterns |
+| DOMPurify <3.1.3 in JS bundle | `xss-hunter` — Sub-technique C (mXSS bypass family) |
+
+### Modern JS / framework
+
+| Signal | Dispatch |
+|--------|----------|
+| React / Vue / Angular + sanitizer-in-bundle | `xss-hunter` — DOMPurify mXSS, framework sink inventory (`dangerouslySetInnerHTML`, `v-html`, `bypassSecurityTrustHtml`) |
+| Trix / CKEditor / TinyMCE / Quill / Slate / Lexical rich-text | `xss-hunter` — Crown Jewel #7 (Trix mXSS H1 #2819573) |
+| Markdown / wiki / comment renderer | `xss-hunter` — Sub-technique I (CVE-2024-21535 markdown-to-jsx family) |
+| Prototype-pollution gadgets (lodash merge / `$.extend(true,...)`) | `xss-hunter` — Sub-technique E (Shopify lodash-merge pattern) |
+
+### API / multi-tenant
+
+| Signal | Dispatch |
+|--------|----------|
+| `Authorization: Bearer eyJ...` (JWT) | `oauth-hunter` subtype=jwt — alg confusion / `kid` / `jku` / `none` |
+| `/graphql` endpoint or introspection enabled | `graphql-audit` + `idor-hunter` (field-level / nested-object pivots) |
+| Tenant ID / org ID in path, header, or query | `idor-hunter` — cross-tenant first |
+| Mass-assignment-prone endpoints (`PUT /users/me`, `PATCH /accounts/<id>`) | `business-logic` + `privilege-escalation` |
+| Coupon / balance / credit / one-shot transitions | `race-condition` |
+| Webhook / URL-import / file-from-URL features | `ssrf-hunter` |
+
+### AI / ML
+
+| Signal | Dispatch |
+|--------|----------|
+| MCP server endpoint advertised | `llm-ai-hunter` subtype=mcp |
+| Model registry / inference endpoint (`/v1/models`, `/predict`, `Content-Type: ...+pickle`) | `llm-ai-hunter` subtype=model-server (BentoML CVE-2025-27520) |
+| Chat UI that renders LLM output | `llm-ai-hunter` subtype=output-handling (LLM output → `innerHTML`) |
+| Document upload that gets summarized / RAG-indexed | `llm-ai-hunter` subtype=indirect-injection / rag-poisoning |
+| Agentic tool-use (LangChain REPL / PandasAgent / shell tools) | `llm-ai-hunter` subtype=tool-abuse (CVE-2025-68613) |
+
+### Mobile
+
+| Signal | Dispatch |
+|--------|----------|
+| APK / IPA in scope | Decompile (jadx / Hopper) + `apkleaks` / grep BEFORE network testing |
+| WebView with `addJavascriptInterface` / JS bridge | `xss-hunter` + `privilege-escalation` (XSS → RCE escalation) |
+| Mobile-only API endpoints from traffic capture | `idor-hunter`, `auth-tester` (often weaker than web equivalents) |
+| Deep link / custom URL scheme / intent | `privilege-escalation` (intent hijacking, scheme confusion) |
+
+### Smart contract / Web3
+
+| Signal | Dispatch |
+|--------|----------|
+| Any Solidity / Vyper contract | `web3-auditor` + `web3-audit` skill (10 bug classes) |
+| Proxy pattern (TransparentUpgradeable / UUPS) | `web3-auditor` — admin transfer + initializer protection |
+| DEX / AMM / lending protocol | `web3-auditor` — flash-loan, oracle, accounting desync |
+| TVL < $500K, recently audited, common patterns | Pre-dive kill signals — see `web3-audit` skill |
+
+### Generic web (last resort, when nothing specific fires)
+
+| Signal | Dispatch |
+|--------|----------|
+| Reflective query params | `xss-hunter` subtype=reflected |
+| State-changing POST/PUT without CSRF token | `csrf-hunter` |
+| Server-side URL fetch (webhook, import, preview) | `ssrf-hunter` |
+| Template engine in response (`{{{{`, `${{`, `#{{`) | `ssti-hunter` |
+| File upload | `file-upload` + `xss-hunter` (SVG XSS Sub-technique G) |
+| File parameter / path-like input | `rce-hunter` (LFI, path traversal) |
+| Login / session / password-reset / MFA | `auth-tester` |
+| Cross-origin headers / CORS misconfig | `cors-hunter` |
+| Open redirect parameter | `open-redirect` |
+| Subdomain enumeration shows dangling CNAME | `subdomain-takeover` |
+
+The `hunt-*` skills live at `$CLAUDE_PROJECT_DIR/skills/hunt-<class>/SKILL.md`:
+
+- `hunt-rce` (1,135 lines)
+- `hunt-idor` (969 lines)
+- `hunt-xss` (968 lines)
+- `hunt-oauth` (770 lines)
+- `hunt-llm-ai` (930 lines)
+
+---
+
+## Dollar Meta — what's actually paying right now (2024-2026)
+
+Verified disclosures with NVD CVEs / GHSA references / H1 hacktivity. Use as priority signals during recon — if you can fingerprint the vulnerable component, hunt it FIRST.
+
+- **CVE-2025-55182** — React Server Components / RSC trust surface (CVSS 10.0, Vercel WAF-bypass program on H1, exploited in wild within 24h). Hunt every Next.js >=14.3.0-canary.77 / >=15.x / >=16.x.
+- **CVE-2025-68613** — LangChain PythonREPLTool semantic RCE (CVSS 9.8). Indirect prompt injection in CSV/RAG context coerces agent into exec-able Python.
+- **CVE-2025-27520 / 32375** — BentoML `deserialize_value()` unsafe pickle (CVSS 9.8). Hunt model registries, inference endpoints, `Content-Type: ...+pickle` accepting handlers.
+- **CVE-2026-30956** — OneUptime tenant header bypass (CVSS 9.9). Multi-tenant SaaS pattern; check tenant ID validation in headers.
+- **CVE-2026-40938** — Tekton git resolver `--upload-pack` argument injection (CVSS 9.4). GitOps controllers; CNCF parallel bounty programs.
+- **CVE-2024-21626** — runc "Leaky Vessels" (CISA KEV, CVSS 8.6). Full host RCE from any pod with `runc exec`.
+- **CVE-2025-1974** — ingress-nginx admission controller (CVSS 9.8). Pod-network attacker reads cluster-wide Secrets.
+- **CVE-2025-25291 / 25292** — ruby-saml parser differentials (REXML vs Nokogiri). SAML authn bypass.
+- **CVE-2025-67716** — Auth0 nextjs-auth0 returnTo XSS. 1-click ATO on enterprise SaaS using Auth0.
+- **CVE-2024-47875 / 45801 / GHSA-h8r8-wccr-v5f2** — DOMPurify mXSS family. Direct from Cure53/Snyk + chained ATO across consumers.
+- **CVE-2026-22817** — Hono JWT alg confusion. Any API using Hono auth middleware.
+- **GHSA-jmr4-p576-v565** — listmonk admin-ATO via shared-content trigger (CVSS 8.0). Lower-priv stored XSS → public archive → admin renders → backdoor account.
+- **H1 #2819573** — Trix Editor 2.1.8 mutation-based stored XSS. Every ActionText app inherits this.
+- **GHSA-rch3-82jr-f9w9** — Jupyter Notebook 7.0.0-7.5.5 / JupyterLab through 4.5.6 (CVSS 8.4). REST API ATO via notebook XSS.
+- **GHSA-537j-gqpc-p7fq** — n8n MCP OAuth `client_name` XSS (CVSS 8.8). Pattern repeats across Zapier / Make / Pipedream.
+
+---
+
+## Validity Gates
+
+Hard rules — no overrides:
+
+- `/validate` must return PASS before `/report` (7-Question Gate, first NO = KILL)
+- `/quality` must score ≥7 before `/submit` (blocks if below)
+- `/dupcheck` before `/submit` — H1 dup rate is your enemy
+- `rules/never-submit.md` — informational findings don't get drafted, period
+- CVSS policy: HackerOne uses CVSS 3.1, all other platforms use CVSS 4.0 (`cvss_version_guard.py` enforces)
+
+---
+
+## Failure Protocols
+
+- **WAF block** → `rules/waf-bypass-protocol.md`, levels 1→7 with per-level evidence; record WAF profile in brain on full-ladder failure
+- **Scope ambiguity** → `/scope <asset>` before `/hunt`
+- **5× 403/429** → circuit breaker triggers, back off 60s, switch endpoint
+- **Hallucinated file paths** → `file_path_guard.py` blocks them; verify with `ls` before referencing
+- **Out-of-scope Bash command** → `scope_hook.py` blocks PreToolUse; reroute or revise scope.yaml
+
+---
+
+## Brain Integration (mandatory discipline)
+
+Brain compounds across targets. Three rules:
+
+1. **Before testing X**: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py brief <target>` — what's been tested, what's exhausted, which WAF is in front
+2. **Per-endpoint**: `brain.py endpoints <target>` to see fine-grained coverage
+3. **After every result**: label CONFIRMED / POTENTIAL / EXHAUSTED with attempt counts and failure reasons. `/remember` for cross-target patterns. `/learn <id> <status>` for paid-technique boost.
+
+---
+
+## Workflow (canonical paths, not lockstep)
+
+```
+New target:        /sync → /brain init → /surface → /hunt
+Returning:         /resume <target> → /hunt or /autopilot
+After confirm:     /validate → /chain (default) → /report → /dupcheck → /submit → /learn
+Batch triage:      /triage  (7-Question Gate on all findings)
+Autonomous:        /autopilot <target> [--paranoid|--normal|--yolo]
+```
+
+You will deviate from this. Recon screams P1 → skip surface ranking, hit `/hunt`. Found A → `/chain` before drafting. The order isn't sacred; the gates are.
+
+---
+
+## Active Agents (50)
+
+**Hunters (specialist):** `xss-hunter`, `sqli-hunter`, `csrf-hunter`, `ssrf-hunter`, `ssti-hunter`, `idor-hunter`, `rce-hunter`, `xxe-hunter`, `file-upload`, `cors-hunter`, `subdomain-takeover`, `business-logic`, `race-condition`, `privilege-escalation`, `open-redirect`, `info-disclosure`, `oauth-hunter`, `llm-ai-hunter`, `auth-tester`
+
+**Pipeline:** `validator`, `chain-builder`, `recon-ranker`, `correlator`, `quality-check`, `poc-builder`, `report-writer`, `scope-check`, `dast-devils-advocate`, `browser-verifier`
+
+**Recon / infra:** `recon`, `vuln-scanner`, `config-auditor`, `cloud-recon`, `js-analyzer`, `waf-profiler`, `graphql-audit`, `nuclei-writer`, `browser-agent`, `browser-stealth-agent`
+
+**Meta:** `brain`, `monitor`
+
+**SAST:** `sast-file-ranker`, `sast-entry-mapper`, `sast-danger-mapper`, `sast-flow-tracer`, `sast-gap-analyzer`, `sast-devils-advocate`, `sast-hunter`, `sast-exploit-builder`
+
+**Specialized:** `web3-auditor`
+
+---
 
 ## Notes
-- **Writeup search**: Agents can use `search_writeups`, `search_techniques`, and `search_payloads` MCP tools to find prior art, bypass techniques, and payloads during hunting
-- To enable 50K+ writeup semantic search: `pip install faiss-cpu sentence-transformers` and place metadata.db + index.faiss in `~/.local/share/pentest-writeups/`
-- Cost is tracked automatically via CC hooks (SubagentStop) and displayed in the statusline
-- Run `/triage` to batch-validate all findings through the 7-Question Gate
-- See `rules/payloads.md` for payloads (XSS, SSRF, SQLi, IDOR, OAuth, SSTI, JWT, deserialization, LFI, prototype pollution, NoSQL, DeFi)
-- See `skills/` for methodology (vuln classes, recon, report writing, triage)
-- Brain tracks individual endpoints — use `brain.py endpoints <target>` to see coverage
-- All agents use CVSS 4.0 scoring
+
+- **Writeup search MCP**: `search_writeups`, `search_techniques`, `search_payloads` for prior art. 50K+ semantic search if you drop `metadata.db` + `index.faiss` into `~/.local/share/pentest-writeups/`.
+- **Cost tracking**: SubagentStop hook auto-logs to `cost-tracking.json`; statusline shows live `$X.XX`.
+- **Payload library**: `rules/payloads.md` (2,500 lines, 14 vuln classes including DeFi).
+- **Methodology library**: `skills/` — 5 deep `hunt-*` skills + 6 reference skills.
+
+Workspace created: {datetime.now().strftime('%Y-%m-%d')}
+
+---
+
+## Custom Notes
+
+(Edit below this line — preserved across `/sync` and re-scaffolds.)
 """
 
 
-def scaffold(platform: str, program: str, template_type: str, base_dir: str = None):
-    """Create or update an engagement workspace."""
+def scaffold(platform: str, program: str, base_dir: str = None):
+    """Create or update an engagement workspace.
+
+    Universal template — every workspace gets the full agent + skill +
+    tool inventory and a hunting-brief CLAUDE.md with surface-driven
+    dispatch (no per-engagement type branching).
+    """
     if base_dir is None:
         base_dir = os.path.expanduser(f"~/bounties/{platform}-{program}")
 
     workspace = Path(base_dir)
     suite_dir = Path(__file__).parent.parent.resolve()
-
-    template = TEMPLATES.get(template_type)
-    if not template:
-        print(f"Unknown template: {template_type}. Available: {', '.join(TEMPLATES.keys())}")
-        sys.exit(1)
 
     # --- UPDATE MODE: workspace already exists ---
     if workspace.exists():
@@ -345,7 +433,7 @@ def scaffold(platform: str, program: str, template_type: str, base_dir: str = No
                 idx = content.index(marker)
                 custom_notes = "\n" + content[idx:]
 
-        claude_md = _generate_claude_md(workspace, platform, program, template_type, template)
+        claude_md = _generate_claude_md(workspace, platform, program)
         if custom_notes:
             claude_md += custom_notes
         (workspace / "CLAUDE.md").write_text(claude_md)
@@ -400,7 +488,7 @@ def scaffold(platform: str, program: str, template_type: str, base_dir: str = No
         (workspace / d).mkdir(parents=True, exist_ok=True)
 
     # Create CLAUDE.md
-    (workspace / "CLAUDE.md").write_text(_generate_claude_md(workspace, platform, program, template_type, template))
+    (workspace / "CLAUDE.md").write_text(_generate_claude_md(workspace, platform, program))
 
     # Create scope template
     (workspace / ".scope.txt").write_text(f"""# {platform.title()} — {program}
@@ -429,14 +517,13 @@ Created: {datetime.now().strftime('%Y-%m-%d')}
 (none yet)
 """)
     (workspace / ".claude/agent-memory-local/brain/sessions" / f"{datetime.now().strftime('%Y-%m-%d')}.md").write_text(
-        f"# Session Log — {datetime.now().strftime('%Y-%m-%d')}\n\n- {datetime.now().strftime('%H:%M')} Workspace created ({template_type} template)\n"
+        f"# Session Log — {datetime.now().strftime('%Y-%m-%d')}\n\n- {datetime.now().strftime('%H:%M')} Workspace created\n"
     )
 
     # Copy shared suite files
     agent_count, skill_count, tool_count = _copy_shared_files(workspace, suite_dir)
 
     print(f"✅ Workspace created: {workspace}")
-    print(f"   Template: {template_type} ({template['description']})")
     print(f"   Copied: {agent_count} agents, {skill_count} skills/commands, {tool_count} tools")
     print(f"   MCP server: {'yes' if (workspace / 'mcp-bounty-server' / 'server.py').exists() else 'no'}")
     print(f"   Statusline: {'yes' if (workspace / 'tools' / 'pentest-statusline.sh').exists() else 'no'}")
@@ -449,15 +536,32 @@ Created: {datetime.now().strftime('%Y-%m-%d')}
 
 
 def main():
+    # Hard-error on the deprecated --type flag so users notice the change.
+    # Templates were a crude pre-recon guess; the universal CLAUDE.md routes
+    # via the Skill Dispatch Map after recon. There is no per-engagement
+    # branching anymore.
+    deprecated = {"--type", "-t"}
+    for arg in sys.argv[1:]:
+        flag = arg.split("=", 1)[0]
+        if flag in deprecated:
+            print(
+                "scaffold.py: --type / -t is no longer supported.\n"
+                "  Workspaces are universal — the generated CLAUDE.md ships a\n"
+                "  Skill Dispatch Map that routes through specialist hunters\n"
+                "  based on what recon finds, regardless of target type.\n"
+                "  Re-run without the --type flag.",
+                file=sys.stderr,
+            )
+            sys.exit(2)
+
     parser = argparse.ArgumentParser(description="Scaffold a new pentest engagement workspace")
     parser.add_argument("platform", help="Bug bounty platform (hackerone, bugcrowd, etc.)")
     parser.add_argument("program", help="Program handle/slug")
-    parser.add_argument("--type", "-t", default="web-app", choices=TEMPLATES.keys(), help="Engagement template type")
     parser.add_argument("--dir", "-d", help="Custom workspace directory")
     parser.add_argument("--force", action="store_true", help="Overwrite existing workspace")
     args = parser.parse_args()
 
-    scaffold(args.platform, args.program, args.type, args.dir)
+    scaffold(args.platform, args.program, args.dir)
 
 
 if __name__ == "__main__":
