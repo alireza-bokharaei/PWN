@@ -1,14 +1,16 @@
 """OpenAI Codex CLI target.
 
-Verified against https://developers.openai.com/codex/ (April 2026):
+Verified against https://developers.openai.com/codex/ (May 2026):
   - Config: ~/.codex/config.toml (user) | .codex/config.toml (project)
   - MCP:    [mcp_servers.<name>] blocks inside config.toml
   - Rules:  AGENTS.md (walks up the tree; closer-to-cwd overrides)
   - Agents: ~/.codex/agents/<name>.toml | .codex/agents/<name>.toml
-  - Commands: .codex/commands/<name>.md (path confirmed for user scope;
-              docs on the exact dir name were inconclusive at research
-              time so we also create ~/.codex/prompts/ as a fallback for
-              older / preview builds).
+  - Prompts: ~/.codex/prompts/<name>.md (USER scope only — Codex does NOT
+            load prompts from project-scope `.codex/prompts/`. The
+            installer copies prompts to ~/.codex/prompts/ regardless of
+            --scope; project-scope reusable prompts on Codex require the
+            "skills" mechanism, which is a different file format we do
+            not yet emit.)
 
 We write TOML by hand — no deps.
 """
@@ -47,11 +49,24 @@ class CodexCli(Target):
         self._install_agents_md(ctx, result, base)
         # Native subagents
         self._install_subagents(ctx, result, base)
-        # Slash commands
-        self._install_commands(ctx, result, base)
+        # Custom prompts (Codex calls these "prompts", not "commands").
+        # Codex only loads from ~/.codex/prompts/ regardless of scope, so
+        # we always write to the global path even when --scope project.
+        prompts_base = codex_home()
+        self._install_prompts(ctx, result, prompts_base)
         # config.toml with MCP entries
         self._install_config_toml(ctx, result, base)
         return result
+
+    @staticmethod
+    def _mode_for_install(ctx: InstallContext) -> "translators.PathMode":
+        """Pick the right PathMode for the body preprocessor."""
+        if ctx.render_root is not None:
+            return translators.PathMode.RENDER
+        return (
+            translators.PathMode.INSTALL_GLOBAL if ctx.scope is Scope.GLOBAL
+            else translators.PathMode.INSTALL_PROJECT
+        )
 
     # ---------------------------------------------------------------
     def _install_agents_md(self, ctx, result, base: Path) -> None:
@@ -73,19 +88,39 @@ class CodexCli(Target):
 
     def _install_subagents(self, ctx, result, base: Path) -> None:
         agents_dir = base / "agents"
+        mode = self._mode_for_install(ctx)
+        repo_root = ctx.sources.repo_root
         for agent in ctx.sources.agents:
             dest = agents_dir / f"{agent.name}.toml"
-            self._write_text(dest, translators.render_agent_for_codex(agent), ctx, result)
+            self._write_text(
+                dest,
+                translators.render_agent_for_codex(agent, mode, repo_root),
+                ctx, result,
+            )
 
-    def _install_commands(self, ctx, result, base: Path) -> None:
-        # Primary path per docs: .codex/commands/<name>.md (Markdown body).
-        commands_dir = base / "commands"
+    def _install_prompts(self, ctx, result, base: Path) -> None:
+        """Write custom prompts to <base>/prompts/<name>.md.
+
+        Codex's actual format (verified May 2026):
+          ~/.codex/prompts/<name>.md with YAML frontmatter:
+            description: shown in the / menu
+            argument-hint: documents expected arguments
+        Body uses $1..$9 / $ARGUMENTS placeholders.
+        """
+        prompts_dir = base / "prompts"
+        mode = self._mode_for_install(ctx)
+        repo_root = ctx.sources.repo_root
         for cmd in ctx.sources.commands:
-            dest = commands_dir / f"{cmd.name}.md"
-            body = cmd.body
+            dest = prompts_dir / f"{cmd.name}.md"
+            body = translators.preprocess_body(cmd.body, mode, repo_root)
+            fm_lines = ["---"]
             if cmd.description:
-                body = f"# {cmd.description}\n\n{body}"
-            self._write_text(dest, body, ctx, result)
+                fm_lines.append(f"description: {cmd.description}")
+            if cmd.argument_hint:
+                fm_lines.append(f"argument-hint: {cmd.argument_hint}")
+            fm_lines.append("---")
+            text = "\n".join(fm_lines) + "\n\n" + body
+            self._write_text(dest, text, ctx, result)
 
     def _install_config_toml(self, ctx, result, base: Path) -> None:
         config = base / "config.toml"

@@ -113,6 +113,35 @@ def test_dry_run_changes_nothing(tmp_path: Path) -> None:
     assert _ls_files(proj) == []
 
 
+def test_codex_writes_prompts_not_commands(tmp_path: Path) -> None:
+    """Codex's actual format is ~/.codex/prompts/, not .codex/commands/."""
+    home = tmp_path / "home"
+    home.mkdir()
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / ".git").mkdir()
+
+    rc, log = _run(
+        ["install", "--targets", "codex", "--scope", "global",
+         "--project-root", str(proj), "--force"],
+        cwd=proj, env={"HOME": str(home)},
+    )
+    assert rc == 0, log
+
+    prompts = home / ".codex" / "prompts"
+    commands = home / ".codex" / "commands"
+    assert prompts.exists() and any(prompts.iterdir()), \
+        f"prompts/ should exist with files; got {list(home.rglob('*'))[:20]}"
+    assert not commands.exists(), \
+        f"commands/ must not exist (deprecated); got {list(commands.iterdir()) if commands.exists() else 'absent'}"
+
+    # Spot-check a prompt file has frontmatter
+    one = next(prompts.glob("*.md"))
+    text = one.read_text(encoding="utf-8")
+    assert text.startswith("---\n"), f"prompt missing frontmatter: {one}"
+    assert "description:" in text
+
+
 def test_json_merge_is_additive(tmp_path: Path) -> None:
     """Existing user keys in the MCP JSON must survive our merge."""
     proj = tmp_path / "proj"

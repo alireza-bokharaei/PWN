@@ -23,6 +23,9 @@ class InstallContext:
     project_root: Path   # only meaningful when scope == PROJECT
     dry_run: bool = False
     force: bool = False  # overwrite conflicting files instead of warning
+    # When set, targets render to <render_root>/providers/<id>/ using
+    # PathMode.RENDER instead of installing to project_root or scope home.
+    render_root: Path | None = None
 
 
 @dataclass
