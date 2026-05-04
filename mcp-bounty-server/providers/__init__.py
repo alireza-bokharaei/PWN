@@ -78,7 +78,16 @@ def build_registry() -> dict:
     extra_mod = _try_import("extra")
 
     if extra_mod and os.environ.get("INTIGRITI_TOKEN"):
-        registry["intigriti"] = extra_mod.IntigritiProvider(api_key=os.environ["INTIGRITI_TOKEN"])
+        # INTIGRITI_SPA_COOKIE is optional. When set, the provider also uses
+        # the SPA-private API to enrich scope/policy with program-specific
+        # in-scope intro, out-of-scope rules, severity guidance, FAQ, and the
+        # structured bounty table — none of which the read-only researcher
+        # API exposes. Cookie auth lasts ~2 weeks before the user must
+        # refresh it from devtools.
+        registry["intigriti"] = extra_mod.IntigritiProvider(
+            api_key=os.environ["INTIGRITI_TOKEN"],
+            spa_cookie=os.environ.get("INTIGRITI_SPA_COOKIE") or None,
+        )
     else:
         registry["intigriti"] = _StubProvider("Intigriti", "intigriti")
 

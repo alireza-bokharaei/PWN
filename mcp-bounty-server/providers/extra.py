@@ -33,73 +33,344 @@ def _fetch_json(url: str, headers: dict, timeout: int = 30) -> dict:
         raise
 
 
+def _fetch_json_optional(url: str, headers: dict, timeout: int = 30) -> Optional[dict]:
+    """Like _fetch_json but returns None on any auth/network failure.
+
+    Used for the SPA cookie-auth path where 401/403 should fall back gracefully
+    to the PAT-only researcher API rather than raising.
+    """
+    req = Request(url, headers=headers)
+    try:
+        with urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode())
+    except (HTTPError, OSError):
+        return None
+
+
 # --- Intigriti ---
 
 class IntigritiProvider(PlatformProvider):
+    """Intigriti researcher API client.
+
+    Two data sources:
+
+    1. Public researcher API at `api.intigriti.com/external/researcher/v1` —
+       authenticates with a Personal Access Token. Read-only, exposes 6 GET
+       endpoints. Returns the canonical structured scope (domains.content[])
+       and basic rules-of-engagement, but NOT the rich program description,
+       scope intro, OOS rules list, severity assessments, FAQs, or bounty
+       tables.
+
+    2. SPA-private API at `app.intigriti.com/api/core/researcher/programs` —
+       authenticates with the SPA session cookie (`__Host-Intigriti.Web.
+       Researcher`). This is what the web UI uses. Returns ~50KB of rich
+       payload including all the human-readable program copy.
+
+    Strategy: PAT path is mandatory and gives us a working baseline. The SPA
+    cookie path is opportunistic — if `INTIGRITI_SPA_COOKIE` is set, we
+    enrich scope (bounty ranges) and policy (intro + OOS rules + severity +
+    FAQ) with the SPA data. On 401 (cookie expired) we silently fall back
+    to PAT-only data.
+    """
+
     platform_name = "Intigriti"
     platform_id = "intigriti"
+    API_BASE = "https://api.intigriti.com/external/researcher/v1"
+    SPA_BASE = "https://app.intigriti.com/api/core/researcher"
+    BASE = API_BASE  # Backwards compat
+
+    # Maps Intigriti `domains.content[].type.value` → unified AssetType. Keys are
+    # lowercased and stripped of spaces so "Source code" and "Sourcecode" both hit.
+    _ASSET_TYPE_MAP = {
+        "url": AssetType.URL,
+        "wildcard": AssetType.WILDCARD,
+        "ipaddress": AssetType.IP_RANGE,
+        "iprange": AssetType.IP_RANGE,
+        "android": AssetType.MOBILE_APP,
+        "ios": AssetType.MOBILE_APP,
+        "device": AssetType.HARDWARE,
+        "hardware": AssetType.HARDWARE,
+        "sourcecode": AssetType.SOURCE_CODE,
+        "other": AssetType.OTHER,
+    }
+
+    # CVSS 3.1 base score → severity buckets used by Intigriti bounty tables.
+    # Tables list ranges by minScore/maxScore; we map each range to the highest
+    # severity it can reach (so 9.0-9.4 lands in CRITICAL not HIGH).
+    @staticmethod
+    def _cvss_to_severity(min_score: float, max_score: float) -> Severity:
+        if max_score >= 9.0:
+            return Severity.CRITICAL
+        if max_score >= 7.0:
+            return Severity.HIGH
+        if max_score >= 4.0:
+            return Severity.MEDIUM
+        if max_score >= 0.1:
+            return Severity.LOW
+        return Severity.NONE
+
+    def __init__(self, api_key=None, api_secret=None, spa_cookie: Optional[str] = None):
+        super().__init__(api_key, api_secret)
+        self._handle_to_uuid: dict[str, str] = {}
+        self._spa_cache: dict[str, Optional[dict]] = {}
+        # Accept either a bare value (just the session cookie) or a full
+        # `name=value; name2=value2` cookie header.
+        self._spa_cookie = self._normalize_cookie(spa_cookie) if spa_cookie else None
+
+    @staticmethod
+    def _normalize_cookie(raw: str) -> str:
+        raw = raw.strip()
+        if "=" in raw:
+            return raw  # User pasted the full Cookie header
+        return f"__Host-Intigriti.Web.Researcher={raw}"
 
     def _headers(self):
         return {"Authorization": f"Bearer {self.api_key}", "Accept": "application/json"}
 
+    def _spa_headers(self):
+        return {
+            "Cookie": self._spa_cookie or "",
+            "Accept": "application/json",
+            # The SPA-private API serves a 403 to default urllib UA; mirror a
+            # browser UA so the request looks like the SPA's own fetches.
+            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) Intigriti-MCP/1.0",
+        }
+
+    def _get_spa_program(self, uuid: str) -> Optional[dict]:
+        """Fetch the SPA-private program payload (rich content). None if the
+        cookie isn't set or auth failed."""
+        if not self._spa_cookie:
+            return None
+        if uuid in self._spa_cache:
+            return self._spa_cache[uuid]
+        data = _fetch_json_optional(f"{self.SPA_BASE}/programs/{uuid}", self._spa_headers())
+        self._spa_cache[uuid] = data
+        return data
+
+    def _resolve_uuid(self, program_handle: str) -> Optional[str]:
+        """Resolve a program handle to its UUID, cached per provider lifetime."""
+        if program_handle in self._handle_to_uuid:
+            return self._handle_to_uuid[program_handle]
+        data = _fetch_json(f"{self.BASE}/programs?limit=500", self._headers())
+        for record in data.get("records", []):
+            handle = record.get("handle")
+            uuid = record.get("id")
+            if handle and uuid:
+                self._handle_to_uuid[handle] = uuid
+        return self._handle_to_uuid.get(program_handle)
+
+    def _map_asset_type(self, type_value: str) -> AssetType:
+        return self._ASSET_TYPE_MAP.get(type_value.lower().replace(" ", ""), AssetType.OTHER)
+
+    @staticmethod
+    def _latest(versioned: list) -> Optional[dict]:
+        """Pick the entry with the highest createdAt from a versioned list.
+
+        SPA payloads expose history as `[{content, createdAt}, ...]`. The web
+        UI shows the latest revision; we do the same.
+        """
+        if not versioned:
+            return None
+        return max(versioned, key=lambda x: (x or {}).get("createdAt", 0))
+
+    def _bounty_ranges_from_spa(self, spa: dict) -> list[BountyRange]:
+        """Extract structured BountyRange entries from the SPA's bountyTables.
+
+        Bounty tables are CVSS-score keyed (minScore/maxScore + minBounty/
+        maxBounty). We collapse each row into our severity buckets and keep the
+        widest min-max envelope per severity (covers programs that publish
+        multiple per-asset-tier tables).
+        """
+        if not spa or not spa.get("bountyTables"):
+            return []
+        latest = self._latest(spa["bountyTables"])
+        if not latest:
+            return []
+        content = latest.get("content") or {}
+        currency = content.get("currency", "EUR")
+
+        by_sev: dict[Severity, tuple[float, float]] = {}
+        for row in content.get("bountyRows", []) or []:
+            for rng in row.get("bountyRanges", []) or []:
+                sev = self._cvss_to_severity(
+                    float(rng.get("minScore", 0.0)),
+                    float(rng.get("maxScore", 0.0)),
+                )
+                lo = float((rng.get("minBounty") or {}).get("value", 0))
+                hi = float((rng.get("maxBounty") or {}).get("value", 0))
+                cur = by_sev.get(sev)
+                if cur is None:
+                    by_sev[sev] = (lo, hi)
+                else:
+                    by_sev[sev] = (min(cur[0], lo), max(cur[1], hi))
+
+        return [
+            BountyRange(severity=sev, min_amount=lo, max_amount=hi, currency=currency)
+            for sev, (lo, hi) in by_sev.items()
+        ]
+
     async def get_scope(self, program_handle: str) -> Optional[ProgramScope]:
-        data = _fetch_json(
-            f"https://app.intigriti.com/api/core/researcher/programs/{quote(program_handle)}",
-            self._headers(),
-        )
+        uuid = self._resolve_uuid(program_handle)
+        if not uuid:
+            return None
+        data = _fetch_json(f"{self.API_BASE}/programs/{uuid}", self._headers())
         if not data:
             return None
 
+        # Intigriti encodes in-scope vs out-of-scope on the SAME domains.content
+        # array via the `tier` field. tier.id == 5 / value == "Out Of Scope"
+        # marks an asset as explicitly out of scope. Everything else is in scope
+        # at some bounty tier (Tier 1/2/3, etc).
         in_scope, out_of_scope = [], []
-        for domain in data.get("domains", []):
+        for entry in (data.get("domains") or {}).get("content", []):
+            type_value = (entry.get("type") or {}).get("value", "")
+            tier = entry.get("tier") or {}
+            tier_id = tier.get("id")
+            tier_value = tier.get("value", "")
+            is_oos = tier_id == 5 or tier_value.lower() == "out of scope"
+
+            description = (entry.get("description") or "").strip()
+            # For in-scope items the tier label is meaningful (Tier 1/2/3) and
+            # belongs in notes. For OOS items the tier label is just "Out Of
+            # Scope" — redundant once we've routed it to out_of_scope, so drop it.
+            note_parts = [description] if is_oos else [p for p in (tier_value, description) if p]
             asset = ScopeAsset(
-                asset=domain.get("endpoint", ""),
-                asset_type=AssetType.URL if domain.get("type") == 1 else AssetType.OTHER,
-                eligible=domain.get("inScope", True),
-                notes=domain.get("description", ""),
+                asset=entry.get("endpoint", ""),
+                asset_type=self._map_asset_type(type_value),
+                eligible=not is_oos,
+                notes=" — ".join(p for p in note_parts if p),
             )
-            (in_scope if asset.eligible else out_of_scope).append(asset)
+            (out_of_scope if is_oos else in_scope).append(asset)
+
+        web_detail = (data.get("webLinks") or {}).get("detail", "")
+
+        # Enrich with bounty ranges from the SPA's bountyTables when available.
+        # PAT-only mode leaves bounty_ranges empty (caller's renderer falls
+        # back to "see program page for bounty table").
+        spa = self._get_spa_program(uuid)
+        bounty_ranges = self._bounty_ranges_from_spa(spa) if spa else []
+
+        # Surface "is the program currently active" via response_targets so the
+        # rendered scope.md/.yaml includes operational context. Keys are
+        # rendered as a Program Metadata section by scope_to_markdown.
+        response_targets = {}
+        if spa:
+            for k, label in (
+                ("submissionCount", "Total submissions"),
+                ("acceptedSubmissionCount", "Accepted submissions"),
+                ("identityCheckedRequired", "Identity check required"),
+                ("twoFactorRequired", "2FA required"),
+                ("eeaRequired", "EEA-only program"),
+                ("companyName", "Company"),
+            ):
+                if k in spa and spa[k] is not None:
+                    response_targets[label] = str(spa[k])
 
         return ProgramScope(
             platform=Platform.INTIGRITI,
             program_handle=program_handle,
             program_name=data.get("name", program_handle),
-            program_url=f"https://app.intigriti.com/researcher/programs/{program_handle}/detail",
+            program_url=web_detail or f"https://app.intigriti.com/researcher/program-redirect/{program_handle}",
             in_scope=in_scope,
             out_of_scope=out_of_scope,
-            last_updated=data.get("lastUpdated", ""),
+            bounty_ranges=bounty_ranges,
+            response_targets=response_targets,
+            last_updated=str((data.get("domains") or {}).get("createdAt", "")),
         )
 
     async def get_policy(self, program_handle: str) -> Optional[ProgramPolicy]:
-        data = _fetch_json(
-            f"https://app.intigriti.com/api/core/researcher/programs/{quote(program_handle)}",
-            self._headers(),
-        )
+        uuid = self._resolve_uuid(program_handle)
+        if not uuid:
+            return None
+        data = _fetch_json(f"{self.API_BASE}/programs/{uuid}", self._headers())
         if not data:
             return None
+
+        roe_content = ((data.get("rulesOfEngagement") or {}).get("content") or {})
+        testing_req = roe_content.get("testingRequirements") or {}
+
+        restrictions = []
+        if testing_req.get("intigritiMe"):
+            restrictions.append("Must use intigriti.me email/IP for testing")
+        if testing_req.get("userAgent"):
+            restrictions.append(f"Required User-Agent: {testing_req['userAgent']}")
+        if testing_req.get("requestHeader"):
+            restrictions.append(f"Required header: {testing_req['requestHeader']}")
+        if testing_req.get("automatedTooling") is not None:
+            label = {0: "allowed", 1: "restricted", 2: "forbidden"}.get(
+                testing_req["automatedTooling"], f"code={testing_req['automatedTooling']}"
+            )
+            restrictions.append(f"Automated tooling: {label}")
+
+        # Compose policy_text: PAT-only path gives only the generic RoE
+        # description (~1KB). When the SPA cookie is wired, we prepend the
+        # program description and append the program-specific in-scope intro,
+        # OOS rules, severity assessments, and FAQs — that's what shows up on
+        # the program page.
+        policy_sections: list[str] = []
+        spa = self._get_spa_program(uuid)
+        if spa:
+            blurb = (spa.get("description") or "").strip()
+            if blurb:
+                policy_sections.append(f"## Description\n\n{blurb}")
+            in_scope_md = self._latest_section_text(spa.get("inScopes"))
+            if in_scope_md:
+                policy_sections.append(f"## In-Scope Rules\n\n{in_scope_md}")
+            out_of_scope_md = self._latest_section_text(spa.get("outOfScopes"))
+            if out_of_scope_md:
+                policy_sections.append(f"## Out-of-Scope Rules\n\n{out_of_scope_md}")
+            sev_md = self._latest_section_text(spa.get("severityAssessments"))
+            if sev_md:
+                policy_sections.append(f"## Severity Assessment\n\n{sev_md}")
+            faq_md = self._latest_section_text(spa.get("faqs"))
+            if faq_md:
+                policy_sections.append(f"## FAQ\n\n{faq_md}")
+
+        # The generic RoE block (~1KB) is shared across many Intigriti
+        # programs — keep it at the bottom under its own heading so the
+        # program-specific sections lead.
+        roe_text = (roe_content.get("description") or "").strip()
+        if roe_text:
+            policy_sections.append(f"## Rules of Engagement\n\n{roe_text}")
+
+        # If the SPA cookie wasn't available we still want a useful policy_text
+        # — fall back to the generic RoE alone (matches pre-cookie behaviour).
+        if not policy_sections:
+            policy_sections.append(roe_text)
+
         return ProgramPolicy(
             platform=Platform.INTIGRITI,
             program_handle=program_handle,
-            policy_text=data.get("description", ""),
-            safe_harbor=data.get("legalSafeHarbor", False),
-            testing_restrictions=data.get("outOfScopeRules", []),
+            policy_text="\n\n".join(s for s in policy_sections if s),
+            safe_harbor=bool(roe_content.get("safeHarbour", False)),  # British spelling in API
+            testing_restrictions=restrictions,
         )
 
+    @classmethod
+    def _latest_section_text(cls, versioned: Optional[list]) -> str:
+        """Return `.content.content` (markdown body) of the latest revision.
+
+        SPA section payloads nest the actual text two levels deep:
+        `[{content: {content: "..."}, createdAt: ...}]`. Some entries (notably
+        rulesOfEngagements) put a structured dict at the inner key instead of
+        a string — we ignore those here since the structured fields are read
+        elsewhere.
+        """
+        if not versioned:
+            return ""
+        latest = cls._latest(versioned)
+        if not latest:
+            return ""
+        inner = ((latest.get("content") or {}).get("content"))
+        return inner.strip() if isinstance(inner, str) else ""
+
     async def search_hacktivity(self, program_handle: str, query: str = "", limit: int = 50) -> list[HacktivityEntry]:
-        data = _fetch_json(
-            f"https://app.intigriti.com/api/core/researcher/programs/{quote(program_handle)}/submissions?limit={limit}",
-            self._headers(),
-        )
-        return [
-            HacktivityEntry(
-                report_id=str(s.get("id", "")),
-                title=s.get("title", ""),
-                severity=SEVERITY_MAP.get(str(s.get("severity", "")).lower(), Severity.NONE),
-                state=s.get("state", ""),
-                platform=Platform.INTIGRITI,
-            )
-            for s in data.get("records", data if isinstance(data, list) else [])
-        ][:limit]
+        # The Intigriti researcher API does not expose disclosed reports for
+        # other researchers — submissions are private to the reporter. The
+        # public hacktivity feed at app.intigriti.com/researcher/hacktivity is
+        # served via the SPA and needs a session cookie, not a PAT. Return
+        # empty rather than 404'ing.
+        return []
 
 
 # --- Immunefi (web3 — public program listing, no auth needed for basic data) ---

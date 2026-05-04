@@ -326,34 +326,32 @@ def submit_bugcrowd(
 def submit_intigriti(
     report: ReportSubmission,
     program_handle: str,
-    token: str,
+    token: str = "",
 ) -> SubmissionResult:
-    """Submit a report to Intigriti."""
-    body = {
-        "title": report.title,
-        "severity": {"critical": 4, "high": 3, "medium": 2, "low": 1}.get(report.severity.value, 2),
-        "description": format_generic_report_body(report),
-        "endpoint": report.asset,
-        "type": report.vulnerability_type,
-    }
+    """Intigriti's researcher API is read-only — no submission endpoint exists.
 
-    result = _post_json(
-        f"https://app.intigriti.com/api/core/researcher/programs/{quote(program_handle)}/submissions",
-        {"Authorization": f"Bearer {token}", "Accept": "application/json"},
-        body,
+    Confirmed against the official Swagger spec at
+    https://api.intigriti.com/external/researcher/swagger/v1.0/swagger.json
+    which exposes only GET endpoints (programs, payouts, program activities).
+    Submissions go through the SPA at app.intigriti.com with cookie auth.
+
+    Mirrors the Bugcrowd handler: save a draft locally and surface the
+    program's web URL where the researcher pastes the content.
+    """
+    draft_path = save_draft(report, "intigriti", program_handle)
+    submit_url = (
+        f"https://app.intigriti.com/researcher/program-redirect/"
+        f"{quote(program_handle)}"
     )
-
-    if result.get("error"):
-        return SubmissionResult(
-            success=False, status="error",
-            message=f"Intigriti API error: {result.get('message', '')}",
-            platform=Platform.INTIGRITI,
-        )
-
-    sub_id = result.get("submissionId", result.get("id", ""))
     return SubmissionResult(
-        success=True, report_id=str(sub_id), status="submitted",
-        message="Report submitted to Intigriti",
+        success=False,
+        status="draft_saved",
+        message=(
+            f"Intigriti's researcher API is read-only — no submission API.\n"
+            f"Draft saved to: {draft_path}\n"
+            f"Submit manually at: {submit_url}\n"
+            f"On the program page, click 'Submit a finding' and paste the draft."
+        ),
         platform=Platform.INTIGRITI,
     )
 

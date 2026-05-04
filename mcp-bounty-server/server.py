@@ -11,7 +11,12 @@ Setup:
 Configure via environment variables:
     HACKERONE_USERNAME, HACKERONE_TOKEN
     BUGCROWD_EMAIL, BUGCROWD_PASSWORD, BUGCROWD_TOTP_SECRET
-    INTIGRITI_TOKEN
+    INTIGRITI_TOKEN              # Personal Access Token (researcher API)
+    INTIGRITI_SPA_COOKIE         # Optional: __Host-Intigriti.Web.Researcher
+                                 # cookie value from devtools. Enables rich
+                                 # policy.md sections (in-scope intro, OOS
+                                 # rules, severity, FAQ, bounty table).
+                                 # Lasts ~2 weeks; refresh when expired.
     YESWEHACK_TOKEN
 """
 
