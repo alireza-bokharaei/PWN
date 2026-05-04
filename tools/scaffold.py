@@ -21,6 +21,42 @@ from pathlib import Path
 from datetime import datetime
 
 
+def _prune_stale_files(src_dir: Path, dst_dir: Path, glob: str = "*") -> int:
+    """Delete files in dst_dir that no longer exist in src_dir.
+
+    Used for suite-shared directories (e.g. .claude/agents/, rules/) where
+    every file is owned by the suite, never the workspace. Returns count
+    pruned.
+    """
+    if not src_dir.exists() or not dst_dir.exists():
+        return 0
+    src_names = {p.name for p in src_dir.glob(glob)}
+    pruned = 0
+    for f in dst_dir.glob(glob):
+        if f.is_file() and f.name not in src_names:
+            f.unlink()
+            pruned += 1
+    return pruned
+
+
+def _prune_stale_subdirs(src_dir: Path, dst_dir: Path) -> int:
+    """Delete subdirectories in dst_dir that no longer exist in src_dir.
+
+    Used for suite-shared directories that contain per-skill or per-tool
+    subdirectories (e.g. .claude/skills/, top-level skills/). Returns count
+    pruned.
+    """
+    if not src_dir.exists() or not dst_dir.exists():
+        return 0
+    src_names = {p.name for p in src_dir.iterdir() if p.is_dir()}
+    pruned = 0
+    for d in dst_dir.iterdir():
+        if d.is_dir() and d.name not in src_names:
+            shutil.rmtree(d)
+            pruned += 1
+    return pruned
+
+
 def _copy_shared_files(workspace: Path, suite_dir: Path):
     """Copy/update shared suite files (agents, commands, tools, MCP server, settings)."""
     import json as _json
@@ -43,20 +79,28 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
         if stale.exists() and stale.is_dir():
             shutil.rmtree(stale)
 
-    # Copy agents (overwrite — these are shared, not user-modified)
+    # Copy agents (overwrite + prune — suite-shared, not user-modified).
+    # shutil.copytree(dirs_exist_ok=True) doesn't remove files that no
+    # longer exist in source, so we explicitly prune anything in the
+    # workspace's .claude/agents/ that isn't in suite/.claude/agents/.
+    # Stale examples: escalator.md, xss-{reflected,stored,dom}.md (merged
+    # into xss-hunter), autopilot.md (migrated to a skill).
     agents_src = suite_dir / ".claude" / "agents"
     agents_dst = workspace / ".claude" / "agents"
     agents_dst.mkdir(parents=True, exist_ok=True)
     if agents_src.exists():
         shutil.copytree(agents_src, agents_dst, dirs_exist_ok=True)
+        _prune_stale_files(agents_src, agents_dst, glob="*.md")
 
-    # Copy Claude Code skills (overwrite) — these are what used to live in
-    # .claude/commands/ pre-April-2026 plus any native skills.
+    # Copy Claude Code skills (overwrite + prune) — slash-command skills
+    # in .claude/skills/<name>/SKILL.md. Each skill is a directory; prune
+    # whole directories that no longer exist in source.
     claude_skills_src = suite_dir / ".claude" / "skills"
     claude_skills_dst = workspace / ".claude" / "skills"
     claude_skills_dst.mkdir(parents=True, exist_ok=True)
     if claude_skills_src.exists():
         shutil.copytree(claude_skills_src, claude_skills_dst, dirs_exist_ok=True)
+        _prune_stale_subdirs(claude_skills_src, claude_skills_dst)
 
     # Copy CLI tools (overwrite) — exclude the installer package and its tests
     tools_src = suite_dir / "tools"
@@ -83,6 +127,13 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
                 src, workspace / dirname,
                 dirs_exist_ok=True, ignore=ignore,
             )
+
+    # Prune stale skill subdirectories (top-level skills/) and stale
+    # rule files (rules/). Both are suite-shared; user work product
+    # never lives in them. tools/ is intentionally not pruned because
+    # users and agents drop target-specific scripts there.
+    _prune_stale_subdirs(suite_dir / "skills", workspace / "skills")
+    _prune_stale_files(suite_dir / "rules", workspace / "rules", glob="*.md")
 
     # Write .claude/settings.json with absolute paths (hooks + statusline;
     # MCP servers now live in .mcp.json per current Claude Code docs).
@@ -380,7 +431,10 @@ You will deviate from this. Recon screams P1 → skip surface ranking, hit `/hun
 - **Methodology library**: `skills/` — 5 deep `hunt-*` skills + 6 reference skills.
 
 Workspace created: {datetime.now().strftime('%Y-%m-%d')}
+"""
 
+
+_CUSTOM_NOTES_PLACEHOLDER = """
 ---
 
 ## Custom Notes
@@ -423,19 +477,23 @@ def scaffold(platform: str, program: str, base_dir: str = None):
         agent_count, skill_count, tool_count = _copy_shared_files(workspace, suite_dir)
 
         # Regenerate CLAUDE.md (suite boilerplate — always stays current)
-        # Preserve any "## Custom Notes" section from existing file
+        # Preserve any "## Custom Notes" section from existing file. If the
+        # marker appears multiple times (e.g. previous-run duplication bug),
+        # take from the LAST occurrence so user-edited content survives.
         custom_notes = ""
         existing_claude = workspace / "CLAUDE.md"
         if existing_claude.exists():
             content = existing_claude.read_text()
             marker = "## Custom Notes"
             if marker in content:
-                idx = content.index(marker)
-                custom_notes = "\n" + content[idx:]
+                idx = content.rfind(marker)
+                custom_notes = "\n---\n\n" + content[idx:]
 
         claude_md = _generate_claude_md(workspace, platform, program)
-        if custom_notes:
-            claude_md += custom_notes
+        # Always re-append a Custom Notes section: preserved one if the
+        # workspace had it (with user edits), otherwise the empty
+        # placeholder. Never duplicate.
+        claude_md += custom_notes if custom_notes else _CUSTOM_NOTES_PLACEHOLDER
         (workspace / "CLAUDE.md").write_text(claude_md)
 
         # Ensure brain skeleton files exist (don't overwrite if they have data)
@@ -487,8 +545,10 @@ def scaffold(platform: str, program: str, base_dir: str = None):
     for d in dirs:
         (workspace / d).mkdir(parents=True, exist_ok=True)
 
-    # Create CLAUDE.md
-    (workspace / "CLAUDE.md").write_text(_generate_claude_md(workspace, platform, program))
+    # Create CLAUDE.md (with an empty Custom Notes placeholder users can fill)
+    (workspace / "CLAUDE.md").write_text(
+        _generate_claude_md(workspace, platform, program) + _CUSTOM_NOTES_PLACEHOLDER
+    )
 
     # Create scope template
     (workspace / ".scope.txt").write_text(f"""# {platform.title()} — {program}
