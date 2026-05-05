@@ -70,6 +70,12 @@
             "command": "uv run python3 $CLAUDE_PROJECT_DIR/tools/cvss_version_guard.py",
             "timeout": 3,
             "statusMessage": "Checking CVSS version..."
+          },
+          {
+            "type": "command",
+            "command": "uv run python3 $CLAUDE_PROJECT_DIR/tools/validity_guard.py",
+            "timeout": 3,
+            "statusMessage": "Scanning draft for never-submit signals..."
           }
         ]
       }
