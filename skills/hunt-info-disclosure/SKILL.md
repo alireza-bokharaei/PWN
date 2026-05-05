@@ -1016,6 +1016,13 @@ If any of the 5 fails: **stop**. You have a finding, not a report. Common kill-l
 - Impact: Live UAT credentials exposed — could enable unauthorized access to NASA earthdata systems, data extraction, API abuse. NASA classified P3 (medium severity) per Bugcrowd VRT.
 - Disclosed source: Bugcrowd disclosure at https://redpacketsecurity.com/bugcrowd-bugbounty-disclosure-publicly-accessible-env-file-exposing-hardcoded-credentials-on-nasa-s-git-repository (disclosed by _x3ro_, 2025-08-20). NASA VDP is informational/kudos only — but the same finding on a paid program (commercial SaaS) would be low to mid four-figure depending on credential scope.
 
+**Example 6 — `glances-central-browser-serverslist-downstream-credentials` (low five-figure bounty range on monitoring platforms and internal SaaS observability stacks — GHSA-r297-p3v4-wp8m / GHSA-gfc2-9qmw-w7vh 2026 critical)**
+- Setup: Glances Central Browser mode exposed `/api/4/serverslist` without adequate access control. The endpoint returned the configured downstream server inventory, including connection metadata and credentials used by the central node.
+- Discovery: Researcher or hunter fingerprints Glances via `/api/4/status`, `/api/4/pluginslist`, permissive CORS, and the Central Browser UI, then requests `/api/4/serverslist` directly from an unauthenticated browser or curl session.
+- Exploitation: Response body contains reusable host, port, username, password, token, or URL material for monitored servers. Validate only that the credential shape and target ownership are real; do not log into downstream infrastructure unless the program explicitly authorizes validation.
+- Impact: One unauthenticated monitoring endpoint becomes a credential inventory leak for the fleet. On a SaaS or managed-infrastructure program this is materially stronger than "dashboard exposed" because it proves reusable secrets for internal systems.
+- Disclosed source: GHSA-r297-p3v4-wp8m and GHSA-gfc2-9qmw-w7vh (Glances 2026 critical). Treat as the canonical report frame for any observability product that exposes configured downstream targets or agent tokens through inventory APIs.
+
 ## Anti-Targets / What's Dead
 
 The kill-list. Where NOT to point the cannon.
@@ -1048,3 +1055,48 @@ The kill-list. Where NOT to point the cannon.
 **Ground rule for impact in 2026:** generic info-disclosure pays mid three-figure to low four-figure; chained to active credential validation pays mid four-figure; chained to cloud-infrastructure read pays low to mid five-figure; full database access via leaked credentials pays mid five-figure on programs that pay this class. Always validate credentials before reporting — `aws sts get-caller-identity`, `curl https://api.github.com/user -H "Authorization: ..."`, etc. Dead credentials reduce the report to informational.
 
 **Currency tip:** ~12 of the verified CVEs/GHSAs cited in this skill are from 2024-2026. Re-verify with `verify_citations.py` before finalizing any report; Spring releases security patches frequently and version constraints may shift.
+
+## Top-Tier Operating Manual
+
+**90-minute hunt loop**
+1. 0-10 min: choose asset class by payout: actuator/heapdump, `.git`, `.env`, cloud bucket, debug endpoint, source repo, mobile binary, API over-fetch, stack trace.
+2. 10-25 min: fingerprint every in-scope subdomain for exposed files and management endpoints. Prioritize staging, admin, old, dev, preview, and regional hosts.
+3. 25-45 min: pull only the minimum artifact needed: first 50 lines of `.env`, `.git/config`, actuator index, bucket listing headers, one redacted API object.
+4. 45-65 min: validate materiality. Check whether a key is live, whether PII is private, whether source is proprietary, whether endpoint reveals credentials or tenant data.
+5. 65-80 min: upgrade or kill. Upgrade through active credential, cloud role identity, record count, regulatory class, or cross-tenant impact. Kill version banners and generic paths.
+6. 80-90 min: package redacted proof. Do not download bulk data. Do not pivot beyond identity validation.
+
+**Decision tree**
+- If the leak is only banner/version/path, kill unless it maps to an exploitable unpatched CVE.
+- If the leak contains credentials, validate liveness safely and stop.
+- If the leak contains source code, scan for secrets and proprietary logic, then stop at counts.
+- If the leak contains PII, count records from metadata or listing names; sample only your own or three redacted records.
+- If the leak is `.git`, recover repo only when object files are reachable; `HEAD` alone is not enough.
+- If actuator exposes `/health` only, kill. If `/env`, `/heapdump`, `/configprops`, or `/gateway` is exposed, prioritize immediately.
+
+**False-positive graveyard**
+- Public S3 bucket with marketing assets: kill.
+- Source map containing only client code shipped to users: kill unless it exposes server secrets or private endpoints.
+- Dead credential from TruffleHog: kill or report as hygiene only if program accepts it.
+- Stack trace with framework name only: kill.
+- Swagger docs for public API: kill unless hidden private endpoints or auth bypass are proven.
+- `/actuator/health` or `/metrics` without sensitive labels: kill.
+
+**Program economics**
+- Active cloud credentials beat almost every other info-disclosure proof.
+- PII record count matters: healthcare, finance, children, government IDs, and location data raise severity.
+- Credential exposure is heavily policy-dependent. Confirm the program accepts leaked-secret reports before spending time.
+- Debug endpoints pay when they reveal secrets, request data, process args, or internal admin topology.
+- Source disclosure pays when it includes private repo contents, deploy secrets, or proprietary business logic.
+
+**Report framing**
+- Weak: "The `.env` file is public."
+- Strong: "The public `.env` exposes a live AWS access key. `aws sts get-caller-identity` proves the key belongs to the target account and role `prod-app-readonly`. I did not list or download buckets; the role identity is sufficient to prove credential compromise."
+- Expected pushback: "No customer data shown." Rebuttal: "I intentionally stopped at credential validation. The exposed role identity demonstrates unauthorized access potential without unsafe data access."
+- Expected pushback: "This is a public bucket." Rebuttal: "The listed objects include private KYC document names and three redacted samples from my own account prove unauthenticated read."
+
+**Automation harness**
+- Use a subdomain-to-exposure scanner with per-path safe fetch limits: max bytes, max lines, no recursive download by default.
+- Pipe secrets through verified detectors only, then validate with provider identity calls rather than data reads.
+- Keep `evidence.json`: URL, status, content-type, bytes read, sensitive pattern, validation command, redaction status.
+- Add a hard stop flag when a live credential is found; the next action should be report writing, not pivoting.

@@ -1067,6 +1067,14 @@ Before you write the report, prove these five things:
 
 If any of the 5 fails: **stop**. You have a finding, not a report. The N/A rate hits zero when this gate is enforced.
 
+## Top-Tier Hunter Decision Engine
+
+RCE hunting is mostly target selection and proof discipline. Before firing payloads, classify the surface: pre-auth internet-facing, post-auth tenant-scoped, admin-only, internal via SSRF, CI/CD runner, GitOps controller, ML/model server, or agent/tool runtime. The same primitive has different value in each bucket.
+
+**Stop in 15 minutes** when you only have a code smell, OOB DNS without process proof, a patched CVE version, or an admin-only path with no privilege escalation. **Keep chaining** when execution sits near credentials, CI tokens, cloud metadata, package publishing, Kubernetes ServiceAccounts, or model registry storage. **Report immediately** after `id`/`hostname` and one blast-radius proof; do not read secrets to make the report scarier.
+
+**Minimum proof ceiling:** `id`, `hostname`, command timestamp, and a harmless marker file are enough. For CI/CD, prove token scope with metadata endpoint or permission block rather than using the token. For K8s/GitOps, show ServiceAccount name and RBAC permissions, not live Secret contents. For cloud, show role ARN via safe identity call, not bucket downloads.
+
 ## Real Impact Examples
 
 **Example 1 — `react-server-components-vercel-waf-bypass` (low-to-mid five-figure bounty range, 1-link RCE + WAF bypass — CVE-2025-55182 NVD-verified)**
@@ -1104,6 +1112,13 @@ If any of the 5 fails: **stop**. You have a finding, not a report. The N/A rate 
 - Impact: pre-auth RCE on Confluence server with read access to `/etc/hosts` (other internal hosts revealed), wiki content (sensitive design docs, SSO config), and proximity to internal services. Mapped to "loss of confidentiality of internal architecture documents and credentials" per program's policy.
 - Disclosed source: H1 hacktivity 2024-2025 entries against deptofdefense and other VDP programs; CVE-2023-22527 (NVD); Atlassian advisory CONFSERVER-93832; ProjectDiscovery nuclei template `http/cves/2023/CVE-2023-22527.yaml`. DoD VDP pays kudos through low four-figure for hall-of-fame entries; the *same nuclei command* against a paid program with Confluence in scope (multiple Atlassian program-aligned bug bounties) returns mid four-figure to low five-figure.
 
+**Example 6 — `ingress-nginx-admission-controller-template-rce` (mid five-figure bounty range on Kubernetes platforms — CVE-2025-1974 NVD-verified)**
+- Setup: managed Kubernetes platform exposes ingress-nginx admission controller inside the cluster. Any pod-network attacker can submit crafted Ingress resources for validation; controller runs with access to cluster configuration and mounted credentials.
+- Discovery: hunter identifies ingress-nginx admission webhook endpoint and version through cluster metadata, Helm values, or exposed `/metrics` labels. Version matches the vulnerable CVE-2025-1974 range.
+- Exploitation: submit a harmless validation request that proves template/code execution in the admission controller context and returns `id`/`hostname` or triggers an OOB callback. Stop at execution proof; do not read cluster Secrets.
+- Impact: admission-controller RCE usually collapses namespace boundaries because the controller's ServiceAccount and mounted files sit near cluster-wide routing and TLS material. In managed SaaS, this is a path from tenant pod to platform control plane.
+- Disclosed source: CVE-2025-1974 (NVD-verified, CVSS 9.8); ingress-nginx security advisory and Kubernetes ecosystem patch guidance. Bounty range mid five-figure on Kubernetes hosting, cloud, and enterprise GitOps programs when demonstrated from a tenant-scoped foothold.
+
 ## Anti-Targets / What's Dead
 
 The kill-list. Where NOT to point the cannon. Knowing what's dead saves more time than knowing what's alive.
@@ -1133,3 +1148,49 @@ The kill-list. Where NOT to point the cannon. Knowing what's dead saves more tim
 **Ground rule for chain depth in 2026:** single-bug RCEs are mostly OSS or pre-auth on enterprise asset-replay. Chains pay 2-10x more on managed SaaS. If your finding is single-bug on a SaaS, spend 30 minutes building the chain *before* writing the report. Use the Chains section as templates.
 
 **Currency tip:** 30+ of the verified CVEs cited in this skill are from 2024-2026. Re-verify with `verify_citations.py` before finalizing any report citing them, in case any were withdrawn or modified after this skill was generated.
+
+## Top-Tier Operating Manual
+
+**90-minute hunt loop**
+1. 0-10 min: classify execution surface: template, deserialization, command injection, file upload, CI/CD, GitOps, model server, agent tool, dependency CVE, or parser.
+2. 10-25 min: fingerprint exact version, reachability, auth level, runtime user, and network position.
+3. 25-45 min: run the safest proof for that class: arithmetic for SSTI, OOB plus `id` for command execution, marker file for file write, harmless callback for CI.
+4. 45-60 min: verify blast radius without reading secrets: runtime identity, container namespace, ServiceAccount name, cloud role ARN, token permission metadata.
+5. 60-75 min: decide whether to chain. Chain only toward CI secrets, package publish, cloud identity, Kubernetes RBAC, model registry, or tenant escape.
+6. 75-90 min: write report with proof ceiling clearly stated. RCE reports die when hunters over-exploit.
+
+**Decision tree**
+- If you only have OOB DNS, get process output or kill.
+- If path is admin-only, look for privilege escalation first.
+- If CVE version is patched, stop unless you have bypass proof.
+- If command injection reaches `id`, stop and report before secret reads.
+- If execution is inside a tenant pod, test namespace and ServiceAccount identity safely.
+- If CI token exists, prove permission from workflow config rather than using it.
+
+**False-positive graveyard**
+- `eval()` in dead code: kill unless input reaches it.
+- `readObject()` without gadget chain: kill.
+- File upload accepting `.php` but storing on object storage: kill unless executable path exists.
+- OOB callback from SSRF parser: not RCE unless process output or command side effect is proven.
+- CVE scanner hit on cloud-managed product: kill unless self-hosted asset version is confirmed.
+- Sandbox escape claim without escaping sandbox: file as sandboxed code execution only.
+
+**Program economics**
+- Pre-auth internet RCE is the ceiling.
+- CI/CD and GitOps RCE often equal supply-chain compromise and can outpay webapp RCE.
+- Model-server RCE is rising because model hosts carry customer data and API keys.
+- Post-auth RCE pays when the required role is low-priv or signup is open.
+- Admin-only RCE often pays low unless admin is reachable through another bug.
+
+**Report framing**
+- Weak: "I got command execution."
+- Strong: "Unauthenticated request to `/summarize` reaches unsafe pickle deserialization. The attached PoC executes `id` as `bentoml` inside the production inference container. I stopped at identity proof; runtime environment includes model-registry access per deployment configuration, so impact is backend RCE on the AI inference tier."
+- Expected pushback: "Only OOB shown." Rebuttal: "The final PoC returns `id` output in the response and includes OOB only as timing evidence."
+- Expected pushback: "Containerized." Rebuttal: "The container runs with ServiceAccount `model-server` and mounted registry credentials; attached RBAC metadata shows read access to model artifacts."
+
+**Automation harness**
+- Use a safe OOB collector that tags each payload with target, class, timestamp, and expected command.
+- Keep per-class payload builders with a `proof_level`: arithmetic, callback, `id`, marker file.
+- Add a hard-coded denylist for unsafe commands: secret reads, home-directory listing, metadata credential fetch, destructive filesystem operations.
+- For CI/GitOps, parse workflow/RBAC files and report token scope without using the token.
+- For deserialization, run gadget payloads locally in Docker before target testing.

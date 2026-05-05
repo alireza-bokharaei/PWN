@@ -901,6 +901,14 @@ Before you write the report, prove these five things:
 
 If any of the 5 fails: **stop**. You have a finding, not a report. Especially: never submit `alert(1)` without `document.domain` — that's the #1 reason XSS reports get downgraded.
 
+## Top-Tier Hunter Decision Engine
+
+XSS pays when it reaches a privileged browser context or crosses a trust boundary. Classify every candidate before reporting: reflected unauth page, reflected auth page, stored same-user, stored cross-user, stored admin-context, sanitizer bypass, or supply-chain widget/library. The same payload can be N/A or five figures depending on that context.
+
+**Stop in 10 minutes** when execution is self-only, CSP blocks it, the sink is unauthenticated marketing content, or there is no delivery primitive. **Keep chaining** when the sink is OAuth callback, admin moderation, support inbox, analytics widget, rich-text editor, markdown renderer, mobile WebView, or AI-chat output. **Report immediately** when you can prove admin-context execution, token theft from your own victim account, CSRF amplification, or stored cross-tenant delivery.
+
+**Minimum proof ceiling:** show `alert(document.domain)` first, then one harmless impact primitive: read a redacted CSRF token length, create a marker draft, or call an endpoint on your own second account. Do not exfiltrate real cookies from other users, create real backdoor admins on production, or keylog anything. If the chain needs an admin victim, use a local repro or a program-provided test admin.
+
 ## Real Impact Examples
 
 **Example 1 — `listmonk-stored-xss-archive-trigger-admin-ato` (low five-figure bounty range, multi-link admin ATO chain — GHSA-jmr4-p576-v565 NVD-verified)**
@@ -938,6 +946,13 @@ If any of the 5 fails: **stop**. You have a finding, not a report. Especially: n
 - Impact: Cross-origin XSS in bank session via vendor SDK. Compromises any bank embedding the affected CleverTap version. Pattern repeats across other chat widgets with similar origin-check bugs (Drift, Crisp, Intercom historical versions).
 - Disclosed source: https://github.com/CleverTap/clevertap-web-sdk/issues/424 (Mr-Neutr0n Jun 5 2025); fix in CleverTap 1.15.3; pattern documented at https://bugbounty.info/Attack-Surface/Web/Client-Side/postMessage-Vulnerabilities. Per-bank bounties via affected program; SDK fix bounty via CleverTap.
 
+**Example 6 — `n8n-mcp-oauth-client-name-admin-dialog-xss` (low five-figure bounty range on workflow automation platforms — GHSA-537j-gqpc-p7fq)**
+- Setup: n8n exposes MCP OAuth client registration for workflow automation integrations. Admins review OAuth consent dialogs where attacker-supplied `client_name` renders in HTML.
+- Discovery: researcher registered an MCP/OAuth client with HTML in `client_name` and observed that the authorization dialog rendered it without safe escaping in affected n8n versions.
+- Exploitation: attacker sends admin a legitimate-looking MCP authorization URL. Admin opens consent dialog; crafted `client_name` executes JavaScript in the n8n admin origin before consent. Payload can read workflow credentials visible to the admin session or call workflow-management APIs as that admin.
+- Impact: unauthenticated XSS to admin-context compromise in an automation platform that stores high-value credentials for GitHub, Slack, cloud APIs, databases, and internal webhooks.
+- Disclosed source: GHSA-537j-gqpc-p7fq (n8n MCP OAuth XSS, fixed in patched n8n release lines). Bounty range low five-figure on workflow-automation / MCP platforms when admin-context credential access is demonstrated safely.
+
 ## Anti-Targets / What's Dead
 
 The kill-list. Where NOT to point the cannon.
@@ -954,6 +969,8 @@ The kill-list. Where NOT to point the cannon.
 - **`<script>` injection that the framework auto-escapes** — React / Vue / Angular auto-escape interpolated values. `<div>{userInput}</div>` is safe. Don't claim XSS in a React component that uses `{}` interpolation — the framework escapes for you.
 - **DOM XSS via `location.hash` that requires user to click a malicious link** — that's social engineering, not a fully-server-side bug. Triagers may downgrade unless you can show one-click delivery.
 - **Trusted Types violation that's logged but doesn't block execution** — if CSP is `report-only` for Trusted Types, violations are logged but execution proceeds. The "violation" is informative, not a finding.
+- **HTML injection without script-capable context** — `<b>test</b>` rendering in a profile is not XSS. Don't submit unless you can reach an executable sink, event handler, dangerous URL scheme, SVG/MathML parser edge, or sanitizer mutation that executes.
+- **postMessage listener with correct exact-origin check** — seeing `addEventListener('message')` is reconnaissance, not a finding. Stop unless you can bypass the origin check or control a trusted sender origin.
 
 ## Notes for the hunter
 
@@ -966,3 +983,49 @@ The kill-list. Where NOT to point the cannon.
 **Ground rule for impact in 2026:** reflected XSS on a public marketing page is mid four-figure at best (often N/A on enterprise programs); reflected XSS in OAuth callback / authenticated flow is low to mid five-figure when chained to token theft; stored XSS in admin context is mid four-figure to mid five-figure depending on ATO chain depth; mXSS bypass of a popular sanitizer pays direct from Cure53 / Snyk plus per-consumer chains. Always over-frame impact: a stored XSS isn't "XSS in admin moderation page" — it's "lower-priv user → admin ATO → full target compromise" if you can demonstrate the chain.
 
 **Currency tip:** ~10 of the verified CVEs/GHSAs cited in this skill are from 2024-2026. Re-verify with `verify_citations.py` before finalizing any report citing them; DOMPurify ships frequent security releases and version constraints may shift.
+
+## Top-Tier Operating Manual
+
+**90-minute hunt loop**
+1. 0-10 min: classify every sink: HTML body, attribute, URL, JS string, script block, CSS, markdown, SVG, postMessage, WebView, sanitizer, template, rich-text editor, AI output.
+2. 10-25 min: find delivery. Decide whether the victim is self, same-tenant user, cross-tenant user, admin, support agent, OAuth callback user, or mobile WebView.
+3. 25-45 min: send context-specific payloads only. Do not spray `<script>` into React interpolation.
+4. 45-60 min: test browser and sanitizer behavior. For mXSS, verify sanitized output and post-render mutation.
+5. 60-75 min: upgrade impact: CSRF action, token read, OAuth code theft, admin-only endpoint call, stored delivery, widget supply-chain.
+6. 75-90 min: report if execution reaches a meaningful browser context. Kill self-only and CSP-blocked injection.
+
+**Decision tree**
+- If payload renders as text, switch context or kill.
+- If HTML injects but no script-capable context exists, test SVG/MathML/URL attributes, then kill if blocked.
+- If CSP blocks inline script, test nonce reuse, JSONP, allowed script gadgets, and Trusted Types gaps.
+- If stored XSS is same-user only, search for share, mention, review, export, admin moderation, and notification surfaces.
+- If postMessage listener exists, prove sender-origin bypass or control a trusted origin.
+- If sanitizer is stale, use the exact published payload and confirm target config.
+
+**False-positive graveyard**
+- `alert(1)` on wrong origin: kill or redo proof.
+- HTML injection only: kill unless executable.
+- Self-XSS with no delivery: kill.
+- CSP report-only finding: kill unless execution is blocked or bypassed in a meaningful way.
+- Reflected unauth marketing-page XSS: low value unless chained to OAuth or credential capture.
+- DOMPurify CVE on patched version: kill.
+
+**Program economics**
+- Stored admin-context XSS beats reflected XSS.
+- OAuth callback XSS beats generic reflected XSS because it steals authorization artifacts.
+- Sanitizer bypasses pay twice: upstream library and downstream consumers.
+- postMessage/widget XSS compounds across every integrator.
+- AI-output XSS pays when model output crosses into a real user's browser session.
+
+**Report framing**
+- Weak: "XSS fires in comments."
+- Strong: "A campaign manager can store HTML that is rendered in the super-admin archive review path. The payload executes in the super-admin origin and can perform authenticated admin API calls. I demonstrated a harmless marker action instead of creating a real backdoor admin."
+- Expected pushback: "Requires admin to view." Rebuttal: "The business workflow requires super-admin review of lower-privileged campaign content; this is the intended trust boundary."
+- Expected pushback: "CSP exists." Rebuttal: "The PoC uses an allowed script gadget / event handler path and executes despite the enforced policy shown in response headers."
+
+**Automation harness**
+- Build a context classifier that stores reflection location and required escaping.
+- Keep payload sets per context rather than one global XSS list.
+- Use a canary collector for `document.domain`, path, cookie length, localStorage key names, and CSRF token length only.
+- For stored XSS, record both storage request and render request.
+- For postMessage, log sender origin, receiver origin, listener source line, and validation expression.

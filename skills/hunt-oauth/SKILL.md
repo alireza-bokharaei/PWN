@@ -670,6 +670,14 @@ Before writing the report, prove:
 
 If any of the 5 fails: **stop**. You have a finding, not a report.
 
+## Top-Tier Hunter Decision Engine
+
+OAuth/OIDC/SAML bugs pay when identity binding breaks. Before reporting, name the broken binding: `redirect_uri` to client, `state` to browser session, `code` to verifier, `token` to audience, `email` to verified tenant, `assertion` to signed element, or `scope` to downstream resource. If you cannot name the binding, you probably have protocol noise.
+
+**Stop in 10 minutes** when the issue is missing-state without account linking, open redirect without OAuth reuse, JWT storage without XSS, or parser theory without a version match. **Keep chaining** when you can capture an authorization code, link attacker IdP to victim account, forge a token accepted by a second service, or impersonate across tenants. **Report immediately** when the proof reaches victim-session creation on your own second account or downstream OAuth token use; do not dump mailboxes, repos, or customer records.
+
+**Minimum proof ceiling:** capture the code/token only for your test account, exchange it once, show the resulting session or one harmless privileged action, then stop. For SAML/JWT, include the original and modified assertion/token with secrets redacted. For MCP/OAuth, list scopes and one benign tool invocation rather than exfiltrating connected SaaS data.
+
 ## Real Impact Examples
 
 **Example 1 — `redirect_uri-bypass` ($2,000 disclosed paid bounty, single-bug high-impact)**
@@ -768,3 +776,49 @@ OAuth/OIDC/SAML/JWT applies across the 2024-2026 expansion topics. The validator
 - A SAML "signature could be wrapped" (need library version match + working PoC)
 
 **Closing thought:** OAuth/OIDC/SAML/JWT are the most heavily-tested security protocols in existence yet still produce blockbuster bugs every quarter (CVE-2025-25291 ruby-saml, CVE-2025-55241 Entra ID actor token, CVE-2026-22817 Hono). The reason: the *protocol* is sound but the *implementation surface* is enormous — every endpoint, every claim, every parser, every redirect path is a separate validation logic that has to get right. Hunt the seams: where two parsers meet, where two libraries meet, where authorization ends and authentication begins, where the human flow ends and the machine flow begins. The next CVE is at the boundary you haven't tested yet.
+
+## Top-Tier Operating Manual
+
+**90-minute hunt loop**
+1. 0-10 min: draw the auth flow. Identify client, authorization server, resource server, callback, token endpoint, userinfo endpoint, account-link endpoint, and logout endpoint.
+2. 10-25 min: collect binding parameters: `redirect_uri`, `state`, `nonce`, `code_challenge`, `code_verifier`, `client_id`, `aud`, `iss`, `sub`, `email`, `kid`, `jku`, `RelayState`, `SAMLResponse`.
+3. 25-45 min: test redirect and state binding. Try path confusion, open-redirect reuse, wildcard subdomain, state swap, account linking CSRF, and response-mode switching.
+4. 45-60 min: test token binding. Try code reuse, PKCE downgrade, audience confusion, issuer confusion, nOAuth email confusion, and JWT algorithm confusion.
+5. 60-75 min: test parser boundary. For SAML, look for two-parser libraries, encrypted assertion handling, namespace confusion, and wrapped assertion extraction.
+6. 75-90 min: prove one victim-session outcome on your second account and stop.
+
+**Decision tree**
+- If missing `state` cannot link or login a victim account, kill.
+- If open redirect is not on an allowed redirect host, kill or move to takeover.
+- If redirect bypass captures a code, exchange it once for your test account and report.
+- If JWT forgery works for one service, test one adjacent service for shared trust.
+- If SAML parser differential is suspected, confirm library version before crafting XML.
+- If nOAuth is suspected, use a free tenant and prove email-claim account collision against your second account.
+
+**False-positive graveyard**
+- OAuth consent phishing: kill unless consent screen lies or scope binding breaks.
+- JWT in localStorage: kill unless paired with XSS.
+- Implicit flow enabled: kill unless a same-origin leak gadget reads the fragment.
+- Missing nonce in non-OIDC OAuth: kill unless ID token replay is in play.
+- SAML metadata public: kill unless signing/encryption trust can be subverted.
+- Logout CSRF: usually low unless it forces account linking or session fixation.
+
+**Program economics**
+- Cross-tenant identity confusion is the highest-value OAuth class.
+- OAuth redirect chains pay when they produce code/token theft, not when they merely redirect.
+- SAML signature bypasses are premium because enterprises rely on SSO as a security boundary.
+- MCP OAuth is hot because tokens map to downstream tools, repos, databases, and SaaS APIs.
+- JWT confusion pays more when one forged token works across multiple services.
+
+**Report framing**
+- Weak: "The OAuth flow has an open redirect."
+- Strong: "The authorization server accepts a redirect URI that passes prefix validation before browser normalization. The victim's authorization code lands on an attacker-controlled page and is exchangeable for a valid session on my second account."
+- Expected pushback: "Victim interaction required." Rebuttal: "OAuth account-takeover chains are one-click by design; the security guarantee is that the code returns only to a registered client, which this bypass breaks."
+- Expected pushback: "The code expires quickly." Rebuttal: "The exploit captures the code in real time and exchanges it within seconds, as shown in the access log timestamp."
+
+**Automation harness**
+- Store each flow as HAR plus `flow.json`: authorize URL, callback URL, token request, userinfo request, account-link request.
+- Generate redirect variants automatically: encoded dots, slashes, backslashes, fragments, userinfo, punycode, path traversal, open-redirect nesting.
+- For PKCE, test absent challenge, changed verifier, reused verifier, and method downgrade.
+- For JWT, run alg, kid, jku, jwks, aud, iss, exp, nbf, and case-normalization tests.
+- For SAML, keep a local lab IdP/SP pair so parser payloads are validated before touching target.

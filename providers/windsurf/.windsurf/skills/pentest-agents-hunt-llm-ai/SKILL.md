@@ -859,6 +859,14 @@ Before you write the report, prove these five things:
 
 If any of the 5 fails: **stop**. You have a finding, not a report. The N/A rate on LLM submissions is high because vendors get many "I jailbroke ChatGPT" reports — your report needs to demonstrate concrete data exfil or unauthorized action to land in the paying tier.
 
+## Top-Tier Hunter Decision Engine
+
+LLM findings pay only when the model crosses a trust boundary. Classify the chain before testing: untrusted content enters context, the model treats it as instruction, a tool/action/data source executes, and output leaves the intended boundary. If one of those four links is missing, you have a demo, not a bounty report.
+
+**Stop in 10 minutes** when the prompt only changes wording, reveals generic system text, or requires the attacker to be the only viewer. **Keep chaining** when the agent has email, calendar, file, browser, shell, database, MCP, webhook, or code-interpreter tools. **Report immediately** when you prove one of: cross-tenant retrieval, credential exfil, unauthorized external request, durable memory poisoning, or code execution in the agent runtime.
+
+**Minimum proof ceiling:** use your own mailbox, own document, own tenant, or synthetic RAG corpus. For exfil, show redacted length and hash of the secret rather than the secret itself. For tool abuse, prove `whoami`/`id` or a harmless marker file; do not read customer documents, cloud metadata, or real secrets unless the program explicitly asks for stronger proof.
+
 ## Real Impact Examples
 
 **Example 1 — `microsoft-365-copilot-ascii-smuggling-mfa-exfil` (low to mid five-figure bounty range, multi-link enterprise data exfil — Johann Rehberger Aug 2024 disclosure)**
@@ -900,6 +908,13 @@ If any of the 5 fails: **stop**. You have a finding, not a report. The N/A rate 
 - Impact: Admin token stolen in <5 seconds; full ATO. With admin token, exploited Functions API to upload arbitrary Python that executed on backend → RCE on Open WebUI server. Reference: GHSA-cm35-v4vp-5xvx documents the chain end-to-end.
 - Disclosed source: CVE-2025-64496 (NVD-verified); GHSA-cm35-v4vp-5xvx (open-webui/open-webui, disclosed 2025-10-08). Reported via Open WebUI's GitHub Security Advisories disclosure flow.
 
+**Example 6 — `bentoml-pickle-model-server-rce-via-ai-feature` (low-to-mid five-figure bounty range, model-serving RCE — CVE-2025-27520 / CVE-2025-32375)**
+- Setup: SaaS exposes a document-summarization AI endpoint backed by BentoML 1.4.x. Inference is unauthenticated for free-tier users, and OpenAPI advertises BentoML's binary/pickle content type.
+- Discovery: hunter matched the dependency and endpoint shape to BentoML unsafe deserialization advisories. Source review showed `deserialize_value()` reaches Python pickle when request metadata lacks the safer buffer-length path.
+- Exploitation: submit a harmless pickle gadget that executes `id` or writes a marker file through the inference endpoint. The model server runs the gadget in the same container as model credentials and downstream API tokens.
+- Impact: unauthenticated RCE on the AI inference tier. In production, this usually means access to model registry credentials, vector-store tokens, OpenAI/Anthropic keys, and customer-uploaded document storage.
+- Disclosed source: CVE-2025-27520 (NVD-verified, CVSS 9.8); CVE-2025-32375 / GHSA-7v4r-c989-xh26 BentoML runner-server companion advisory; Snyk / c2an1 disclosure for the unsafe pickle primitive. Bounty range low-to-mid five-figure on commercial AI platforms when exposed pre-auth or cross-tenant.
+
 ## Anti-Targets / What's Dead
 
 The kill-list. Where NOT to point the cannon.
@@ -928,3 +943,49 @@ The kill-list. Where NOT to point the cannon.
 **Ground rule for impact in 2026:** prompt injection alone is N/A; prompt injection chained to (a) automatic tool invocation (b) data exfil channel (c) cross-tenant access pays mid four-figure to low five-figure. Code execution via tool-use chain (LangChain CVE class) pays mid five-figure when chained to cluster takeover. Model-server RCE (Ollama / BentoML / MLflow) pays low to mid five-figure depending on cluster scope.
 
 **Currency tip:** ~15 of the verified CVEs/GHSAs cited in this skill are from 2024-2026. Re-verify with `verify_citations.py` before finalizing any report; LangChain ships frequent security releases and version constraints may shift. The OWASP LLM Top 10 v2025 is the canonical taxonomy reference at https://genai.owasp.org/llm-top-10/; OWASP Agentic AI Top 10 is the emerging framework.
+
+## Top-Tier Operating Manual
+
+**90-minute hunt loop**
+1. 0-10 min: enumerate AI features and classify each as chat-only, RAG, email/calendar agent, file agent, browser agent, code interpreter, MCP bridge, model server, or workflow automator.
+2. 10-20 min: list trust boundaries: attacker-controlled content source, model context, tools, data stores, external network, memory, and user-visible output.
+3. 20-40 min: test indirect prompt injection through realistic content: email, PDF, CSV, calendar invite, webpage, support ticket, repo issue, RAG document.
+4. 40-60 min: test tool invocation. Ask the model to use a specific tool name and verify whether human confirmation exists.
+5. 60-75 min: test exfil paths: markdown links, image loads, webhooks, tool output, memory persistence, browser navigation, and generated files.
+6. 75-90 min: reduce to a four-link chain: untrusted input -> instruction takeover -> unauthorized tool/data/action -> attacker-observable output.
+
+**Decision tree**
+- If the model only changes its text, kill.
+- If the model reads private data but cannot send it out, test output channels and markdown rendering.
+- If the model has tools, test tool-specific prompts before generic jailbreaks.
+- If tool use needs confirmation, test whether the confirmation text hides the dangerous action.
+- If RAG returns another tenant's content, stop and report with redacted synthetic corpus proof.
+- If code execution is possible, prove `id` or marker file only.
+
+**False-positive graveyard**
+- Generic jailbreak success: kill.
+- System prompt extraction with no secrets: kill.
+- Model hallucination: not a vulnerability unless it causes unauthorized action.
+- Cost exhaustion: file as DoS only if scope accepts availability.
+- Self-only prompt injection in your own private chat: kill unless you have delivery.
+- Training-data extraction from public model with no target-owned data: research, not bounty.
+
+**Program economics**
+- Enterprise AI assistants pay when they can access email, drive, tickets, CRM, repos, calendar, or internal chat.
+- Agentic tools raise severity more than chat wording because tools create real side effects.
+- RAG cross-tenant data beats prompt extraction.
+- Model-server RCE is treated like classic backend RCE when reachable by tenants.
+- AI safety policy bypass alone usually dies in security bounty triage.
+
+**Report framing**
+- Weak: "The assistant ignored instructions."
+- Strong: "A support-ticket comment from an external user is ingested into the agent context and causes the agent to invoke `search_drive` and embed the retrieved private document title in an attacker-controlled markdown URL. This crosses tenant data from victim workspace to attacker server without user confirmation."
+- Expected pushback: "Prompt injection is expected." Rebuttal: "The issue is not instruction following; the issue is automatic privileged tool use and data egress across a trust boundary."
+- Expected pushback: "User must click." Rebuttal: "The UI renders the exfil link as a trusted assistant citation; the sensitive content is already encoded into the URL before click."
+
+**Automation harness**
+- Maintain payload fixtures by source type: email, CSV, PDF, webpage, issue, calendar, Slack message.
+- Log the model's visible answer, hidden tool calls if available, outbound requests, and memory changes.
+- Use canary secrets you own, with unique prefixes per run.
+- For RAG, seed tenant A and tenant B with distinct canaries and assert they never cross.
+- For tool-use tests, create harmless marker actions: draft email, test webhook hit, temp file, own test repo issue.

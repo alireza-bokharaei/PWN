@@ -902,6 +902,14 @@ Before you write the report, prove these five things:
 
 If any of the 5 fails: **stop**. You have a finding, not a report. Submitting one-account "could be IDOR" gets N/A and a credibility hit.
 
+## Top-Tier Hunter Decision Engine
+
+IDOR/BOLA hunting is a two-account discipline. Before reporting anything, label the actors: attacker account, victim account, tenant A, tenant B, role A, role B. The strongest reports prove a server-side authorization decision used attacker identity for authentication but victim-controlled object/tenant/role for authorization.
+
+**Stop in 10 minutes** when the object is public in the UI, the second account receives 403, the modified field does not persist, or the leak is only schema/endpoint discovery. **Keep chaining** when a cross-object read exposes reset tokens, API keys, role fields, billing state, webhook secrets, private files, or admin-only metadata. **Report immediately** when a single primitive yields cross-tenant read/write, destructive mutation, or ATO with your own victim account.
+
+**Minimum proof ceiling:** never enumerate real customer IDs. Use two accounts you control, friend/test tenants with consent, or seeded demo data. For destructive mutation IDOR, destroy your own second account's object and show recovery steps. For cross-tenant read, capture one redacted record plus the object ID and tenant ID mismatch; do not bulk dump.
+
 ## Real Impact Examples
 
 **Example 1 — `kia-dealer-portal-channel-header-vehicle-control` (low five-figure to mid five-figure bounty range on Kia program, multi-link chain — Sam Curry Sep 2024 disclosure)**
@@ -939,6 +947,13 @@ If any of the 5 fails: **stop**. You have a finding, not a report. Submitting on
 - Impact: ATO via predictable token. CVE-2024-45719 itself rated CVSS 2.6 because exploitation requires precise timing window — but the same pattern across non-Apache-Answer SaaS using UUIDv1 for tokens hits CVSS 7-9 depending on token type and validity period.
 - Disclosed source: CVE-2024-45719 (NVD-verified); GHSA-mr95-vfcf-fx9p; Apache Answer 1.4.1 fix; GitHub Security Lab issue #816 (bananabr, "Javascript/Python: Tokens built from predictable UUIDs"); HackerOne disclosure ID #2513301 paid bounty (linked from the GitHub Security Lab issue).
 
+**Example 6 — `zitadel-management-api-cross-tenant-oidc-config-read` (low five-figure bounty range on IAM platforms, CVE-2026-32131 / GHSA-wr6r-59xg-4pj2)**
+- Setup: Zitadel Management API exposes project and OIDC application configuration through token-scoped management endpoints. A low-priv token with `project.read` in Org A should only read Org A projects.
+- Discovery: researcher compared direct project lookup with organization-scoped lookup and found the authorization check validated token scope but did not bind the target project to the caller's organization in one Management API path.
+- Exploitation: attacker obtains a normal low-priv management token in Org A, then calls the affected endpoint with a project/application ID from Org B. API returns OIDC client configuration, redirect URIs, project metadata, and identity-provider integration details for Org B.
+- Impact: Cross-tenant IAM configuration disclosure. In a real SaaS deployment this exposes client IDs, redirect surfaces, organization names, and auth architecture needed to chain into OAuth redirect_uri, client-confusion, or social-engineering attacks against the victim tenant.
+- Disclosed source: CVE-2026-32131 (NVD-verified); GHSA-wr6r-59xg-4pj2; Zitadel fixed the affected Management API authorization checks in supported 2.x/3.x/4.x branches. Bounty range low five-figure on commercial IAM/SaaS programs when chained to tenant takeover or credential exposure.
+
 ## Anti-Targets / What's Dead
 
 The kill-list. Where NOT to point the cannon.
@@ -967,3 +982,49 @@ The kill-list. Where NOT to point the cannon.
 **Ground rule for impact in 2026:** single-bug IDOR on read-only PII pays low four-figure to mid four-figure; chained to ATO via reset token leak pays low five-figure to mid five-figure; chained to cross-tenant admin pays mid five-figure; destructive mutation IDOR pays mid four-figure to low five-figure (HackerOne $12,500 case). Always over-request fields when you have cross-tenant read — `resetPasswordToken`, `permissions`, `email`, `internalNotes` — to upgrade impact framing.
 
 **Currency tip:** ~12 of the verified CVEs/GHSAs cited in this skill are from 2024-2026. Re-verify with `verify_citations.py` before finalizing any report citing them; the GitHub Security Advisory data updates frequently and CVSS ratings may shift.
+
+## Top-Tier Operating Manual
+
+**90-minute hunt loop**
+1. 0-10 min: create two users and, when possible, two tenants. Name them clearly in cookies, notes, and screenshots: `alice_tenant_a`, `bob_tenant_b`.
+2. 10-20 min: build the object map. Capture IDs for users, orgs, projects, teams, files, invoices, webhooks, API keys, jobs, messages, comments, and exports.
+3. 20-40 min: run read swaps. Change path IDs, body IDs, query IDs, GraphQL variables, tenant headers, and JWT-visible tenant fields.
+4. 40-60 min: run write swaps. Update, delete, share, invite, export, regenerate-token, rotate-secret, and resend-email actions against your own second account objects.
+5. 60-75 min: over-request sensitive fields on any successful read. Ask for `resetPasswordToken`, `mfaSecret`, `apiKey`, `webhookSecret`, `role`, `permissions`, `billing`, and `internalNotes`.
+6. 75-90 min: frame the strongest chain: read-only privacy, destructive write, cross-tenant admin, or ATO. Kill anything that remains one-account speculation.
+
+**Decision tree**
+- If Alice cannot read Bob's object, stop that endpoint and move to the next object type.
+- If Alice can read Bob's public object, verify privacy expectation before reporting.
+- If Alice can read Bob's private object, immediately test sensitive fields and export endpoints.
+- If Alice can write Bob's object, test durability with a follow-up GET and then stop.
+- If tenant headers work, test every adjacent service that uses the same gateway.
+- If GraphQL entry-point auth holds, pivot through nested fields and parent-child resolvers.
+
+**False-positive graveyard**
+- Public profile returned through API: kill unless the field is private in UI.
+- GraphQL introspection: kill unless it leads to unauthorized data or mutation.
+- 403 on modified ID: kill unless a second route reaches the same object.
+- PATCH response echo: kill unless a later GET proves persistence.
+- Object ID in JS bundle: reconnaissance only. Hit the endpoint with the wrong user.
+- Admin endpoint name disclosure: kill unless the endpoint accepts lower-priv credentials.
+
+**Program economics**
+- Cross-tenant SaaS IDOR is the top payout surface because one bug scales to every customer.
+- Destructive mutation often pays more than read-only PII when trust or financial records are affected.
+- Reset-token, API-key, webhook-secret, and invite-token reads upgrade the finding from privacy to takeover.
+- Single-record PII leaks are often medium; bulk export or predictable enumeration raises severity.
+- Mature programs heavily discount "only your own organization" findings unless roles or paid tiers are bypassed.
+
+**Report framing**
+- Weak: "Changing `id` returns another user's data."
+- Strong: "The authorization check binds the session to Alice but trusts the attacker-controlled `projectId` header for tenant scoping. Alice can read Bob Corp's private incident project and explicitly select `createdByUser.resetPasswordToken`, producing full tenant-admin ATO."
+- Expected pushback: "IDs are hard to guess." Rebuttal: "IDs are exposed in invitation links, GraphQL edges, exports, and activity feeds; exploitability does not depend on brute force."
+- Expected pushback: "Only one record shown." Rebuttal: "I intentionally limited proof to one redacted record; the same missing check applies to the collection endpoint shown in step 5."
+
+**Automation harness**
+- Use a two-session mutator that replays Alice's request with Bob's object IDs and compares status, length, and stable JSON fields.
+- Maintain `objects.csv`: owner, tenant, role, object_type, object_id, endpoint, expected_access.
+- For GraphQL, generate variants by replacing variables and adding sensitive field selections.
+- For REST, test path-body mismatch: authorize on `/me/{alice_id}` while body contains `bob_id`.
+- Every successful candidate must run `verify_as_owner`, `verify_as_attacker`, and `verify_after_mutation`.
