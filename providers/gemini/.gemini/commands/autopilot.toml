@@ -182,6 +182,23 @@ and after every hunter return, the following anti-shallow rules are in force:
        - Brain context (tested vectors, tech stack, known endpoints)
        - Scope boundaries
        - If `--20m-off` NOT set: "Time-box: 20 minutes. If no progress after 20 min, stop and report what you tested."
+       - **Chain-anchor preamble** (MANDATORY for feeder vuln-classes):
+         If the dispatched class is in the feeder list — `open-redirect`,
+         `cors`, `info-disclosure`, `csrf`, `subdomain-takeover`, `xxe`,
+         `file-upload`, `race-condition`, `business-logic`,
+         `privilege-escalation` — extract that class's anchors from
+         `rules/chain-table.md` "Per-Class Chain Anchors" section and
+         prepend this directive verbatim to the agent prompt:
+         ```
+         CHAIN-ANCHOR DIRECTIVE — this finding class sells low/N-A standalone.
+         After confirming the bug, you MUST probe these chain anchors before
+         declaring the finding complete:
+         [paste the 3-5 anchors for the class from chain-table.md]
+         If any anchor returns signal → label finding CHAIN-CANDIDATE in brain
+         and STOP. Do not write a single-bug report. Autopilot will dispatch
+         chain-builder. If all anchors fail → finding is informational; apply
+         rules/never-submit.md. The chain is the report.
+         ```
     d. After hunter returns:
        - Parse output for findings, tested endpoints, exhausted techniques,
          AND matrix coverage percentage. Reject shallow results:
@@ -217,7 +234,31 @@ and after every hunter return, the following anti-shallow rules are in force:
          ```
        - Increment subagent counter
 
-23. **FLUSH CYCLE (every 3 subagent completions):**
+23. **CHAIN-PRESSURE CHECK (every subagent completion):**
+    The chain_pressure_hook.py SubagentStop hook scans findings.json
+    after every agent run and writes
+    `.claude/agent-memory-local/chain-pending.md` if any feeder
+    findings (open-redirect, CORS, info-disclosure, CSRF,
+    subdomain-takeover, XXE, file-upload, race-condition,
+    business-logic, privilege-escalation) are confirmed without a
+    chain.
+
+    On each loop iteration:
+    a. `cat .claude/agent-memory-local/chain-pending.md 2>/dev/null` —
+       check if pending list is non-empty.
+    b. Mode-specific behavior:
+       - `--paranoid`: dispatch `chain-builder` for EVERY pending
+         entry before continuing the hunt loop. Block until chains
+         resolved or 20-min time-box expires.
+       - `--normal` (default): dispatch `chain-builder` for top
+         pending entry between hunter dispatches. Don't block the
+         loop; process one at a time.
+       - `--yolo`: skip auto-dispatch. Pending list is just advisory.
+    c. After chain-builder runs, the hook re-runs and updates
+       chain-pending.md (resolved entries get cleared because they
+       now have chain markers in findings.json).
+
+24. **FLUSH CYCLE (every 3 subagent completions):**
     a. Full brain update — ensure all findings, endpoints, tech stack saved
     b. `uv run python3 ../../tools/global_brain.py sync-from-local`
     c. Refresh local autonomous surface ranking:

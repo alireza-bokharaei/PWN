@@ -90,17 +90,27 @@ class Windsurf(Target):
         repo_root = ctx.sources.repo_root
         for rule in ctx.sources.rules:
             body = rule.body
+            slug = translators.slug(rule.name)
+            single = rules_dir / f"pentest-agents-{slug}.md"
             if len(body) <= MAX_RULE_CHARS:
-                dest = rules_dir / f"pentest-agents-{translators.slug(rule.name)}.md"
+                # File no longer needs chunking — clean up any stale chunked
+                # variants from a previous render (e.g. file shrank below
+                # the 12K cap or got merged).
+                for stale in rules_dir.glob(f"pentest-agents-{slug}-*.md"):
+                    if stale != single:
+                        stale.unlink()
                 text = translators.render_windsurf_rule(
                     rule, mode, repo_root, trigger="always_on",
                 )
-                self._write_text(dest, text, ctx, result)
+                self._write_text(single, text, ctx, result)
                 continue
-            # Chunk
+            # Chunk — also clean up the unchunked single-file variant if it
+            # exists from a previous render where the file was still small.
+            if single.exists():
+                single.unlink()
             chunks = _chunk(body, MAX_RULE_CHARS)
             for idx, chunk in enumerate(chunks, 1):
-                dest = rules_dir / f"pentest-agents-{translators.slug(rule.name)}-{idx}.md"
+                dest = rules_dir / f"pentest-agents-{slug}-{idx}.md"
                 from ..sources import Rule
                 sub = Rule(name=f"{rule.name}-{idx}", body=chunk, source_path=rule.source_path)
                 self._write_text(

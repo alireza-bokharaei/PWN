@@ -7,9 +7,10 @@ Resume hunt on: $ARGUMENTS
 ## What This Does
 1. Read brain for target: `uv run python3 ../../tools/brain.py brief $ARGUMENTS`
 2. Read brain exhausted: `uv run python3 ../../tools/brain.py exhausted $ARGUMENTS`
-3. Read recon data from recon/ directory
-4. Show what's been tested vs what remains
-5. Suggest next techniques based on brain patterns
+3. **Read chain-pending advisory**: `cat .claude/agent-memory-local/chain-pending.md 2>/dev/null` — feeder findings from prior session waiting for chain dispatch. SURFACE THESE FIRST — they have proven dollar value if chained, vs untested surface which is speculative.
+4. Read recon data from recon/ directory
+5. Show what's been tested vs what remains
+6. Suggest next techniques based on brain patterns
 
 ## Output
 ```

@@ -118,6 +118,39 @@ uv run python3 ../../tools/intel_engine.py record-outcome \\
   --elapsed-minutes <N>
 ```
 
+### Chain-anchor preamble (MANDATORY for feeder classes)
+
+For these vuln classes — **standalone is on the never-submit list or sells low** — extract the per-class anchors from `rules/chain-table.md` "Per-Class Chain Anchors" and prepend them to the hunter dispatch prompt:
+
+```
+open-redirect, cors-hunter, info-disclosure, csrf-hunter, subdomain-takeover,
+xxe-hunter, file-upload, race-condition, business-logic, privilege-escalation
+```
+
+Inject this preamble verbatim into the hunter's task:
+
+```
+CHAIN-ANCHOR DIRECTIVE — this finding class sells low/N-A standalone.
+
+After confirming the bug, you MUST probe the following chain anchors before
+declaring the finding complete (see rules/chain-table.md "Per-Class Chain
+Anchors" section for full list):
+
+[paste the 3-5 anchors for the specific class from chain-table.md]
+
+For each anchor:
+- If the anchor returns signal → label finding as CHAIN-CANDIDATE in brain
+  with `--from-capability "<this finding's capability>"` and STOP. Do not
+  write a single-bug report. The orchestrator will dispatch chain-builder.
+- If all anchors fail → finding is informational. Apply rules/never-submit.md
+  before any draft.
+
+Single-bug reports on feeder classes burn validity ratio. The chain is the
+report.
+```
+
+This forces every feeder hunter to think about chains before write-up. Hunters who skip this and file standalone feeder findings get bounced by validator.
+
 ### WAF preamble (include when any probe in Phase 2 showed a WAF signal)
 
 If `curl -sI` in Phase 2 returned `cf-ray`, `server: cloudflare`, `x-sucuri`, `x-akamai`,
@@ -234,6 +267,25 @@ seq 1 20 | xargs -P 20 -I {} curl -s "https://$TARGET/api/apply-coupon" \\
 After each hunter agent completes:
 `uv run python3 ../../tools/brain.py record <target> <status> "<technique>" "<details>"`
 `uv run python3 ../../tools/intel_engine.py record-outcome --vuln-class "<class>" --result <confirmed|killed|downgraded|partial> --attempts <N> --elapsed-minutes <M>`
+
+### Chain-Pressure Check (after every hunter)
+
+The `chain_pressure_hook.py` SubagentStop hook scans `findings.json`
+after every agent run and writes `.claude/agent-memory-local/chain-pending.md`
+when feeder findings (open-redirect, CORS, info-disclosure, CSRF,
+subdomain-takeover, XXE, file-upload, race-condition, business-logic,
+privilege-escalation) are confirmed without a chain.
+
+Read it after every hunter:
+```bash
+cat .claude/agent-memory-local/chain-pending.md 2>/dev/null
+```
+
+If non-empty, dispatch `chain-builder` agent for the top entry BEFORE
+continuing to the next vuln class. The chain anchors live in
+`rules/chain-table.md` "Per-Class Chain Anchors". A feeder without a
+chain is informational; the hook is the safety net catching what the
+hunter's chain-anchor preamble missed.
 
 ## Phase 4: The A→B Signal Method
 

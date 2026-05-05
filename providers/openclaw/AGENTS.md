@@ -82,6 +82,119 @@ A: LLM chatbot follows injected instructions → B: IDOR via AI (other user data
 7. Each link must be PROVABLE (exact request/response)
 8. Report the FULL chain as one submission — chains pay more
 
+## Per-Class Chain Anchors (FEEDER discipline)
+
+When a hunter confirms a finding in any of the classes below, that finding
+is **a feeder, not a report**. The hunter MUST immediately probe the listed
+anchors before declaring the finding complete. If any anchor returns signal,
+the result is a chain candidate; dispatch chain-builder. If all anchors
+fail, the finding is informational at best — apply the never-submit rule.
+
+The hunt and autopilot dispatchers inject these anchors into the hunter's
+task preamble so the hunter knows what to test next without an extra round
+trip.
+
+### `open-redirect` — anchors
+
+Standalone is on the never-submit list. Anchors:
+
+1. **OAuth redirect_uri reflection** — find every OAuth/OIDC client in the target. Try `?redirect_uri=<your-redirected-domain>`. If the auth code is delivered to your domain → ATO chain confirmed.
+2. **`returnTo` / `next` / `continue` after auth** — submit `returnTo=javascript:alert(document.cookie)`. If the SDK uses `location.href = returnTo`, that's CVE-2025-67716 class.
+3. **SAML RelayState / OIDC `post_logout_redirect_uri`** — try `RelayState=<svg onload=...>` or `post_logout_redirect_uri=<external>`.
+4. **Login flow CSRF anchor** — does the redirect happen post-login? Self-XSS on the redirect target + login CSRF = ATO.
+5. **Cookie tossing prerequisite** — does the redirect target a sibling subdomain? If yes + you control any subdomain → cookie tossing chain.
+
+### `cors-hunter` — anchors
+
+CORS wildcard alone is on the never-submit list. Anchors:
+
+1. **Credentialed authenticated endpoint** — find an endpoint behind auth with `Access-Control-Allow-Credentials: true`. Without this, CORS misconfig is informational.
+2. **Sensitive data endpoint** — does the over-permissive origin reach `/api/me`, `/api/users/<id>`, billing, secrets? Document the exact data exfiltrated.
+3. **Origin-reflection + `null`** — tests with `Origin: null` (sandboxed iframes / data: URIs) reveal weakly-coded origin checks.
+4. **Subdomain wildcard regex flaw** — `https://target.com.attacker.com`, `https://nottarget.com`, `https://target.com\.attacker.com` — origin-check regex bypasses.
+5. **Cross-origin postMessage handler** — find a `window.addEventListener('message', ...)` without origin validation and abuse it as the data-theft sink.
+
+### `info-disclosure` — anchors
+
+Standalone info disclosure is always-rejected unless chained. Anchors:
+
+1. **Bundle / source / config containing OAuth secrets** → oauth-hunter (client_secret + missing PKCE = code interception).
+2. **Stack trace revealing internal IPs / service names** → ssrf-hunter (now you know what to point SSRF at).
+3. **Debug endpoint returning request headers** → IDOR / session fixation candidate (sessions visible to attacker).
+4. **`.git`, `.env`, `backup.tar.gz`, `wp-config.php` exposed** → if it leaks DB credentials → privilege-escalation; if it leaks signing keys → JWT alg confusion → oauth-hunter.
+5. **Cloud metadata reachable via XSS context (window.fetch)** → IMDS theft chain (XSS + open SOP to 169.254.169.254).
+6. **API key in JS bundle with active scope** — verify the scope. If it accesses other-user data → IDOR-via-key.
+
+### `csrf-hunter` — anchors
+
+CSRF on isolated forms is low/medium. Anchors:
+
+1. **CSRF on password / email / phone change** → ATO chain (changes the recovery vector).
+2. **CSRF on MFA disable / second-factor enrollment** → MFA bypass.
+3. **CSRF on role change / permission grant / team invite** → privilege escalation.
+4. **CSRF on payment-method change / withdrawal address** → financial impact.
+5. **CSRF on OAuth client registration / API key creation** → backdoor-credential chain.
+
+### `subdomain-takeover` — anchors
+
+Standalone takeover is medium without chain. Anchors:
+
+1. **Subdomain is OAuth redirect_uri / SAML ACS / OIDC issuer** — claim → ATO chain.
+2. **Parent domain shares cookies (`.target.com`)** → cookie tossing → session fixation → ATO.
+3. **Subdomain has wildcard cert** → MitM / TLS-confusion chain.
+4. **Subdomain is referenced from prod domain JS** (CDN, asset, config) → trusted-domain phishing → credential theft.
+5. **Subdomain is in CSP `script-src`** → CSP bypass on the parent → stored XSS escalation.
+
+### `xxe-hunter` — anchors
+
+In-band XXE alone (read /etc/passwd) is informational on cloud-hosted apps. Anchors:
+
+1. **SSRF via XXE → cloud metadata** (`SYSTEM "http://169.254.169.254/..."`) → IAM creds → infrastructure compromise.
+2. **OOB exfil to attacker DTD** → blind XXE on cookie / config / private files.
+3. **SAML XXE** (assertion parsing) → authentication bypass via signed-assertion forgery.
+4. **DOCX / XLSX / SVG XXE upload** — payload survives the upload pipeline → triggers on internal viewer (admin context).
+5. **PHP wrapper / Java JNDI** — `php://filter/read=convert.base64-encode/...` for source code, `jar://` / `ldap://` for classloader RCE.
+
+### `file-upload` — anchors
+
+Bypassing extension/MIME alone is informational unless the upload goes somewhere useful. Anchors:
+
+1. **Upload to web root + executable** → web shell chain → RCE.
+2. **Upload SVG / HTML rendered inline** → xss-hunter Sub-technique G (stored XSS in viewer context).
+3. **Path traversal in filename → overwrite config / cron / .ssh/authorized_keys** → privilege escalation / RCE.
+4. **Upload metadata renders in admin panel** (filename, EXIF, EXIF GPS) → stored XSS in admin context → ATO.
+5. **Upload triggers server-side processor** (PDF render, image resize, antivirus) → SSRF / RCE via processor CVE (libheif, ImageMagick, Ghostscript).
+
+### `race-condition` — anchors
+
+Race confirmed on a low-impact action is low. Anchors (the multiplier):
+
+1. **Race on financial action** (transfer, withdrawal, balance debit) → quantify the dollar amount.
+2. **Race on coupon / gift-card / referral redemption** → quantify (free-product * N).
+3. **Race on one-shot tokens** (password-reset, invite-accept, MFA-enrollment) → ATO if redeemed twice.
+4. **Race on file write check** → TOCTOU → privilege escalation / RCE.
+5. **Race on rate-limit / quota check** → bypass quota → mass enumeration / mass scraping → IDOR amplification.
+
+### `business-logic` — anchors
+
+Standalone business-logic findings (price manipulation, coupon abuse) need impact quantification. Anchors:
+
+1. **Public archive / share-with-admin trigger** (listmonk pattern) — does the manipulated artifact get shown to a higher-privilege user?
+2. **State carries to other context** — manipulated price → stored on server → renders in admin panel where the price is the source-of-truth.
+3. **Workflow skip → access feature you didn't pay for** — quantify dollar value (premium feature × users).
+4. **Negative / huge values → integer overflow / sign flip** → financial chain.
+5. **Time-of-check / time-of-use on balance** → race-condition chain.
+
+### `privilege-escalation` — anchors (when found via parameter manipulation, mass assignment, etc.)
+
+Vertical privilege escalation is usually terminal — but check:
+
+1. **Mass-assignment to set role / permission / tenant** — does the escalated account see other-tenant data? → IDOR amplification.
+2. **JWT claim manipulation works** — verify which other claims are unprotected (sub, aud, iss) → cross-tenant chain.
+3. **Admin endpoint reachable but rate-limited** — confirm full admin actions, not just GET.
+4. **Forced-browsing admin URL works** → check write operations (DELETE, PATCH) too.
+5. **HTTP method override → bypass auth** — try the same trick on every other admin endpoint.
+
 ## hunting
 
 # Hunting Rules
@@ -417,75 +530,5 @@ Apply: Always answer ranking questions with an explicit ordered list (1/2/3), on
 Why: Agents default to `researcher`, `tester`, `YOUR_USERNAME`, or a generic UA when the correct value is in `policy.md`, `scope.yaml`, or `CLAUDE.md`. Placeholders in program-required fields are a policy violation — potentially invalidating the entire recon phase.
 Apply: Before a phase starts, list required inputs (attribution header, rate limit, test account). For each input: load it from a file or STOP and ask. Never substitute a placeholder string for an identifier.
 
-### Don't pollute identity/credential memory files with ephemeral session status
-Why: Memory files named after accounts (`test_account_<x>.md`) are read by future sessions as authoritative identity data. Writing "current progress" into them corrupts the source of truth.
-Apply: One file per concern. `test_account.md` = credentials only. `session_state.md` = current progress. `submissions_log.md` = outcomes. Never cross-write.
-
-### Parallel subagents must write to unique output paths
-Why: Dispatching N agents with the same output file means only the last writer survives. Earlier agents return "success" but their work is gone.
-Apply: Every agent prompt dispatched in parallel MUST produce a unique path — parameterize by target, scan id, or timestamp (`surface/<target>.md`, `scans/<target>/nuclei-<ts>.json`). Never hardcode a shared filename in a template.
-
-### Agent-local memory files must be indexed back into the main brain
-Why: Per-agent caches under `.claude/agent-memory-local/<agent>/` are invisible to `/status` and future sessions. The orchestrator flies blind on subsequent hunts.
-Apply: After any agent run that produces intel, append a pointer into the main brain (or invoke `brain.py` with the finding). Agent-local files are caches, not sources of truth.
-
-### Quota-hit subagents are UNRUN — don't promote their empty verdict
-Why: Subagents hitting provider limits return `<total_tokens>0</total_tokens>` and `status:completed`. The orchestrator misreads this as "phase done" and silently skips work.
-Apply: Before marking any phase complete, grep subagent outputs for `hit your limit`, `rate limit`, `resets`, `total_tokens: 0`. Any match = re-queue after reset window. Never promote that subagent's verdict into the brain.
-
-### Honor autonomy flags — only checkpoint for carved-out decisions
-Why: When the user passes `--autonomous` or `--yolo`, stopping every sub-phase to re-ask burns budget and, on quota-resetting engagements, costs hours.
-Apply: With autonomy flag set, remaining checkpoints are only: (1) actions that exit scope, (2) destructive/state-changing actions, (3) platform submission, (4) the 20-minute rotation check. Everything else proceeds with a logged assumption.
-
-### Don't read a subagent's full transcript file
-Why: Subagent transcripts are multi-MB JSONL streams. Reading them into the orchestrator's context blows the token budget for zero incremental signal — the summary already came in the completion notification.
-Apply: Trust the `<result>` block. If you need more detail, `SendMessage` with a targeted question. Never `Read` or `Bash tail` the raw output file.
-
-### Don't re-attack surfaces marked EXHAUSTED without new capability
-Why: Agents across sessions repeatedly re-probe the same lead. Each arrives at the same dead-end because the prerequisite ("needs valid HMAC", "needs Playwright + DBSC bearer", "needs Business Manager account") hasn't changed.
-Apply: When brain says EXHAUSTED with a prerequisite, don't re-hunt until that prerequisite is present. Either satisfy it or skip.
-
-### Record EVERY exhausted vector with its specific blocker
-Why: Negative evidence is as valuable as positive — it prevents re-probing. Agents dispatched on `/resume` re-test killed vectors because state isn't persistent.
-Apply: Every KILL verdict triggers a `brain.py` write with `(vector, kill-reason, what-would-re-enable)`. No hunt ends without brain update.
-
-### Model choice matters — honor `model:` pins on dispatched subagents
-Why: Some models refuse or silently degrade on security-testing prompts. A project pinned to Sonnet running Opus subagents wastes budget and hits safety classifiers. Conversely, silently downgrading to a cheaper model tanks output quality.
-Apply: Orchestrator must honor `model:` on dispatched agents. Log the effective model per subagent call. If the orchestrator rewrote the model, fail loudly.
-
-### Don't switch credentials mid-test — it invalidates the PoC
-Why: A PoC showing self-escalation from a low-privilege account is only valid if every verification request uses that same token. Swapping to admin to "verify state" breaks the "without admin involvement" claim.
-Apply: Before a multi-account PoC, write down which account owns each step. Verifications use the same credentials as the exploit step, or a different independent observer (admin read-only, separate browser session). Never silently escalate and then claim the result came from the low-priv role.
-
-### Don't invent bounty ranges — cite hacktivity or program page
-Why: Fabricated numbers ("~$150-$500 for open redirect", "$7.5K SSO precedent") sneak in when agents skip the hacktivity sync step.
-Apply: Any bounty estimate in a report must cite the hacktivity row or bounty-table tier it came from. No citation = remove the number.
-
-### Ask the operator for DOM values instead of writing discovery scripts against auth-gated endpoints
-Why: Endpoints visible only to the authenticated user are easier for the operator to `curl`/paste than for a script to discover. Script-tweak loops against 403 responses waste minutes when a copy/paste would take seconds.
-Apply: When you need a value an authenticated session can see and the operator is live, ask them to paste a response excerpt. Operator copy/paste > your reconnaissance script in auth-gated contexts.
-
----
-
-## METHODOLOGY
-
-### Run /validate (7-Question Gate) BEFORE writing any report
-Why: Validation forces "is there real impact?" in 30 seconds. Reports take 30 minutes. Skipping validation produces reports the platform rejects as Informational.
-Apply: Hard gate: no report writing until /validate passes. If it kills the finding, that's the tool working. Keep hunting.
-
-### Run /chain on every confirmed capability before writing the primary report
-Why: A finding that looks P3 alone can become P2/P1 when chained with a sibling or downstream feature. Skipping chain locks in weaker severity and hides the most impactful variant.
-Apply: Between /validate and /report, always run /chain and chain-builder. Even a null chain result forces you to look at sibling endpoints and A→B patterns before committing to title and severity.
-
-### Apply the Sibling Rule — method, field, verb, alias, route, GraphQL op
-Why: Hunting.md Rule 8 (~30% of paid BAC/IDOR bugs). When one endpoint is broken, siblings are broken too. Agents that stop at the first bug miss payable follow-ups.
-Apply: After any confirmed bug, enumerate siblings on: HTTP method (GET/POST/PUT/PATCH/DELETE), adjacent route segments, GraphQL mutations/queries alphabetically adjacent, and alternate ID parameter names (enable/disable, lock/unlock, block/unblock, reset, verify). Budget 30 minutes per confirmed finding.
-
-### Mine rejection text — it IS the spec for the resubmission
-Why: Triage feedback ("we can't accept just a 200 OK", "as an attacker I could ___") is a literal specification of what the PoC must demonstrate. Treat it as test cases, not generic advice.
-Apply: Turn each sentence in the rejection into a checklist item. Ship the resubmission only when every bullet has matching evidence (request/response, screenshot, independent verification).
-
-### Demonstrate impact with actual data — never theoretical phrasing
-Why: The #1 reason bounty reports are marked Informative is theoretical impact language. "Could result in disclosure" reads as speculation. "Here is the data I accessed" reads as a confirmed bug.
-Apply: Every finding section includes a real response body, modified state, or bypassed-control delta — not just a status code. If concrete
+### Don't pollute identity/credential memory files with ephem
 ...[truncated]
