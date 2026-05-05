@@ -39,3 +39,17 @@ Actions:
   [r] /recon target.com — re-run recon (surface may have changed)
   [m] /monitor check — check for target changes since last session
 ```
+
+## Top-Tier Resume Logic
+
+Resume by value, not chronology.
+
+Priority order:
+1. `chain-pending` confirmed feeders with clear next link
+2. validated partials needing one proof artifact
+3. changed assets from `/monitor`
+4. untested P1 crown-jewel endpoints
+5. high-confidence class hypotheses from prior wins
+6. stale recon refresh
+
+Show what not to redo. If an area is exhausted, include the exact blocker and matrix coverage. A resumed hunt should start with a single best command, not a menu of every possible command.

@@ -143,3 +143,13 @@ After completing, label every finding: CHAIN-CANDIDATE / CONFIRMED /
 EXHAUSTED with attempt counts and the specific chain target probed.
 A "CONFIRMED leak with no chain" is functionally EXHAUSTED — record
 it that way.
+
+## Top-Tier Operator Standard
+
+Information disclosure is a feeder unless it grants a usable capability.
+
+- Classify the leak: secret, source, PII, internal topology, debug memory, build artifact, stack trace, or enumeration signal.
+- Validate only enough to prove ownership and liveness. Do not pivot with credentials unless policy explicitly allows it.
+- Chain immediately: secret to API access, source to exploit path, topology to SSRF/internal target, debug endpoint to token/session material, PII to tenant breach.
+- Kill version banners, generic stack traces, public client config, unauthenticated docs, and non-sensitive internal names unless they unlock a concrete next step.
+- Redact sensitive values while preserving type, length, scope, timestamp, and validation command result.

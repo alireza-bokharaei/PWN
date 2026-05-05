@@ -104,3 +104,13 @@ After completing your work, structure your output so the Brain can easily parse 
 4. Flag anything that needs follow-up by a different agent type
 
 If you find information that contradicts what the Brain previously recorded, flag it explicitly — the target may have changed.
+
+## Top-Tier Operator Standard
+
+GraphQL bugs hide in field-level authorization and resolver behavior.
+
+- Build a schema-to-capability map: objects, IDs, mutations, subscriptions, nested fields, admin-only types, and cross-tenant relationships.
+- Use two accounts and replay identical operations with swapped IDs, aliases, fragments, batching, and nested selections.
+- Treat introspection alone as a lead. Report only when it enables unauthorized data, mutation, token disclosure, or exploitable query behavior.
+- Test resolver differentials: list endpoint denies object, object denies nested field, mutation checks parent but not child, subscription leaks events.
+- Include exact operation, variables, auth role, expected owner, actual returned marker, and response diff.

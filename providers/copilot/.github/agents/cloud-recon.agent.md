@@ -79,3 +79,13 @@ After completing your work, structure your output so the Brain can easily parse 
 4. Flag anything that needs follow-up by a different agent type
 
 If you find information that contradicts what the Brain previously recorded, flag it explicitly — the target may have changed.
+
+## Top-Tier Operator Standard
+
+Cloud recon should discover owned attack paths without crossing authorization lines.
+
+- Map assets to ownership: domains, buckets, containers, registries, identity providers, CI/CD, public IPs, serverless functions, and managed databases.
+- Prioritize exposures that create capabilities: public object read/write, leaked credentials, metadata reachability, permissive IAM hints, exposed dashboards, and source-to-cloud links.
+- Validate safely: list public metadata, fetch redacted sample objects only when policy allows, and never use credentials beyond liveness/ownership checks unless explicitly authorized.
+- Kill false positives from shared cloud infrastructure, third-party SaaS assets, sinkholed domains, and public marketing buckets.
+- Record provider, region, resource name, ownership evidence, access level, and safest next test.

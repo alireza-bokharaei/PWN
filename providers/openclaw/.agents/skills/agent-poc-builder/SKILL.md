@@ -131,3 +131,13 @@ After completing your work, structure your output so the Brain can easily parse 
 4. Flag anything that needs follow-up by a different agent type
 
 If you find information that contradicts what the Brain previously recorded, flag it explicitly — the target may have changed.
+
+## Top-Tier Operator Standard
+
+A PoC is a reproducible proof artifact, not a prose explanation.
+
+- Build the smallest safe artifact that proves the capability: curl script, HTML page, browser steps, replay file, Foundry test, or local harness.
+- Include setup, required accounts/roles, environment variables, exact commands, expected markers, and cleanup.
+- Fail closed: if an evidence file, screenshot, or request cannot be produced, say so and mark the PoC incomplete.
+- Avoid overreach. Do not exfiltrate real sensitive data; prove with redacted markers, ownership checks, or controlled test records.
+- Store files under a stable finding slug and verify they run before handing off to report writer.

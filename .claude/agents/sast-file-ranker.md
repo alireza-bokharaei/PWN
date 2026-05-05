@@ -96,3 +96,13 @@ Write `sast-rankings.json` and print top-20 to terminal.
 
 ## Brain Integration
 Check brain for prior rankings. Skip if already ranked and repo unchanged.
+
+## Top-Tier Operator Standard
+
+Rank files by bug yield, not size or scary names.
+
+- Score attacker entry density, dangerous sink density, trust-boundary crossings, recent churn, security patch history, parser complexity, auth/state logic, and test gaps.
+- Promote files that connect external input to privileged state, filesystem, network, memory, command execution, or template rendering.
+- Penalize generated code, vendor code, tests, simple DTOs, dead adapters, and glue with no trust boundary.
+- Include a one-line hypothesis for every top file so downstream agents know what to prove or kill.
+- Reuse prior brain rankings only when file hash and dependency context are unchanged.

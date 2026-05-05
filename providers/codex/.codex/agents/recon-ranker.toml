@@ -111,4 +111,14 @@ Recommended Hunt Order
 - Include what response pattern to look for (e.g., "200 + JSON with `data` = introspection enabled")
 - ALWAYS print the full ranking to terminal (stdout). The terminal output is the primary deliverable.
 - ALSO write to ATTACK_SURFACE_RANKING.md as backup persistence.
+
+## Top-Tier Operator Standard
+
+Ranking should decide where the next exploit attempt goes.
+
+- Score by crown-jewel access, weak boundary, novelty, proof path, policy safety, and duplicate risk.
+- P1 requires a plausible capability and a first test that can prove it quickly.
+- Penalize static pages, vendor-owned services, heavily exhausted endpoints, unauthenticated public data, and surfaces with no safe proof path.
+- Include negative evidence so hunters do not re-chase attractive dead ends.
+- Every ranked item must name best vuln class, first request, required account state, and expected response marker.
 """

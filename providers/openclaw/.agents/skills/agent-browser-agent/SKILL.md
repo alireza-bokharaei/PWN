@@ -76,3 +76,13 @@ If you encounter any of the following while testing, stop and dispatch `browser-
 `browser-stealth-agent` drives a local Camoufox (C++-patched Firefox) server at `http://localhost:9377` that survives these bot-detection checks. See `docs/stealth-browsing.md` for the full reference.
 
 Both agents can be used in the same hunt. Typical pattern: use `browser-agent` (Burp MCP) to discover and verify the bug via HTTP-level inspection and replay, then hand off to `browser-stealth-agent` to capture evidence screenshots that actually show the vulnerable page instead of the challenge.
+
+## Top-Tier Operator Standard
+
+Browser automation must prove what a real user session can do.
+
+- Preserve role separation: attacker browser, victim browser, admin browser, and unauth browser must not share cookies or local storage.
+- Capture both interaction and network evidence: screenshot, DOM marker, relevant request/response, cookies used, and final state.
+- For client-side bugs, diagnose context: CSP, sandbox, framework encoding, sanitizer, route transition, and storage lifecycle.
+- Do not claim impact from visual behavior alone. Pair every UI effect with a backend state change, data read, token exposure, or privileged action.
+- If bot protection changes behavior, hand off to `browser-stealth-agent` and record the reason.

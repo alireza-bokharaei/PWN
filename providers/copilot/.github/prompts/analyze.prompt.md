@@ -48,3 +48,18 @@ Blind Spots (untested P1 surface):
 
 Recommendation: /hunt target.com --vuln-class [best bet]
 ```
+
+## Top-Tier Operator Addendum
+
+Treat `/analyze` as a thesis generator, not a summary command. The output must make the next hour of hunting obvious.
+
+1. Build a weighted table before recommending anything:
+   - `asset_value`: revenue, PII, admin, secrets, infrastructure, tenant boundary
+   - `exploit_likelihood`: stack age, exposed methods, auth complexity, parser surface, prior bug class fit
+   - `novelty`: low hacktivity overlap, new endpoint, changed JS, unusual integration, weak vendor pattern
+   - `proof_path`: exact request needed to prove impact, required accounts, required evidence artifact
+   - `policy_friction`: rate limits, forbidden data access, third-party scope, credential validation rules
+2. Prefer attack paths with a short proof path over impressive theory. A boring IDOR with two accounts and a readback beats a speculative SSRF with no egress signal.
+3. Include negative evidence. If `/api/admin/*` looks valuable but all routes are 403 with no differential, say that and explain what would change the ranking.
+4. Separate `P1 now`, `P2 if time`, and `Kill for this session`. Top-tier analysis saves time by deleting tempting dead ends.
+5. Every recommendation must name the next command and the exact first test: `/hunt target --vuln-class idor` plus the endpoint pair, account pair, and field to compare.

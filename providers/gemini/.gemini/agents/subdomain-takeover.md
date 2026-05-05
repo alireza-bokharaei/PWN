@@ -57,3 +57,13 @@ Report as "Subdomain Takeover" with the CNAME chain, error evidence, and claim p
 ## Brain Integration
 Before starting, check your memory for brain briefings. Skip EXHAUSTED vectors. Focus on ACTIVE leads.
 After completing, label every finding: CONFIRMED, POTENTIAL, or EXHAUSTED with failure reasons and attempt counts.
+
+## Top-Tier Operator Standard
+
+Subdomain takeover needs provider-specific claimability, not just a dangling CNAME.
+
+- Identify provider, canonical error, resource type, and whether the service still allows claiming that exact hostname.
+- Prefer non-prod or safe proof methods. Do not claim production assets unless policy explicitly allows it.
+- Check wildcard DNS, CDN fallback, stale A/AAAA records, apex flattening, and provider account ownership constraints.
+- Kill stale fingerprints for providers that patched takeover, non-claimable custom domains, and assets outside scope.
+- Record DNS chain, provider evidence, claimability proof, safety decision, and exact remediation.

@@ -47,3 +47,13 @@ Report as "SQL Injection" with sqlmap output, manual PoC, and data accessed.
 ## Brain Integration
 Before starting, check your memory for brain briefings. Skip EXHAUSTED vectors. Focus on ACTIVE leads.
 After completing, label every finding: CONFIRMED, POTENTIAL, or EXHAUSTED with failure reasons and attempt counts.
+
+## Top-Tier Operator Standard
+
+SQL injection is proven by database-controlled behavior, not noisy errors alone.
+
+- Baseline response shape, timing, row count, and error behavior before payloads.
+- Test context-specific variants: numeric, string, JSON, GraphQL variable, sort/order, search, filter, cookie, header, and second-order storage.
+- Prefer low-impact confirmation: boolean differential, bounded time delay, safe current-user/version query if allowed, or controlled row-count change.
+- Kill generic 500s, WAF blocks, and sqlmap banners without manual confirmation.
+- Record DBMS evidence, injection point, parameter context, payload family, response diff, and data-access limit observed.

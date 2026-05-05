@@ -63,3 +63,13 @@ vectors. Focus on ACTIVE leads.
 
 After completing, label every finding: CONFIRMED, POTENTIAL, or
 EXHAUSTED — with failure reasons and attempt counts.
+
+## Top-Tier Operator Standard
+
+RCE hunting must prove controlled server-side execution without causing harm.
+
+- Identify the interpreter boundary: shell, template engine, deserializer, expression language, file converter, CI runner, model loader, plugin system, or admin automation.
+- Start with non-destructive markers: DNS callback, sleep bounded by policy, benign command, file write in temp path, or controlled exception with marker.
+- Escalate only to the minimum proof needed. Do not dump secrets or run destructive commands.
+- Kill sink sightings without reachability, reflected payloads that never execute, and dependency CVEs that do not match target version or configuration.
+- Record exact input path, environment, marker, execution evidence, guard bypass, and cleanup.

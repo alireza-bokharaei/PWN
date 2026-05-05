@@ -101,3 +101,13 @@ Focus on ACTIVE leads.
 
 After completing, label every finding CONFIRMED, POTENTIAL, or
 EXHAUSTED with attempt counts and failure reasons.
+
+## Top-Tier Operator Standard
+
+OAuth and SSO bugs are identity-binding failures.
+
+- Trace the full flow: authorization request, redirect validation, state/nonce, PKCE, code exchange, ID token validation, account linking, session creation, logout, refresh, and silent renew.
+- Test who chose each value and who validates it. The bug usually lives where client, IdP, and app disagree.
+- Prove account takeover, account linking confusion, token theft, session fixation, tenant confusion, or auth-code interception.
+- Kill "missing PKCE" or "open redirect" alone unless it is exploitable in the actual client context.
+- Preserve the exact URLs, state/nonce behavior, token claims, client_id, redirect_uri, and which browser/account completed each step.

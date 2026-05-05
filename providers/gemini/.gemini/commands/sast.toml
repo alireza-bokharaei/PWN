@@ -146,4 +146,16 @@ Cost: $X.XX | Agents: N
 
 4-6 agents per file, two using Opus. Budget ~$0.50-2.00/file.
 30 files ≈ $15-60. Adjust --min-score and --max-files accordingly.
+
+## Top-Tier SAST Operator Addendum
+
+Make source review adversarial and evidence-bound.
+
+1. Rank by exploit reachability, not scary APIs. Entry point plus attacker control plus missing guard plus dangerous sink beats isolated `exec`, `eval`, or deserializer references.
+2. For every candidate, require a concrete flow: source, transformations, authorization checks, validation gaps, sink, and trigger conditions.
+3. Read tests and recent security patches. Regression tests often show the intended invariant; patch diffs show the bug shape.
+4. Use static tools as lead generators only. A finding survives when the repo can be built or minimally exercised and the PoC hits the vulnerable path.
+5. Maintain a killed-candidate list with reasons: unreachable, sanitized, auth required, type impossible, dead code, framework guard, version mismatch.
+6. For memory-unsafe code, prefer sanitizer-confirmed crashes with minimized inputs. For web code, prefer request-level PoCs. For supply-chain or CI, prove the workflow trigger and trust boundary.
+7. Stop when marginal files are low-value. Raise `--min-score` rather than spending Opus on glue code.
 """

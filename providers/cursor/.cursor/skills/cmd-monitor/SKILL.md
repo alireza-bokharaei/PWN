@@ -14,3 +14,15 @@ After the agent completes:
 1. If changes were found, show a summary and suggest next actions
 2. If scope changes were found, ask if the user wants to run /pipeline on new assets
 3. Log to brain: `uv run python3 ../../tools/brain.py log "Monitor {mode}: {summary}"`
+
+## Top-Tier Monitoring Bar
+
+Treat changes as vulnerability triggers.
+
+- New host: run scope check, tech fingerprint, and surface ranking.
+- New endpoint: diff auth requirement, methods, content types, and response schemas against siblings.
+- New JS bundle: extract routes, API clients, feature flags, source maps, and changed sinks.
+- New policy/scope text: update safe-harbor headers, prohibited actions, asset tiers, payout exclusions, and credential rules.
+- Fixed finding: verify remediation without bypass attempts unless authorized, then record the patch pattern for future dupcheck.
+
+Prioritize changes touching auth, billing, admin, integrations, uploads, exports, webhooks, OAuth, AI/tool execution, and tenant boundaries.

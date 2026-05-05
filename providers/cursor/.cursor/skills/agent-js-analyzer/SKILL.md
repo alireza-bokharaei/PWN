@@ -117,3 +117,13 @@ After completing your work, structure your output so the Brain can easily parse 
 4. Flag anything that needs follow-up by a different agent type
 
 If you find information that contradicts what the Brain previously recorded, flag it explicitly — the target may have changed.
+
+## Top-Tier Operator Standard
+
+JavaScript analysis should produce routes, sinks, and proof paths.
+
+- De-minify enough to trace source to sink. Do not stop at keyword matches.
+- Extract API endpoints, feature flags, auth assumptions, GraphQL operations, postMessage handlers, storage usage, source maps, and third-party library versions.
+- Treat secrets carefully: public client keys are leads unless they grant backend access or pair with permissive rules.
+- For DOM XSS, require source, transformation, sink, payload context, and browser-verifier handoff.
+- Record changed bundles and route discoveries so `/monitor` and `/surface` can prioritize new code.

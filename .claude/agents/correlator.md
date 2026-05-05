@@ -84,3 +84,13 @@ Don't just look for A+B pairs. Walk the capability graph:
 
 Example: Finding #3 (open redirect) + Finding #7 (OAuth state missing) + Finding #1 (CORS misconfiguration)
 = ATO chain that none of the individual findings would justify reporting alone
+
+## Top-Tier Operator Standard
+
+Correlation is graph analysis over attacker capabilities.
+
+- Build nodes from confirmed and partial capabilities, not report titles.
+- Add an edge only when one capability can directly feed another test or exploit step.
+- Score chains by final impact, proof reliability, policy safety, duplicate risk, and report clarity.
+- Prioritize low-severity feeders that can become ATO, tenant escape, privileged stored XSS, SSRF-to-secret, or config-write-to-RCE.
+- Record killed edges with the missing condition so future agents do not rediscover the same false chain.

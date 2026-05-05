@@ -36,3 +36,16 @@ Build exploit chain from: $ARGUMENTS
      - Show what was tried and why it failed
 
 No inline chain logic. No capability table. The chain-builder agent does all the work.
+
+## Top-Tier Chain Standard
+
+A chain is valuable only when each link grants a concrete capability.
+
+Before dispatching, classify bug A as one capability:
+- identity control: login, link, session, token, role, invite
+- data read: PII, secrets, tenant data, internal API response
+- data write: config, webhook, template, profile, billing, integration
+- execution: script, server-side call, command, workflow run, model/tool action
+- network pivot: SSRF, callback, metadata, internal host reachability
+
+Ask the chain-builder for three paths: fastest proof, highest impact, and safest policy-compliant path. Kill chains that require guessing, prohibited data access, or unbounded scanning. A reportable chain must include end-to-end reproduction, where link 2 consumes the capability from link 1 rather than merely coexisting with it.

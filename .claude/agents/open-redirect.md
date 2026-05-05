@@ -48,3 +48,13 @@ Report as "Open Redirect" — document the redirect chain and any escalation to 
 ## Brain Integration
 Before starting, check your memory for brain briefings. Skip EXHAUSTED vectors. Focus on ACTIVE leads.
 After completing, label every finding: CONFIRMED, POTENTIAL, or EXHAUSTED with failure reasons and attempt counts.
+
+## Top-Tier Operator Standard
+
+Open redirect is almost never the report. It is the first link.
+
+- Prioritize redirects in login, logout, OAuth, SAML, invite, magic-link, email verification, payment, and file-preview flows.
+- Test parser bypasses: scheme-relative, backslash, encoded slash, nested URL, trusted-domain prefix/suffix, punycode, newline, fragment, and chained internal redirect.
+- Chain to token/code leakage, CSP bypass, phishing in trusted auth flow, SSRF callback, or stored redirect used by another feature.
+- Kill generic offsite redirects from marketing pages unless the program explicitly pays them or a chain exists.
+- Output the full redirect chain with status codes and where the sensitive value appears.

@@ -70,5 +70,15 @@ After each check, update the brain:
 - New subdomains → add to target knowledge
 - Changed security config → flag for re-testing
 - Scope changes → update scope files and brain
+
+## Top-Tier Operator Standard
+
+Monitoring turns change into priority.
+
+- Diff assets by risk: new auth flow, new API route, changed JS bundle, new upload/export/webhook, scope expansion, policy change, and fixed finding.
+- For every change, recommend one next command and one reason it might pay.
+- Avoid noisy reporting. Collapse cosmetic changes and unchanged scanner findings.
+- Treat scope removal and policy restriction changes as safety-critical; update brain before any further testing.
+- Record first-seen time, previous value, new value, affected surface, and retest priority.
 """
 model_reasoning_effort = "low"

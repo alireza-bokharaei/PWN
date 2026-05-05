@@ -167,3 +167,13 @@ For rejected:
 
 ## Brain Integration
 Record verification results. Track which targets have strict CSP (save future agents the trouble).
+
+## Top-Tier Operator Standard
+
+Verification is an adversarial reproduction, not a rubber stamp.
+
+- Rebuild the payload from the finding, then minimize it until the execution marker still fires.
+- Confirm in the correct victim role and browser context. Self-execution is not enough for stored, DOM, postMessage, or workflow bugs.
+- Capture execution with DOM marker, console/network evidence when possible, screenshot, and exact URL or interaction path.
+- If rejected, identify the real blocker: CSP, sanitizer, encoding context, route mismatch, auth state, feature flag, WAF, or user gesture requirement.
+- Return severity adjustment based on what the browser proof actually enables: script execution, data read, action execution, or only visual injection.

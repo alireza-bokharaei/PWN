@@ -450,4 +450,15 @@ and after every hunter return, the following anti-shallow rules are in force:
 - Client-side findings MUST pass browser verification — no exceptions
 - ALL findings MUST pass devil's advocate — no exceptions
 - Camofox cleanup: always stop on session end unless `--resume` expected
+
+## Top-Tier Control Loop
+
+Autopilot is not "run every agent until something happens." It is a controlled experiment loop.
+
+1. Every dispatch needs four fields: objective, budget, abort condition, and required artifact. Reject agent output that does not answer all four.
+2. Keep a live queue with `P1`, `P2`, `blocked`, `chain-pending`, and `killed`. Re-rank after every confirmed capability, major block, or new recon artifact.
+3. Do not count activity as progress. Progress is one of: new reachable surface, disproved hypothesis, confirmed capability, validated chain, report-ready evidence.
+4. Promote a finding only when the proof artifact matches the claimed impact. Reflection is not XSS, a 403 bypass is not authorization failure, a leaked URL is not sensitive data.
+5. Spend budget asymmetrically. Double down on endpoints that expose state transitions, tenant boundaries, billing, admin delegation, file ingestion, OAuth callbacks, or AI/tool execution.
+6. Stop cleanly: checkpoint the queue, coverage matrix, pending chains, cost, and exact next command. A resumed session should not need to rediscover context.
 """

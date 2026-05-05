@@ -31,3 +31,16 @@ KILLED: 3 findings → removed from queue
 6. Update brain with triage results
 7. For KILLED findings: `uv run python3 ../../tools/brain.py record <target> exhausted "<finding>" "<kill reason>"`
 8. For PASSED findings: suggest `/report` or `/validate` for full PoC + evidence
+
+## Top-Tier Triage Standard
+
+Batch triage should reduce the queue aggressively.
+
+For each finding, produce:
+- decision: PASS, KILL, DOWNGRADE, CHAIN REQUIRED, DUPCHECK REQUIRED, EVIDENCE REQUIRED
+- deciding gate: the first question or artifact that controlled the outcome
+- missing proof: exact command, account, request, browser check, or chain needed
+- reportability: bounty-grade, pentest-note, internal hardening, or discard
+- memory action: confirmed, exhausted, partial, duplicate-risk, or chain-pending
+
+Do not average weak findings into a stronger story. Chain them only when one finding provides a capability the next finding consumes.

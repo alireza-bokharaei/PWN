@@ -59,3 +59,19 @@ Ready for submission:
 ## Step 4: Sync
 Run `uv run python3 ../../tools/global_brain.py sync-from-local`
 Run `uv run python3 ../../tools/statusline.py`
+
+## Top-Tier Report Standard
+
+A report is ready when a tired triager can reproduce and justify it without guessing.
+
+Hard requirements:
+- title states vuln, component, and proven impact
+- summary explains the business risk in two sentences
+- steps use exact accounts, URLs, headers, payloads, and expected markers
+- impact section maps the primitive to customer, tenant, financial, admin, secret, or execution consequence
+- evidence paths exist and are referenced accurately
+- CVSS version follows platform rules and vector matches final proven impact
+- duplicate risk and known prior art are addressed when relevant
+- remediation names the broken control, not just "validate input"
+
+If any confirmed finding lacks PoC or evidence, stop report generation for that finding and send it back to `/validate` or `/chain`.

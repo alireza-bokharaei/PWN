@@ -18,4 +18,16 @@ After checking local findings, also search the writeup database:
 - Use `search_writeups` MCP tool with "<finding description> <target>"
 - If similar writeups exist, assess whether your finding is novel or a known pattern
 - Mention relevant prior art in the "Known Techniques" section of the report
+
+## Top-Tier Duplicate Analysis
+
+Duplicate risk is about overlap of exploit primitive and affected asset, not keyword similarity.
+
+Report four verdict fields:
+- `same_asset_same_primitive`: likely duplicate unless your impact is strictly stronger
+- `same_primitive_different_asset`: possible duplicate; explain scope difference and novelty
+- `same_asset_different_primitive`: usually unique; prove a different root cause
+- `known_class_new_chain`: often worth reporting if the chain reaches a new impact tier
+
+Check disclosed writeups for patch language and response tone. If triagers historically close this class as N/A, require chain proof before submission. If public reports stop at a weaker impact, frame your report around the new capability, not the shared first step.
 """

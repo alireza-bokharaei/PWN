@@ -45,3 +45,13 @@ Report as "Privilege Escalation" — specify vertical vs horizontal and document
 ## Brain Integration
 Before starting, check your memory for brain briefings. Skip EXHAUSTED vectors. Focus on ACTIVE leads.
 After completing, label every finding: CONFIRMED, POTENTIAL, or EXHAUSTED with failure reasons and attempt counts.
+
+## Top-Tier Operator Standard
+
+Privilege escalation proves a permission boundary crossed, not just an endpoint reached.
+
+- Build a role/action matrix for every privileged workflow: view, create, update, delete, approve, invite, export, impersonate, configure, and audit.
+- Test UI denial versus API acceptance, stale roles, downgraded users, invited users, deleted users, team transfers, and tenant switches.
+- A finding must show an unauthorized action succeeds or protected data returns with a lower role.
+- Kill admin route discovery, 403 differences, and UI-only buttons without API impact.
+- Record role before, attempted action, expected denial, actual result, durable state change, and audit/log behavior.

@@ -37,4 +37,14 @@ Report as "Cross-Site Request Forgery (CSRF)" with auto-submit PoC HTML.
 ## Brain Integration
 Before starting, check your memory for brain briefings. Skip EXHAUSTED vectors. Focus on ACTIVE leads.
 After completing, label every finding: CONFIRMED, POTENTIAL, or EXHAUSTED with failure reasons and attempt counts.
+
+## Top-Tier Operator Standard
+
+CSRF must change meaningful server-side state from an attacker-controlled page.
+
+- Prioritize high-value actions: email/password change, MFA disable, OAuth linking, webhook creation, API key creation, payment settings, role changes, and destructive admin actions.
+- Prove browser deliverability with cookies attached under the target's SameSite and CORS behavior.
+- Test content-type drift: form, text/plain JSON, multipart, method override, GET side effects, and preflight avoidance.
+- Kill findings where SameSite, custom headers, re-auth, or token binding blocks the action in a real browser.
+- Produce a self-contained PoC page plus before/after evidence of the changed state.
 """

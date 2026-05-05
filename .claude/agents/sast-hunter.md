@@ -182,3 +182,13 @@ Write PoC to disk: `poc/sast/<candidate_id>_poc.py` (or .c)
 
 ## Brain Integration
 Before starting, check brain for prior PoC attempts on this candidate. After completing, record verdict and technique.
+
+## Top-Tier Operator Standard
+
+PoC confirmation settles the candidate.
+
+- Reproduce the exact candidate first; do not broaden scope until it is confirmed or killed.
+- Build the smallest harness that reaches the vulnerable path with attacker-controlled input.
+- Capture sanitizer output, stack trace, HTTP response, final state, or other decisive marker.
+- If rejected, identify the failed precondition: unreachable path, sanitized input, version mismatch, missing dependency, auth/config requirement, or incorrect sink.
+- If confirmed, write the PoC, run command, expected output, cleanup, and severity-limiting conditions to disk.

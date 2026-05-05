@@ -38,3 +38,18 @@ Launch `validator` agent:
 1. Tell user what chain is needed
 2. Suggest: `/chain` to build the chain
 3. Record as partial in brain
+
+## Top-Tier Validation Bar
+
+Validation is where mediocre hunters become expensive or elite.
+
+Apply these hard checks before PASS:
+- The finding demonstrates a capability, not just an anomaly.
+- The affected asset is in scope and policy allows the validation method.
+- The PoC is reproducible by another operator in under ten minutes.
+- Evidence includes request/response or browser proof and a clear readback marker.
+- Severity is based on achieved impact, not potential impact.
+- Duplicate and never-submit classes have been considered.
+- Chaining has been attempted for low standalone classes.
+
+If one check fails, prefer KILL or DOWNGRADE over "probably valid." Record the missing proof so the hunter can run one precise follow-up instead of re-litigating the whole bug.

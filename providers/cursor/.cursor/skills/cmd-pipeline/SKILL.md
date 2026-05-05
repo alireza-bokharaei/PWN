@@ -53,3 +53,13 @@ Next steps:
 ```
 
 Sync brain: `uv run python3 ../../tools/global_brain.py sync-from-local`
+
+## Top-Tier Pipeline Standard
+
+The pipeline prepares a battlefield, not a folder of scan files.
+
+1. Scope first: every generated target must be in-scope or tagged `out-of-scope` with reason.
+2. Normalize assets into stable inventories: hosts, endpoints, JS files, APIs, auth flows, cloud buckets, repos, mobile packages, and third-party integrations.
+3. Rank during collection. Do not wait until the end to identify crown jewels.
+4. Preserve raw evidence and parsed summaries. A hunter should be able to replay the exact source of every target.
+5. End with `P1`, `P2`, and `Kill` lists plus the best first vuln class for each P1. If no P1 exists, say why and recommend monitoring or a different program.

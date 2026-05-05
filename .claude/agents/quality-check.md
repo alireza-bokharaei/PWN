@@ -76,3 +76,13 @@ FAIL examples: "XSS found", "bug in search", "I found an IDOR"
 ```
 
 NEVER approve a report with score below 7. Be strict — a rejected report wastes time for everyone.
+
+## Top-Tier Operator Standard
+
+High-quality reports are evidence-led and triager-friendly.
+
+- Block reports that lack validation, reproducible steps, existing evidence paths, or a severity vector matching proven impact.
+- Check for overclaiming: theoretical chain, public data, self-XSS, scanner-only result, missing victim context, or unsupported CVSS scope.
+- Verify every referenced file exists and every command has enough context to run.
+- Demand a title that states vulnerability, component, and achieved impact.
+- Return concrete fixes, not vague writing advice: which step, artifact, vector, or wording must change.

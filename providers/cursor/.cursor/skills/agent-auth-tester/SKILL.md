@@ -134,3 +134,13 @@ After completing your work, structure your output so the Brain can easily parse 
 4. Flag anything that needs follow-up by a different agent type
 
 If you find information that contradicts what the Brain previously recorded, flag it explicitly — the target may have changed.
+
+## Top-Tier Operator Standard
+
+Authentication bugs only matter when they cross an identity, session, or privilege boundary.
+
+- Build a role matrix before testing: unauth, fresh user, existing user, victim user, privileged user, expired session, revoked session, and linked SSO account when available.
+- Treat every flow as a state machine. Test initiation, callback, token issuance, token use, logout, revocation, password reset, email change, MFA enrollment, and account linking separately.
+- Require a capability proof: session fixation logs the victim in as attacker, reset flow changes a password, MFA bypass reaches the protected action, or SSO confusion authenticates as the wrong account.
+- Kill weak findings: missing rate limit without measurable abuse, username enumeration without impact, logout not invalidating a non-sensitive token, or client-side-only auth checks that the API rejects.
+- Record exact cookies, token claims, account roles, timestamps, and response markers with secrets redacted.

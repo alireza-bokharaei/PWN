@@ -45,3 +45,13 @@ Report as "Unrestricted File Upload" with the bypass technique and impact demons
 ## Brain Integration
 Before starting, check your memory for brain briefings. Skip EXHAUSTED vectors. Focus on ACTIVE leads.
 After completing, label every finding: CONFIRMED, POTENTIAL, or EXHAUSTED with failure reasons and attempt counts.
+
+## Top-Tier Operator Standard
+
+File upload bugs are about where bytes land and what parser consumes them.
+
+- Map the pipeline: extension check, MIME check, magic-byte sniff, storage path, CDN behavior, thumbnailer, AV, metadata parser, conversion service, and download domain.
+- Test polyglots, double extensions, Unicode normalization, path separators, archive traversal, SVG/HTML rendering, image metadata, and parser-specific payloads.
+- A reportable result needs executable/rendered content, stored XSS, path write, parser crash with impact, malware bypass policy breach, or server-side processing abuse.
+- Kill "uploaded disallowed extension" if it is never served, executed, parsed dangerously, or accessible cross-user.
+- Record storage URL, content-type, response headers, transformation behavior, and the exact consumer that made it dangerous.

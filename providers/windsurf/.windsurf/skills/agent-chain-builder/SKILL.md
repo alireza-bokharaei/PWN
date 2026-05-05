@@ -108,3 +108,13 @@ At each chain step, search for proven extensions:
 - Use `search_writeups` with "chain <current capability> escalation"
 - Use `search_techniques` with the target vuln class
 - Deep chains from real writeups are the strongest evidence in reports
+
+## Top-Tier Operator Standard
+
+Chains must consume capabilities, not merely stack findings.
+
+- Convert the starting bug into one capability: read data, write state, steal token, reach internal network, execute code, impersonate identity, or influence a trusted workflow.
+- For every next link, state exactly how capability A enables test B.
+- Explore three routes: fastest proof, highest impact, and safest policy-compliant proof.
+- Kill chains that require forbidden data access, guessing, social engineering, destructive actions, or unrelated coexistence.
+- Output end-to-end reproduction with link-by-link evidence and final impact that is stronger than each individual finding.

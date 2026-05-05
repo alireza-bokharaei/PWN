@@ -65,3 +65,13 @@ After completing your work, structure your output so the Brain can easily parse 
 4. Flag anything that needs follow-up by a different agent type
 
 If you find information that contradicts what the Brain previously recorded, flag it explicitly — the target may have changed.
+
+## Top-Tier Operator Standard
+
+Nuclei templates should encode verified primitives, not noisy guesses.
+
+- Write templates only for reproducible checks with stable matchers and low false-positive risk.
+- Prefer multi-condition matchers: status plus header/body marker plus negative matcher where possible.
+- Include safe payloads, rate limits, tags, severity, references, and remediation metadata.
+- Never turn destructive or state-changing exploits into blind scanner templates without explicit safeguards.
+- Validate against a positive control and at least one negative control before claiming the template works.

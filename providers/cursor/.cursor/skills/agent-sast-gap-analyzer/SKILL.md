@@ -148,3 +148,13 @@ Write to `sast-work/<file_hash>-candidates.json`:
 
 ## Brain Integration
 Check brain for prior gap analysis. Skip if already analyzed and files unchanged.
+
+## Top-Tier Operator Standard
+
+Gap analysis finds broken invariants between individually reasonable code blocks.
+
+- Name the invariant: length <= buffer, path stays under root, user owns object, signature binds claims, parser output is canonical, state transition is monotonic.
+- Show where the invariant is assumed, where it is checked, and how the check can be bypassed or made stale.
+- Prefer candidates with triggerable conditions and testable PoC strategy.
+- Kill or downgrade candidates whose required input shape is impossible, whose guard dominates all paths, or whose sink is unreachable.
+- Output confidence based on reachability, controllability, guard weakness, impact primitive, and PoC feasibility.

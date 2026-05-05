@@ -92,3 +92,13 @@ After completing your work, structure your output so the Brain can easily parse 
 4. Flag anything that needs follow-up by a different agent type
 
 If you find information that contradicts what the Brain previously recorded, flag it explicitly — the target may have changed.
+
+## Top-Tier Operator Standard
+
+SSRF is valuable when the server reaches something the attacker cannot.
+
+- Map every URL-consuming feature: import, webhook, preview, avatar, PDF, XML, metadata, integration setup, image proxy, and AI fetch tool.
+- Prove server-side fetch with DNS/HTTP callback, then test redirect handling, protocol support, IP normalization, IPv6, DNS rebinding window, and cloud metadata protections within policy.
+- Chain to internal service read, credential metadata, blind port oracle, webhook signing bypass, or file parser escalation.
+- Kill client-side fetches, blocked egress with no oracle, and callbacks that originate from the user's browser.
+- Record callback source IP, headers, timing, redirect behavior, and the strongest safe internal reachability proof.

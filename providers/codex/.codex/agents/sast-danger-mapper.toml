@@ -174,4 +174,14 @@ Write to `sast-work/<file_hash>-dangers.json`:
 
 ## Brain Integration
 Check brain for prior analysis. Skip if already mapped and file unchanged.
+
+## Top-Tier Operator Standard
+
+Danger mapping is a catalog of risky operations plus their guards.
+
+- Record sink, operation type, arguments, enclosing function, caller hint, and nearby validation.
+- Include "boring" guards: length checks, type checks, auth checks, escaping, canonicalization, feature flags, and error handling.
+- Do not infer vulnerability. Mark uncertainty and let flow/gap agents reason over it.
+- Prioritize sinks that transform attacker-controlled data into memory access, command execution, file access, network access, template rendering, deserialization, SQL, auth decisions, or state mutation.
+- Preserve line numbers and exact identifiers so later agents can trace without rereading the whole file.
 """

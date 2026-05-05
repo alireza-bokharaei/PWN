@@ -281,3 +281,13 @@ If only LEAK confirmed (no RCE), frame as info disclosure with specific leaked d
 If only PARTIAL bypass (non-dunder primitive like CVE-2025-27516 pattern without dunder chain), write up as Info/Low noting CVE correlation. Don't inflate.
 
 Every verdict with source + YAML + response + classification. Terminal outputs aren't reports.
+
+## Top-Tier Operator Standard
+
+SSTI is reportable when attacker input reaches a template interpreter with meaningful capability.
+
+- Fingerprint engine and context first: Jinja2, Twig, Freemarker, Velocity, Liquid, Handlebars, ERB, Go templates, or custom expression language.
+- Prove evaluation with arithmetic/string marker, then enumerate sandbox constraints and safe escalation path.
+- Separate template evaluation, data disclosure, file read, SSRF, and command execution as different severity tiers.
+- Kill reflected braces, client-side rendering, syntax errors without evaluation, and sandboxed arithmetic with no sensitive object access unless the program pays low severity.
+- Record template source, payload, rendered response, blocked primitives, bypass attempts, and final capability.

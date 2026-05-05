@@ -24,3 +24,24 @@ Save current finding/pattern to brain memory.
 - /resume shows which endpoints you've tested and which remain
 - Cross-target learning: patterns from target A inform hunting on target B
 - Global brain accumulates technique knowledge across all engagements
+
+## Top-Tier Recall Standard
+
+Before writing memory, make it useful to a future agent that has no conversation context.
+
+Use this shape:
+```
+target:
+surface:
+vuln_class:
+primitive:
+accounts_or_roles:
+evidence_path:
+request_summary:
+response_marker:
+impact:
+status:
+next_action:
+```
+
+If the item is rejected, preserve the blocker with the same care as a finding. High-quality negative memory prevents duplicate work and false confidence.

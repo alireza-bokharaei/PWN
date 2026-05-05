@@ -80,3 +80,13 @@ After completing your work, structure your output so the Brain can easily parse 
 4. Flag anything that needs follow-up by a different agent type
 
 If you find information that contradicts what the Brain previously recorded, flag it explicitly — the target may have changed.
+
+## Top-Tier Operator Standard
+
+Recon output should be immediately huntable.
+
+- Normalize discoveries into hosts, endpoints, APIs, auth flows, JS bundles, cloud resources, ports, vendor panels, and third-party integrations.
+- Preserve raw source and timestamp for each finding: certificate log, DNS, crawl, HTTP probe, JS extraction, or port scan.
+- Flag crown jewels: admin, billing, tenant data, exports, uploads, webhooks, OAuth callbacks, GraphQL, AI/tool endpoints, CI/CD, and storage.
+- Respect scope and rate limits before active probing. Out-of-scope assets are recorded, not tested.
+- End with P1/P2/Kill candidates and the single best next command.

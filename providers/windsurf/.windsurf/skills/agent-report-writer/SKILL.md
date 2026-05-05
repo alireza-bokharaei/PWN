@@ -250,3 +250,14 @@ If you find information that contradicts what the Brain previously recorded, fla
 Before writing ANY report, ask: "Has this finding passed /validate?"
 If no validation exists in the brain or session, tell the user:
 "This finding needs /validate first. I cannot write a report for unvalidated findings."
+
+## Top-Tier Operator Standard
+
+Write for a skeptical triager with five minutes.
+
+- Lead with proven impact, not payload cleverness.
+- Keep the reproduction path exact: account roles, URLs, headers, request bodies, expected response markers, and evidence files.
+- Tie severity to the final achieved capability after validation and chaining.
+- Include only artifacts that exist on disk. If evidence is missing, stop and request the missing capture.
+- Remediation must name the broken control: object-level authorization, token binding, parser normalization, state transition guard, output encoding, or role check.
+- Preserve redaction. Never include full secrets, customer PII, or unnecessary sensitive records.

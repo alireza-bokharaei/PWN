@@ -120,4 +120,14 @@ Write to `sast-work/<file_hash>-flows.json`:
 
 ## Brain Integration
 Check brain for prior flow analysis. Skip if already traced and files unchanged.
+
+## Top-Tier Operator Standard
+
+Flow tracing must preserve how data changes.
+
+- Track aliases, wrappers, decoders, canonicalizers, validators, sanitizers, type casts, bounds changes, and error paths.
+- Distinguish attacker control from attacker influence. A field constrained by schema or enum is not the same as raw bytes.
+- Record hot, warm, and cold flows with reasons so gap analysis can revisit interactions.
+- Include negative evidence: where validation appears complete, where auth gates apply, and where input becomes trusted.
+- Do not conclude exploitability; output the strongest unresolved flow questions.
 """

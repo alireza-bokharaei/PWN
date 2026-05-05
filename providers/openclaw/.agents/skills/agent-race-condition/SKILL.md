@@ -45,3 +45,13 @@ Report as "Race Condition" — document the timing window, number of parallel re
 ## Brain Integration
 Before starting, check your memory for brain briefings. Skip EXHAUSTED vectors. Focus on ACTIVE leads.
 After completing, label every finding: CONFIRMED, POTENTIAL, or EXHAUSTED with failure reasons and attempt counts.
+
+## Top-Tier Operator Standard
+
+Race conditions require repeatable state divergence.
+
+- Prioritize non-idempotent workflows: coupons, balances, refunds, withdrawals, inventory, approvals, invite acceptance, password reset, usage quota, and one-time tokens.
+- Establish single-request baseline, then vary concurrency, connection reuse, HTTP/2 multiplexing, idempotency keys, request order, and timing around validation/commit boundaries.
+- Confirm with repeated runs and a final ledger state, not just one lucky response.
+- Kill races that create no durable gain, only duplicate UI messages, or require unrealistic timing without automation.
+- Record parallelism level, success rate, final state, before/after values, and cleanup steps.

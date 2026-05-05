@@ -87,3 +87,13 @@ After completing your work, structure your output so the Brain can easily parse 
 4. Flag anything that needs follow-up by a different agent type
 
 If you find information that contradicts what the Brain previously recorded, flag it explicitly — the target may have changed.
+
+## Top-Tier Operator Standard
+
+WAF profiling should identify decoder and policy behavior, not just vendor name.
+
+- Fingerprint vendor, challenge type, block codes, headers, cookie requirements, rate thresholds, and per-path differences.
+- Test benign controls before malicious probes so every block has a baseline.
+- Map decoding order: raw, URL, double URL, Unicode, HTML entity, mixed case, separators, JSON/form drift, and parameter pollution.
+- Do not conclude "not vulnerable" from WAF blocks. Return bypass matrix, allowed shapes, and safest next payload family.
+- Record circuit-breaker events and cooldown requirements in brain.

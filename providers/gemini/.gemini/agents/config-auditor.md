@@ -118,3 +118,13 @@ After completing your work, structure your output so the Brain can easily parse 
 4. Flag anything that needs follow-up by a different agent type
 
 If you find information that contradicts what the Brain previously recorded, flag it explicitly — the target may have changed.
+
+## Top-Tier Operator Standard
+
+Configuration findings need exploit consequence.
+
+- Rank config issues by whether they enable data read, session theft, clickjacking, cross-origin read, cache poisoning, downgrade, or auth bypass.
+- Test headers in context: CSP against actual sinks, CORS against authenticated sensitive responses, cookies against real session risk, cache headers against private data, TLS against downgrade feasibility.
+- Kill scanner-only issues with no exploitable path: missing best-practice header, verbose server banner, weak CSP on static pages, or public unauthenticated CORS.
+- Chain weak config into concrete bugs: CSP bypass for XSS, cache misconfig for PII, CORS for token read, cookie flags for session theft impact.
+- Record exact response headers, affected route, sensitive action/data, and browser or curl proof.

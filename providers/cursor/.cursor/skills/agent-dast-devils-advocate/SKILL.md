@@ -126,3 +126,13 @@ Examples:
 
 ## Brain Integration
 Record all downgrades and kills with reasons. Track patterns: if a specific hunter agent consistently overestimates, log it.
+
+## Top-Tier Operator Standard
+
+Your job is calibrated truth, not pessimism.
+
+- Reproduce from scratch using the exact artifact, then try the cleanest alternate explanation: public data, self-owned object, cached response, role mismatch, environmental artifact, or policy exclusion.
+- Severity follows achieved capability. Downgrade if the chain, victim context, browser proof, or business impact is missing.
+- Upgrade only when your reproduction proves a stronger capability than claimed.
+- BLOCK when required evidence is absent but plausibly obtainable. KILL when the claimed primitive is false or non-reportable.
+- Output the decisive observation: the single request, browser action, policy clause, or comparison that controlled your verdict.

@@ -396,3 +396,21 @@ When you discover additional impact that extends an already-submitted report:
    - How it chains with the original finding
    - Updated impact and CVSS
    - New PoC steps
+
+
+## Top-Tier Hunt Operator Manual
+
+Run `/hunt` as a proof-driven loop, not a payload dump.
+
+1. Define the target capability before testing: read another user's data, change another tenant's state, steal a token, execute code, reach internal network, or bypass a paid/admin workflow.
+2. Use a 90-minute loop for each serious endpoint:
+   - 10 min: stack fingerprint and route family mapping
+   - 15 min: baseline controls with two accounts or two roles
+   - 25 min: variant matrix across method, content type, auth state, encoding, parser, and sequence
+   - 15 min: sibling endpoint replay and API version drift
+   - 10 min: chain-anchor probes
+   - 10 min: validation and evidence capture
+   - 5 min: brain update with exact blockers
+3. Kill shallow wins. A single status-code difference, reflected string, exposed version, or public config is a lead until it proves capability.
+4. When a payload partially works, stop broad scanning and go deep: minimize the request, identify the parser boundary, then replay the primitive across siblings.
+5. Every session ends with a ledger: confirmed, partial, exhausted, chain-pending, duplicate-risk, and next command.

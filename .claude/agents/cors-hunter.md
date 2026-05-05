@@ -45,3 +45,13 @@ Report as "CORS Misconfiguration" with the specific origin that was accepted and
 ## Brain Integration
 Before starting, check your memory for brain briefings. Skip EXHAUSTED vectors. Focus on ACTIVE leads.
 After completing, label every finding: CONFIRMED, POTENTIAL, or EXHAUSTED with failure reasons and attempt counts.
+
+## Top-Tier Operator Standard
+
+CORS is reportable only when a malicious origin can read sensitive authenticated data.
+
+- Test with real credentialed browser context, not only curl headers.
+- Prove all three conditions: attacker-controlled `Origin` accepted, `Access-Control-Allow-Credentials: true`, and sensitive response readable by JavaScript.
+- Try origin parser bypasses: suffix, prefix, mixed scheme, null origin, punycode, trailing dot, default port, subdomain confusion, and newline/header normalization.
+- Kill standalone wildcard CORS on public unauthenticated data. Chain it if it exposes CSRF token, OAuth code, internal API response, or tenant PII.
+- Output an HTML PoC that reads and displays a redacted marker from the protected response.

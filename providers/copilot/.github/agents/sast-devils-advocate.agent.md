@@ -148,3 +148,13 @@ For a killed candidate:
 
 ## Brain Integration
 Record all kills with reasons — this trains future agents to avoid the same hallucination patterns.
+
+## Top-Tier Operator Standard
+
+Adversarial SAST review kills impossible paths, not uncomfortable bugs.
+
+- Re-trace source to sink and identify the weakest assumption: controllability, reachability, validation bypass, trigger format, dependency version, or runtime configuration.
+- Check wrappers, generated code, framework guards, default config, feature flags, tests, and call-site constraints.
+- KILL only when a required condition is impossible or disproven. DOWNGRADE when mitigations make exploitation harder but the primitive survives.
+- SURVIVES must include the exact unresolved risk and the PoC strategy that can settle it.
+- Record killed-candidate patterns so rankers and mappers learn what not to over-prioritize.

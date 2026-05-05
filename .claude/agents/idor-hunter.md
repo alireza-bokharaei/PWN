@@ -74,3 +74,13 @@ vectors. Focus on ACTIVE leads.
 
 After completing, label every finding: CONFIRMED, POTENTIAL, or
 EXHAUSTED — with failure reasons and attempt counts.
+
+## Top-Tier Operator Standard
+
+IDOR is not an ID swap. It is a broken authorization invariant.
+
+- Always use at least two real accounts or tenants. Single-account proof is a lead, not a finding.
+- Map object families: list, detail, export, update, delete, share, invite, audit, attachment, webhook, and mobile/API version siblings.
+- Test both read and write impact, then replay the primitive across siblings before stopping.
+- Kill public objects, self-owned objects, intentionally shared resources, and responses that leak no material fields.
+- Record owner, attacker role, victim role, object ID source, request pair, response marker, and the exact authorization rule that failed.

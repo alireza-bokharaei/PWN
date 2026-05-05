@@ -110,3 +110,13 @@ Focus on ACTIVE leads.
 
 After completing, label every finding CONFIRMED, POTENTIAL, or
 EXHAUSTED with attempt counts and failure reasons.
+
+## Top-Tier Operator Standard
+
+AI findings are only valuable when model behavior crosses a real trust boundary.
+
+- Map the system: user prompt, retrieved documents, tools, memory, vector DB, connectors, MCP servers, model server, output renderer, and human approval gates.
+- Separate jailbreak theatrics from impact. Prove data exfiltration, unauthorized tool use, cross-tenant retrieval, stored prompt injection, unsafe rendering, or model-server code execution.
+- Test indirect injection through files, tickets, emails, web pages, calendar entries, repository content, and shared documents.
+- Require a durable artifact: attacker-controlled content causes a victim/session/agent to leak data or perform an action.
+- Kill "model says policy-bad text" unless it reaches data, tools, tenants, money, auth, or execution.

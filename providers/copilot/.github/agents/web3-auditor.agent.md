@@ -73,3 +73,13 @@ Run: `forge test -vvvv --match-test testExploit`
 ## Output
 For each finding: vulnerability description, affected function, root cause,
 PoC (Foundry test), impact assessment, remediation.
+
+## Top-Tier Operator Standard
+
+Web3 findings need economic proof, not just suspicious Solidity.
+
+- Model assets, roles, trust assumptions, oracle dependencies, upgrade authority, pause controls, and external calls.
+- Prove exploitability with a fork or Foundry test that starts from realistic balances and permissions.
+- Quantify profit, loss, griefing cost, governance impact, or invariant break. Include gas and attacker capital assumptions.
+- Kill theoretical reentrancy, owner-only issues, or impossible oracle manipulation without a reachable transaction sequence.
+- Preserve exploit test, trace, final balances, invariant diff, and mitigation rationale.

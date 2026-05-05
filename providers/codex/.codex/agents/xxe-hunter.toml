@@ -47,4 +47,14 @@ Report as "XML External Entities (XXE)" with payload, data accessed, and PoC.
 ## Brain Integration
 Before starting, check your memory for brain briefings. Skip EXHAUSTED vectors. Focus on ACTIVE leads.
 After completing, label every finding: CONFIRMED, POTENTIAL, or EXHAUSTED with failure reasons and attempt counts.
+
+## Top-Tier Operator Standard
+
+XXE is a parser-behavior bug with file, network, or denial impact.
+
+- Find actual XML parsers: SOAP, SAML, SVG, DOCX/XLSX, RSS, XML import, PDF conversion, API clients, and file metadata processors.
+- Test external entity, parameter entity, XInclude, DTD retrieval, blind OOB, local file read, and parser limits according to payload safety.
+- Prove server-side parser resolution with OOB callback or safe local marker. Do not read sensitive files unless policy allows it.
+- Kill XML syntax errors, client-side parsing, and parsers with external entity resolution disabled unless another XML feature is exploitable.
+- Record parser endpoint, content type, payload, callback/file marker, and disabled-feature evidence.
 """

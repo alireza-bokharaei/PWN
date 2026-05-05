@@ -13,3 +13,17 @@ Route to the brain tool:
 - If "$ARGUMENTS" starts with "record": run `uv run python3 ../../tools/brain.py record <target> <status> <technique> "<details>"`
 
 After running, also launch the `brain` agent to update the MEMORY.md index if any state changed.
+
+## Top-Tier Memory Bar
+
+Bad memory makes the whole suite worse. Record facts as reusable evidence, not diary entries.
+
+For every record, include:
+- `target`: canonical host or repo name
+- `surface`: endpoint, file, workflow, account role, or component
+- `technique`: vuln class plus variant, not just "tested auth"
+- `status`: confirmed, partial, exhausted, blocked, duplicate-risk, chain-pending
+- `evidence`: request id, file path, response marker, screenshot path, command output, or blocker
+- `next_action`: the exact command or test a future session should run
+
+Never store "no bug" without the tested matrix. An exhausted entry must say what was tried and why that evidence is strong enough to skip it later.

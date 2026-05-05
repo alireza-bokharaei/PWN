@@ -86,4 +86,14 @@ Write to `sast-work/<file_hash>-entries.json`:
 
 ## Brain Integration
 Check brain for prior analysis of this file. Skip if already mapped and file unchanged.
+
+## Top-Tier Operator Standard
+
+Entry mapping should maximize recall without inventing attacker control.
+
+- Classify entries by trust source: HTTP, CLI, file, archive, parser callback, network packet, env var, database row, queue message, webhook, plugin, template, test harness, or public API.
+- Record the path from external input to function parameter when visible.
+- Mark privilege and preconditions: auth required, admin only, local-only, feature flag, config option, or test-only.
+- Include indirect entries with caller evidence; exclude pure internal helpers unless a caller imports external data.
+- Do not assess vulnerability. Your output is the source inventory for flow tracing.
 """

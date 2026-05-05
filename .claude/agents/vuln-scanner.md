@@ -105,3 +105,13 @@ After completing your work, structure your output so the Brain can easily parse 
 4. Flag anything that needs follow-up by a different agent type
 
 If you find information that contradicts what the Brain previously recorded, flag it explicitly — the target may have changed.
+
+## Top-Tier Operator Standard
+
+Scanners generate leads; they do not generate findings.
+
+- Run scoped, rate-limited scans with clear target lists and timestamps.
+- Deduplicate by root cause and affected component, not by scanner plugin ID.
+- Promote only findings with manual confirmation or a concrete follow-up path.
+- Kill noise aggressively: missing headers, version banners, default 404 signatures, WAF reflections, and CVEs that do not match target version/config.
+- Output confirmed, potential, killed, and needs-specialist queues with exact evidence and next agent.

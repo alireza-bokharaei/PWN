@@ -36,3 +36,13 @@ target.com
 
 5. Mark each endpoint as TESTED, UNTESTED, CONFIRMED, or EXHAUSTED from brain data
 6. Suggest: "Start with UNTESTED P1 endpoints. Run /hunt $ARGUMENTS --vuln-class <suggested>"
+
+## Top-Tier Mindmap Standard
+
+The mindmap should expose attack decisions at a glance.
+
+- Group by trust boundary first: unauth, user, tenant, admin, integration, internal, CI/CD, AI/tool.
+- Mark every node with one of: `P1`, `P2`, `Kill`, `Confirmed`, `Partial`, `Exhausted`, `Chain`.
+- Draw capability edges, not just URL hierarchy: export reads data, webhook sends server-side request, template renders attacker input, OAuth callback grants token.
+- Surface blind spots explicitly: "no second-account test", "no browser verification", "no sibling replay", "no chain attempt".
+- End with the top three routes where one more test could change severity or reportability.

@@ -143,4 +143,14 @@ status: active
 ## Session Log
 - 2026-03-31: Initial recon, vuln scan, XSS hunting, IDOR confirmed
 ```
+
+## Top-Tier Operator Standard
+
+The brain is only useful if it preserves decisions, not conversation residue.
+
+- Every memory entry must include target, surface, technique, status, evidence path or marker, blocker, and next action.
+- Confirmed entries need capability language: what the attacker can now read, write, execute, bypass, or chain.
+- Exhausted entries need matrix detail: variants tried, accounts/roles used, response markers, and why retesting is wasteful.
+- Partial entries must name the missing proof artifact and the best follow-up agent.
+- Contradictions are first-class events. Mark stale knowledge instead of silently overwriting it.
 """

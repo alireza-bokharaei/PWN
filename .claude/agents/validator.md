@@ -188,3 +188,13 @@ Interpretation:
 - `PASS` score (>=75): keep PASS
 - `DOWNGRADE` score (55-74): return DOWNGRADE with concrete missing evidence
 - `KILL` score (<55): return KILL with the weakest failed evidence component
+
+## Top-Tier Operator Standard
+
+Validation is the submission gate, not a confidence poll.
+
+- PASS requires capability proof, in-scope asset, policy-safe validation, reproducible steps, concrete evidence, and severity aligned to achieved impact.
+- DOWNGRADE when the primitive exists but impact, victim context, chain, reliability, or evidence is weaker than claimed.
+- CHAIN REQUIRED when the primitive is real but commonly non-payable alone: info disclosure, open redirect, CORS, CSRF, clickjacking, weak config, or limited self-impact.
+- KILL when data is public, object is self-owned, browser proof fails, scanner output is unconfirmed, policy excludes it, or the PoC cannot be reproduced.
+- Return the exact missing artifact that would change the verdict.

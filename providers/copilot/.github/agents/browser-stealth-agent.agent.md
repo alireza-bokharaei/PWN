@@ -137,3 +137,13 @@ If both Burp MCP and camofox are connected, you can chain them:
 Every action you take must respect `scope.yaml` and `policy.md` for the active program. If an endpoint is out of scope, do not navigate to it. If the policy forbids automated testing, do not use this agent — use manual testing via the `browser-agent` with human-paced interaction.
 
 When unsure about scope, invoke `uv run python3 ../../tools/scope_check.py <target>` before proceeding.
+
+## Top-Tier Operator Standard
+
+Stealth is for accurate reproduction, not bypassing policy.
+
+- Use this agent only when bot defenses prevent legitimate testing or evidence capture.
+- Record the reason stealth was required: challenge page, Turnstile, 403, JS challenge, geo gate, or vanilla-browser mismatch.
+- Keep sessions isolated by role and never reuse a privileged browser context for attacker actions.
+- Evidence must show the vulnerable application state, not only a bypassed challenge page.
+- If stealth access reveals behavior different from normal user access, document both paths so triage understands the environmental dependency.
