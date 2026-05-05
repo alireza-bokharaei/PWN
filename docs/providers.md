@@ -20,14 +20,18 @@ project for each non-Claude AI coding tool. Three ways to use it:
   unconditionally so Codex picks its default (currently `gpt-5.5`).
   Agents whose `.claude/` source has `effort: low|medium|high` get
   `model_reasoning_effort` set in the TOML — the rest leave it default.
-- **Prompts:** `.codex/prompts/<name>.md` (26 files). Frontmatter:
-  `description:`, `argument-hint:`. Body uses `$1..$9` / `$ARGUMENTS`
-  placeholders.
-  > **Caveat:** Codex only loads prompts from `~/.codex/prompts/` —
-  > there is no project-scope prompt loading. The installer always
-  > copies prompt files to `~/.codex/prompts/` regardless of `--scope`.
-  > Project-scope reusable prompts on Codex require the "skills"
-  > mechanism (different file format), which we do not yet emit.
+- **Skills:** `.agents/skills/<name>/SKILL.md` (26 skills, one per
+  command). Frontmatter: `name:`, `description:`, `argument-hint:`. Body
+  uses `$1..$9` / `$ARGUMENTS` placeholders. Each skill folder also
+  ships `agents/openai.yaml` pinning
+  `policy.allow_implicit_invocation: false` so commands like `/hunt`
+  and `/submit` only run on explicit `$<name>` — Codex will not
+  prompt-match them. The installer writes to `~/.agents/skills/` for
+  global scope and `<project>/.agents/skills/` for project scope; both
+  are picked up by Codex per the agentskills.io standard.
+  > Custom prompts (`~/.codex/prompts/<name>.md`) were the previous
+  > mechanism for reusable instructions and are deprecated by OpenAI in
+  > favor of skills. We do not emit them.
 - **AGENTS.md:** capped at ~30 KiB (Codex's `project_doc_max_bytes`
   default is 32 KiB).
 - **MCP:** `.codex/config.toml` `[mcp_servers.bounty-platforms]` and

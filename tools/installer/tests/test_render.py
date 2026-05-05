@@ -28,8 +28,13 @@ def test_render_codex_creates_providers_dir(tmp_path: Path):
     out = tmp_path / "providers" / "codex"
     assert (out / "AGENTS.md").exists()
     assert (out / ".codex" / "agents").exists()
-    assert (out / ".codex" / "prompts").exists()
     assert (out / ".codex" / "config.toml").exists()
+    # Skills replaced the deprecated .codex/prompts/ tree.
+    skills_dir = out / ".agents" / "skills"
+    assert skills_dir.exists() and any(skills_dir.iterdir()), \
+        "skills/ should exist with at least one skill folder"
+    assert not (out / ".codex" / "prompts").exists(), \
+        "deprecated .codex/prompts/ must not be emitted"
 
 
 def test_render_codex_omits_model_in_subagents(tmp_path: Path):
@@ -105,3 +110,103 @@ def test_committed_providers_match_render():
     """
     rc, log = _run(["render", "--check"], cwd=REPO)
     assert rc == 0, log
+
+
+def _split_skill_frontmatter(text: str) -> list[str]:
+    """Return the YAML frontmatter lines (between the two `---` fences).
+
+    Returns [] if the file has no frontmatter — caller decides if that's
+    a failure for the asset under test.
+    """
+    if not text.startswith("---\n"):
+        return []
+    rest = text[4:]
+    end = rest.find("\n---")
+    if end == -1:
+        return []
+    return rest[:end].splitlines()
+
+
+def test_codex_skill_frontmatter_values_are_yaml_safe(tmp_path: Path):
+    """Every SKILL.md value with unsafe YAML chars must be double-quoted.
+
+    Regression: Codex's strict YAML parser rejects bare descriptions like
+    `description: Usage: /hunt ...` because `": "` inside the value is
+    parsed as a nested mapping key. _yaml_scalar must quote any value
+    containing `:`, `#`, brackets, etc.
+    """
+    rc, _ = _run(
+        ["render", "--targets", "codex", "--render-root", str(tmp_path)],
+        cwd=REPO,
+    )
+    assert rc == 0
+    skills_root = tmp_path / "providers" / "codex" / ".agents" / "skills"
+    bad: list[tuple[str, str]] = []
+    unsafe_chars = set(":#[]{},&*?|>`")
+    for skill_md in skills_root.rglob("SKILL.md"):
+        lines = _split_skill_frontmatter(skill_md.read_text(encoding="utf-8"))
+        assert lines, f"missing frontmatter in {skill_md}"
+        for line in lines:
+            if ":" not in line:
+                continue
+            key, _, value = line.partition(":")
+            value = value.lstrip()
+            if not value or value.startswith('"'):
+                continue  # quoted scalars are safe by construction
+            if any(ch in value for ch in unsafe_chars):
+                bad.append((str(skill_md.relative_to(skills_root)), line))
+    assert not bad, (
+        "Unquoted SKILL.md frontmatter values contain unsafe YAML chars; "
+        f"these will fail Codex's parser:\n{bad}"
+    )
+
+
+def test_codex_config_emits_env_vars_passthrough(tmp_path: Path):
+    """Codex MCP launcher does not inherit parent env by default; the
+    bounty-platforms server needs an `env_vars = [...]` allowlist or it
+    sees empty BUGCROWD_*/HACKERONE_* and silently falls back to
+    unauthenticated public scraping (returning '0 in-scope' on engaged
+    programs). Regression: the .codex/config.toml must emit env_vars.
+    """
+    rc, _ = _run(
+        ["render", "--targets", "codex", "--render-root", str(tmp_path)],
+        cwd=REPO,
+    )
+    assert rc == 0
+    config = (tmp_path / "providers" / "codex" / ".codex" / "config.toml").read_text()
+    # bounty-platforms must forward platform credential env vars.
+    bounty_block = config.split("[mcp_servers.bounty-platforms]")[1].split("[mcp_servers.")[0]
+    assert "env_vars =" in bounty_block, (
+        f"bounty-platforms missing env_vars allowlist; "
+        f"BUGCROWD_*/HACKERONE_* won't reach the MCP child process. Got:\n{bounty_block}"
+    )
+    for var in ("BUGCROWD_EMAIL", "BUGCROWD_PASSWORD", "BUGCROWD_TOTP_SECRET",
+                "HACKERONE_USERNAME", "HACKERONE_TOKEN"):
+        assert var in bounty_block, f"missing {var} in env_vars: {bounty_block}"
+
+
+def test_codex_skill_frontmatter_parses_with_pyyaml(tmp_path: Path):
+    """Bulletproof check: every SKILL.md frontmatter must round-trip
+    through a real YAML parser.
+
+    Skipped when PyYAML isn't installed (the project keeps zero runtime
+    deps; install with `uv run --with pyyaml pytest` to exercise this).
+    """
+    yaml = __import__("pytest").importorskip("yaml")
+    rc, _ = _run(
+        ["render", "--targets", "codex", "--render-root", str(tmp_path)],
+        cwd=REPO,
+    )
+    assert rc == 0
+    skills_root = tmp_path / "providers" / "codex" / ".agents" / "skills"
+    failures: list[tuple[str, str]] = []
+    for skill_md in skills_root.rglob("SKILL.md"):
+        lines = _split_skill_frontmatter(skill_md.read_text(encoding="utf-8"))
+        try:
+            data = yaml.safe_load("\n".join(lines))
+        except yaml.YAMLError as e:  # pragma: no cover - covered by failures list
+            failures.append((str(skill_md.relative_to(skills_root)), str(e)))
+            continue
+        if not isinstance(data, dict) or "name" not in data:
+            failures.append((str(skill_md.relative_to(skills_root)), f"got {data!r}"))
+    assert not failures, f"SKILL.md frontmatter failed YAML parse:\n{failures}"

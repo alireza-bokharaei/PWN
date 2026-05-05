@@ -65,6 +65,15 @@ class McpServer:
     command: str | None = None
     args: list[str] = field(default_factory=list)
     env: dict[str, str] = field(default_factory=dict)
+    # Names of parent-process env vars to forward into the server's
+    # environment. Read from the custom `forwardEnv` key in .mcp.json.
+    # Codex needs this explicitly because its launcher does NOT inherit
+    # the parent shell env by default — without it, BUGCROWD_EMAIL etc.
+    # are invisible to the MCP child process and the bounty-platforms
+    # provider silently falls back to unauthenticated public scraping.
+    # Other targets (Claude Code, Gemini) inherit env automatically and
+    # safely ignore this field.
+    env_vars: list[str] = field(default_factory=list)
     url: str | None = None
     transport: str = "stdio"  # stdio | http | sse
 
@@ -253,6 +262,7 @@ def _load_mcp_from_file(path: Path, repo_root: Path) -> list[McpServer]:
                 command=cfg.get("command"),
                 args=_absolutize_script_args(list(cfg.get("args") or []), repo_root),
                 env=dict(cfg.get("env") or {}),
+                env_vars=list(cfg.get("forwardEnv") or []),
                 url=cfg.get("url"),
                 transport=transport,
             )

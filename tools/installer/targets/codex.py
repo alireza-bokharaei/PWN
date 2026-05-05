@@ -5,12 +5,18 @@ Verified against https://developers.openai.com/codex/ (May 2026):
   - MCP:    [mcp_servers.<name>] blocks inside config.toml
   - Rules:  AGENTS.md (walks up the tree; closer-to-cwd overrides)
   - Agents: ~/.codex/agents/<name>.toml | .codex/agents/<name>.toml
-  - Prompts: ~/.codex/prompts/<name>.md (USER scope only — Codex does NOT
-            load prompts from project-scope `.codex/prompts/`. The
-            installer copies prompts to ~/.codex/prompts/ regardless of
-            --scope; project-scope reusable prompts on Codex require the
-            "skills" mechanism, which is a different file format we do
-            not yet emit.)
+  - Skills: ~/.agents/skills/<name>/ (user) | <project>/.agents/skills/<name>/
+            (the agentskills.io standard path; Codex picks up both scopes).
+            Each skill is a directory holding SKILL.md (name + description
+            frontmatter + body) and agents/openai.yaml. We set
+            policy.allow_implicit_invocation = false on every skill so
+            commands like /hunt and /submit only fire on explicit
+            `$<name>` invocation — never via prompt-matching, which would
+            be unsafe on a pentest workspace.
+
+Custom prompts (`~/.codex/prompts/<name>.md`) were the previous mechanism
+for reusable instructions and are deprecated by OpenAI in favor of skills.
+We do not emit them.
 
 We write TOML by hand — no deps.
 """
@@ -49,10 +55,10 @@ class CodexCli(Target):
         self._install_agents_md(ctx, result)
         # Native subagents
         self._install_subagents(ctx, result, base)
-        # Custom prompts (Codex calls these "prompts", not "commands").
-        # In install mode Codex only loads prompts from ~/.codex/prompts/
-        # regardless of scope; in render mode they go inside the bundle.
-        self._install_prompts(ctx, result, self._prompts_parent_dir(ctx))
+        # Skills — replace the deprecated `~/.codex/prompts/` mechanism.
+        # Project scope works for skills (unlike prompts), so each scope
+        # writes to its proper .agents/skills/ tree.
+        self._install_skills(ctx, result, self._skills_parent_dir(ctx))
         # config.toml with MCP entries
         self._install_config_toml(ctx, result, base)
         return result
@@ -75,12 +81,16 @@ class CodexCli(Target):
             return codex_home() / "AGENTS.md"
         return ctx.project_root / "AGENTS.md"
 
-    def _prompts_parent_dir(self, ctx: InstallContext) -> Path:
-        """Parent of prompts/ — Codex always reads from ~/.codex/prompts in
-        install mode; render mode mirrors what would be installed there."""
+    def _skills_parent_dir(self, ctx: InstallContext) -> Path:
+        """Parent of skills/ — the agentskills.io standard puts this at
+        `.agents/` (not `.codex/`). Project scope: <project>/.agents/.
+        Global scope: ~/.agents/. Render: providers/codex/.agents/.
+        """
         if ctx.render_root is not None:
-            return ctx.render_root / "providers" / "codex" / ".codex"
-        return codex_home()
+            return ctx.render_root / "providers" / "codex" / ".agents"
+        if ctx.scope is Scope.GLOBAL:
+            return Path.home() / ".agents"
+        return ctx.project_root / ".agents"
 
     @staticmethod
     def _mode_for_install(ctx: InstallContext) -> "translators.PathMode":
@@ -118,29 +128,51 @@ class CodexCli(Target):
                 ctx, result,
             )
 
-    def _install_prompts(self, ctx, result, base: Path) -> None:
-        """Write custom prompts to <base>/prompts/<name>.md.
+    def _install_skills(self, ctx, result, base: Path) -> None:
+        """Write each command as a Codex Skill under <base>/skills/<name>/.
 
-        Codex's actual format (verified May 2026):
-          ~/.codex/prompts/<name>.md with YAML frontmatter:
-            description: shown in the / menu
-            argument-hint: documents expected arguments
-        Body uses $1..$9 / $ARGUMENTS placeholders.
+        Layout per skill (per https://developers.openai.com/codex/skills
+        and the agentskills.io spec):
+
+            <base>/skills/<name>/
+                SKILL.md            # name + description frontmatter, body
+                agents/openai.yaml  # policy.allow_implicit_invocation: false
+
+        The argument-hint from the source frontmatter is preserved as a
+        skill metadata field — Codex doesn't read it today but it keeps
+        the round-trip clean and tools that render the menu can use it.
+
+        Implicit invocation is disabled on every skill so commands like
+        /hunt and /submit only run on explicit `$<name>` — matching them
+        to free-form prompts on a pentest workspace would be unsafe.
         """
-        prompts_dir = base / "prompts"
+        skills_dir = base / "skills"
         mode = self._mode_for_install(ctx)
         repo_root = ctx.sources.repo_root
         for cmd in ctx.sources.commands:
-            dest = prompts_dir / f"{cmd.name}.md"
+            skill_root = skills_dir / cmd.name
             body = translators.preprocess_body(cmd.body, mode, repo_root)
-            fm_lines = ["---"]
+            # Use the shared YAML emitter so values containing ": ", "#",
+            # brackets, etc. get double-quoted. Bare-string interpolation
+            # breaks Codex's strict YAML parser on descriptions like
+            # "Usage: /hunt target.com [...]".
+            pairs: list[tuple[str, object]] = [("name", cmd.name)]
             if cmd.description:
-                fm_lines.append(f"description: {cmd.description}")
+                pairs.append(("description", cmd.description))
             if cmd.argument_hint:
-                fm_lines.append(f"argument-hint: {cmd.argument_hint}")
-            fm_lines.append("---")
-            text = "\n".join(fm_lines) + "\n\n" + body
-            self._write_text(dest, text, ctx, result)
+                pairs.append(("argument-hint", cmd.argument_hint))
+            frontmatter = translators._render_yaml_frontmatter(pairs)
+            skill_md = frontmatter + "\n" + body
+            self._write_text(skill_root / "SKILL.md", skill_md, ctx, result)
+
+            openai_yaml = (
+                "policy:\n"
+                "  allow_implicit_invocation: false\n"
+            )
+            self._write_text(
+                skill_root / "agents" / "openai.yaml",
+                openai_yaml, ctx, result,
+            )
 
     def _install_config_toml(self, ctx, result, base: Path) -> None:
         config = base / "config.toml"
@@ -183,6 +215,14 @@ class CodexCli(Target):
                     lines.append(f"args = [{arr}]")
             if s.url:
                 lines.append(f'url = "{s.url}"')
+            # env_vars forwards parent-process env vars by name. Required
+            # for the bounty-platforms server because Codex's MCP launcher
+            # does not inherit the parent shell env by default — without
+            # this, BUGCROWD_EMAIL etc. are invisible to the child and
+            # the provider falls back to unauthenticated public scraping.
+            if s.env_vars:
+                arr = ", ".join(f'"{v}"' for v in s.env_vars)
+                lines.append(f"env_vars = [{arr}]")
             if s.env:
                 lines.append("")
                 lines.append(f"[mcp_servers.{s.name}.env]")

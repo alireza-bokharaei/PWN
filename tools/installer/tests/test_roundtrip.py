@@ -113,8 +113,13 @@ def test_dry_run_changes_nothing(tmp_path: Path) -> None:
     assert _ls_files(proj) == []
 
 
-def test_codex_writes_prompts_not_commands(tmp_path: Path) -> None:
-    """Codex's actual format is ~/.codex/prompts/, not .codex/commands/."""
+def test_codex_writes_skills_not_prompts(tmp_path: Path) -> None:
+    """Codex commands are emitted as Skills under ~/.agents/skills/<name>/.
+
+    Verifies both that the deprecated ~/.codex/prompts/ tree is gone and
+    that each skill ships a SKILL.md plus an agents/openai.yaml that pins
+    allow_implicit_invocation: false.
+    """
     home = tmp_path / "home"
     home.mkdir()
     proj = tmp_path / "proj"
@@ -128,18 +133,31 @@ def test_codex_writes_prompts_not_commands(tmp_path: Path) -> None:
     )
     assert rc == 0, log
 
+    skills = home / ".agents" / "skills"
     prompts = home / ".codex" / "prompts"
     commands = home / ".codex" / "commands"
-    assert prompts.exists() and any(prompts.iterdir()), \
-        f"prompts/ should exist with files; got {list(home.rglob('*'))[:20]}"
+    assert skills.exists() and any(skills.iterdir()), \
+        f"skills/ should exist with skill folders; got {list(home.rglob('*'))[:20]}"
+    assert not prompts.exists(), \
+        f"~/.codex/prompts/ must not exist (deprecated); got {list(prompts.iterdir()) if prompts.exists() else 'absent'}"
     assert not commands.exists(), \
-        f"commands/ must not exist (deprecated); got {list(commands.iterdir()) if commands.exists() else 'absent'}"
+        f"~/.codex/commands/ must not exist; got {list(commands.iterdir()) if commands.exists() else 'absent'}"
 
-    # Spot-check a prompt file has frontmatter
-    one = next(prompts.glob("*.md"))
-    text = one.read_text(encoding="utf-8")
-    assert text.startswith("---\n"), f"prompt missing frontmatter: {one}"
+    # Spot-check the first skill: SKILL.md frontmatter + openai.yaml policy.
+    one = next(skills.iterdir())
+    skill_md = one / "SKILL.md"
+    openai_yaml = one / "agents" / "openai.yaml"
+    assert skill_md.exists(), f"missing SKILL.md in {one}"
+    assert openai_yaml.exists(), f"missing agents/openai.yaml in {one}"
+
+    text = skill_md.read_text(encoding="utf-8")
+    assert text.startswith("---\n"), f"SKILL.md missing frontmatter: {skill_md}"
+    assert "name:" in text
     assert "description:" in text
+
+    yaml_text = openai_yaml.read_text(encoding="utf-8")
+    assert "allow_implicit_invocation: false" in yaml_text, \
+        f"openai.yaml must disable implicit invocation: {openai_yaml}"
 
 
 def test_json_merge_is_additive(tmp_path: Path) -> None:
