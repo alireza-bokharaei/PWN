@@ -21,6 +21,8 @@ Read `rules/hunting.md` before every hunt. Key rules:
 - **Rule 8**: The Sibling Rule — check EVERY sibling endpoint. 30% of paid IDOR bugs.
 - **Rule 9**: A→B Signal — when you find bug A, B is nearby. Run /chain.
 - **Rule 19**: Never-submit list — don't report informational findings without chains.
+- **Rule 24**: Exhaustion requires a mutation matrix — ≥25 attempts per endpoint/class with method × content-type × auth-state × encoding × parser-trick coverage.
+- **Rule 28**: Rotate detection tokens — `alert(1)` is tier 1 of 7. Walk to prompt/console/DOM marker/global write/OOB/constructor before concluding "no XSS".
 
 ## Workflow
 
@@ -36,7 +38,7 @@ Every command that dispatches testing agents reads `policy.md` and injects a pol
 preamble into every agent prompt. SCOPE AND POLICY MUST BE OBEYED AT ALL TIMES.
 
 ### Single Source of Truth
-- `rules/hunting.md` — 23 hunting rules (all agents)
+- `rules/hunting.md` — 29 hunting rules (all agents)
 - `rules/chain-table.md` — capability→next-bug table (chain-builder, autopilot)
 - `rules/never-submit.md` — never-submit list + conditionally-valid (validator)
 - `rules/techniques.md` — proven attack techniques from real engagements (all hunters)
@@ -148,7 +150,7 @@ Cost is displayed live in the statusline: `$0.57` (calculated from session token
 | `skills/triage-validation/` | 7-Question Gate, never-submit list |
 | `skills/report-writing/` | Title formula, structure |
 | `skills/recon-methodology/` | Passive/active phases |
-| `rules/hunting.md` | 23 hunting rules (always active) |
+| `rules/hunting.md` | 29 hunting rules (always active) |
 | `rules/payloads.md` | 325 lines: XSS, SSRF, SQLi, IDOR, OAuth, SSTI, JWT, deserialization, LFI, prototype pollution, NoSQL, DeFi |
 | `wordlists/` | API endpoints, params, dirs, sensitive files |
 

@@ -323,14 +323,14 @@ read the relevant files at session start.
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `hunting.md` | 267 | 23 hunting rules (Rule 0 harm check, Rule 8 sibling check, Rule 9 A→B signal, Rule 19 never-submit) |
-| `payloads.md` | 2,500 | XSS / SSRF / SQLi / IDOR / OAuth / upload / race / SSTI / deser / JWT / LFI / prototype pollution / NoSQLi / DeFi |
+| `hunting.md` | 302 | 29 hunting rules (Rule 0 harm check, Rule 8 sibling check, Rule 9 A→B signal, Rule 19 never-submit, Rule 24 mutation matrix, Rule 28 detection-token rotation) |
+| `payloads.md` | 2,605 | XSS (incl. Detection Mechanism Rotation Ladder) / SSRF / SQLi / IDOR / OAuth / upload / race / SSTI / deser / JWT / LFI / prototype pollution / NoSQLi / DeFi |
 | `techniques.md` | 389 | Proven attack techniques extracted from real paid engagements |
 | `waf-bypass-protocol.md` | 166 | WAF bypass iteration ladder for Akamai/Cloudflare/Imperva |
-| `vendor-status.md` | 126 | Patched vendor vectors, framework fingerprints, cooldown tables |
-| `chain-table.md` | 79 | Capability→next-bug chain table for `/chain` (9 capability rows + 4 documented deep chains) |
+| `vendor-status.md` | 127 | Patched vendor vectors, framework fingerprints, cooldown tables |
+| `chain-table.md` | 192 | Capability→next-bug chain table for `/chain` (9 capability rows + 4 documented deep chains) |
 | `never-submit.md` | 42 | Never-submit list + conditionally-valid-with-chain table |
-| `mistakes.md` | 661 | Top 10 most common mistakes — every agent reads this at session start |
+| `mistakes.md` | 665 | Top 10 most common mistakes — every agent reads this at session start |
 
 ## Key Features
 
