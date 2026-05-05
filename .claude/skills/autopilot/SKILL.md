@@ -249,17 +249,28 @@ and after every hunter return, the following anti-shallow rules are in force:
     On each loop iteration:
     a. `cat .claude/agent-memory-local/chain-pending.md 2>/dev/null` —
        check if pending list is non-empty.
-    b. Mode-specific behavior:
+    b. **Refresh chain plan** if list non-empty:
+       ```bash
+       uv run python3 $CLAUDE_PROJECT_DIR/tools/chain_plan.py <target>
+       ```
+       Writes `evidence/<target>/CHAIN_PLAN.md` with 3-5 candidate
+       next-links per feeder finding plus the agent to dispatch for
+       each. Read before deciding what to chain.
+    c. Mode-specific behavior:
        - `--paranoid`: dispatch `chain-builder` for EVERY pending
          entry before continuing the hunt loop. Block until chains
-         resolved or 20-min time-box expires.
+         resolved or 20-min time-box expires. Use the chain plan
+         entries as the dispatch order (highest-CVSS feeder first).
        - `--normal` (default): dispatch `chain-builder` for top
          pending entry between hunter dispatches. Don't block the
-         loop; process one at a time.
-       - `--yolo`: skip auto-dispatch. Pending list is just advisory.
-    c. After chain-builder runs, the hook re-runs and updates
-       chain-pending.md (resolved entries get cleared because they
-       now have chain markers in findings.json).
+         loop; process one at a time. Plan entries inform which
+         agent to invoke as link 2.
+       - `--yolo`: skip auto-dispatch. Pending list + plan are
+         advisory only.
+    d. After chain-builder runs, the hook re-runs and updates
+       chain-pending.md; chain_plan refresh on next iteration drops
+       resolved entries because they now have chain markers in
+       findings.json.
 
 24. **FLUSH CYCLE (every 3 subagent completions):**
     a. Full brain update — ensure all findings, endpoints, tech stack saved
