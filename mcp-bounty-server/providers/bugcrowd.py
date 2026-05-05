@@ -14,6 +14,7 @@ whatever it can scrape from public pages.
 
 import json
 import re
+import sys
 from html import unescape as html_unescape
 from typing import Optional
 from urllib.request import Request, urlopen
@@ -213,22 +214,33 @@ class BugcrowdProvider(PlatformProvider):
 
     def _auth_get_json(self, url: str) -> dict:
         """Authenticated JSON GET via the session. Returns {} on
-        failure or if no session is available.
+        failure or if no session is available. Errors are logged to
+        stderr so silent auth regressions are diagnosable.
         """
         if not self._session:
             return {}
         try:
             return self._session.get_json(url)
-        except Exception:
+        except Exception as e:
+            print(
+                f"[bugcrowd] auth GET {url} failed: "
+                f"{type(e).__name__}: {e}",
+                file=sys.stderr,
+            )
             return {}
 
     def _auth_get_html(self, url: str) -> str:
-        """Authenticated HTML GET via the session."""
+        """Authenticated HTML GET via the session. Errors logged to stderr."""
         if not self._session:
             return ""
         try:
             return self._session.get(url)
-        except Exception:
+        except Exception as e:
+            print(
+                f"[bugcrowd] auth GET {url} failed: "
+                f"{type(e).__name__}: {e}",
+                file=sys.stderr,
+            )
             return ""
 
     # --- Provider interface ---
