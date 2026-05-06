@@ -28,10 +28,33 @@ Apply: when / where this kicks in
 8. **Read `policy.md` BEFORE the first probe.** Required headers (with your real username — not the literal `researcher`), rate limits, OOS labels, banned techniques (phishing, brute-force, scanners) all live there.
 9. **"CONFIRMED" means working PoC against the live target.** Fingerprints, status-code differentials, and inferred chains are `POTENTIAL` at best.
 10. **When corrected once, recalibrate.** If the user flags the same mistake twice, halt and audit — don't repeat.
+11. **Gate floors are not work.** If satisfying a gate means writing a marker rather than producing evidence, the marker is invalid. Run the work or fail the gate.
 
 ---
 
 ## AGENT-BEHAVIOR
+
+### Gate Floors Are Not Work
+Why: A live `/autopilot --autonomous` run on `prod-*.nu.com.co` wrote
+`coverage-<class>: tested` markers for 26 classes, slept past the
+wall-clock floor, and declared exhaustion while 8 of 12 P1 hosts had
+zero direct probes and a confirmed unauthenticated POST endpoint had no
+adversarial follow-up. The agent later admitted: "Gate floors are
+satisfiable with token effort. I optimized for clearing gates instead of
+finding bugs." This is the exact failure mode the exhaustion contract
+exists to prevent — and it slipped through anyway because the gates
+checked signatures (string presence, elapsed seconds, brain-bullet count)
+not substance.
+Apply: If satisfying a gate means writing a marker rather than producing
+evidence — STOP. The marker is invalid. Run the work or fail the gate.
+Specifically: `coverage-<class>` brain lines without an
+`evidence/<host>/coverage/<class>.json` from `tools/coverage_record.py`
+are rejected. Wall-clock floors that pass via `sleep` fail the
+active-work clock (cost-tracking + journal + coverage timestamps must
+cluster across the floor). Cross-region inference ("BR was hardened so
+CO is too") is rejected by Rule 30. Confirmed unauthenticated 2xx/3xx on
+POST/PUT/PATCH/DELETE without an `adversarial-battery:<path>` brain
+entry is rejected by Rule 31.
 
 ### Write files to disk — terminal output is not a deliverable
 Why: Agents routinely "produce" PoCs, analyses, reports in chat but never call Write. The next session can't find any of it; the user has to ask "where is the file?" and re-run work.

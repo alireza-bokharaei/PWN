@@ -343,17 +343,20 @@ def test_build_multipart_body_uses_files_array_field_name():
 # ---------------------------------------------------------------------------
 
 
-def test_submit_intigriti_unchanged_path(tmp_path):
+def test_submit_intigriti_saves_manual_draft_with_safe_filename(tmp_path, monkeypatch):
     handlers = _load_handlers_module()
     report = _make_report(tmp_path)
-    response_body = json.dumps({"submissionId": "intigriti-123"}).encode()
+    monkeypatch.chdir(tmp_path)
 
     calls: list = []
-    with patch.object(handlers, "urlopen", _capture_urlopen(calls, [response_body])):
+    with patch.object(handlers, "urlopen", _capture_urlopen(calls, [])):
         result = handlers.submit_intigriti(
             report=report, program_handle="acme", token="bearer-tok",
         )
 
-    assert result.success is True
-    assert result.report_id == "intigriti-123"
-    assert calls[0]["url"].endswith("/programs/acme/submissions")
+    assert result.success is False
+    assert result.status == "draft_saved"
+    assert "app.intigriti.com/researcher/program-redirect/acme" in result.message
+    assert calls == []
+    draft = tmp_path / "reports" / "drafts" / "intigriti-acme-reflected-xss-in-search.md"
+    assert draft.exists()

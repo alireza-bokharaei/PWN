@@ -6,6 +6,7 @@ Each handler takes a ReportSubmission and returns a SubmissionResult.
 
 import json
 import mimetypes
+import re
 import secrets
 from base64 import b64encode
 from pathlib import Path
@@ -404,13 +405,25 @@ SUBMIT_HANDLERS = {
 }
 
 
+def _filename_slug(value: str, fallback: str = "report", max_len: int = 80) -> str:
+    """Return a single safe filename segment.
+
+    Report titles often include paths such as `/search`; those must become
+    filename text, not subdirectories under reports/drafts.
+    """
+    slug = re.sub(r"[^a-z0-9._-]+", "-", value.lower()).strip(".-_")
+    return (slug or fallback)[:max_len].rstrip(".-_") or fallback
+
+
 def save_draft(report: ReportSubmission, platform: str, program: str, target_dir: str = ".") -> str:
     """Save a report as a local draft file for review before submission."""
     draft_dir = Path(target_dir) / "reports" / "drafts"
     draft_dir.mkdir(parents=True, exist_ok=True)
 
-    slug = report.title.lower().replace(" ", "-")[:50]
-    draft_path = draft_dir / f"{platform}-{program}-{slug}.md"
+    platform_slug = _filename_slug(platform, "platform", max_len=40)
+    program_slug = _filename_slug(program, "program", max_len=80)
+    title_slug = _filename_slug(report.title, "report", max_len=50)
+    draft_path = draft_dir / f"{platform_slug}-{program_slug}-{title_slug}.md"
 
     content = format_generic_report_body(report)
     meta = f"""---

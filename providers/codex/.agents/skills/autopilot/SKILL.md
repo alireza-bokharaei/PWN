@@ -37,7 +37,14 @@ ALL agents dispatched by this command MUST use  in the subagent dispatch tool ca
    ```
 5. `uv run python3 ../../tools/brain.py brief <target>` — load existing knowledge
 6. If `--resume`: read brain for tested/exhausted/remaining targets, skip to HUNT LOOP
-7. Capture run start epoch for pre-completion gate: `RUN_START_EPOCH=$(date +%s)` and stash in `.autopilot-run.env` so the gate can read it.
+7. Capture run metadata for the pre-completion gate and stash it in `.autopilot-run.env`:
+   ```bash
+   {
+     echo "RUN_START_EPOCH=$(date +%s)"
+     echo "AUTOPILOT_MODE=<interactive|autonomous>"
+     echo "AUTOPILOT_TARGET=<original /autopilot target argument>"
+   } > .autopilot-run.env
+   ```
 
 ## EXHAUSTION CONTRACT (autonomous mode is INSATIABLE — read before every loop iteration)
 
@@ -134,6 +141,23 @@ Stopping early is allowed ONLY when:
 7. Dispatch `recon` agent (model: inherit) with policy preamble
 8. Brain update: `uv run python3 ../../tools/brain.py record <target> recon "<new endpoints, subdomains, tech stack>" "<recon summary>"`
 9. Increment subagent counter
+10. **Active recon depth (gated — every artifact below blocks completion unless a
+    `recon-skip:<id> policy:<clause>` brain entry cites the policy clause that
+    forbids it)**:
+    - **DNS brute-force** with a region-aware wordlist into
+      `recon/dns-bruteforce.txt`. Don't ship "passive only" — passive misses
+      novel-named hosts (`prod-s0-milli-vanilli`, `prod-s0-telefonista`).
+    - **Public archive sweep** into `recon/urlscan-cdx.json` (urlscan + Wayback
+      CDX) and `recon/public-archives.txt` (any other archive hits). Pull
+      historical URL inventory.
+    - **GitHub code search** into `recon/github-code.json`. Query each in-scope
+      domain for leaked endpoints, secrets, configs.
+    - **Mobile decompile** if `scope.yaml` lists any mobile asset / package: pull
+      APK/IPA, decompile, extract endpoints into
+      `recon/mobile/<package>.endpoints.txt`. Mobile reveals endpoints the web
+      surface never exposes.
+    - To skip any of the above for genuine policy reasons, record:
+      `uv run python3 ../../tools/brain.py record <target> recon "recon-skip:<id> policy:<clause>" "<rationale>"`
 
 ## WAF/CF DETECTION (run once per target, cache in brain)
 
@@ -161,17 +185,38 @@ Stopping early is allowed ONLY when:
 15. Brain update with ranking results
 16. Increment subagent counter
 
-## SURFACE PROBE (mandatory for every P1 target before HUNT LOOP — no agent dispatch, just curl)
+## SURFACE PROBE (mandatory for every P1 host before HUNT LOOP — no agent dispatch, just curl)
 
 The surface probe runs CHEAP inline curl-based checks (no agent dispatch
 needed) to map dimensions hunter agents do not auto-discover. Every probe
 either becomes a hunter dispatch with concrete payload OR is recorded to
-brain as a coverage entry. This phase MUST run for every P1 target before
-any hunter is dispatched. Refusing to run it is a PRE-COMPLETION GATE
-fail.
+brain as a coverage entry. This phase MUST run for every P1 host (every
+host marked P1 in `ATTACK_SURFACE_RANKING.md` AND every novel-named live
+host per Rule 30) before any hunter is dispatched. Refusing to run it is
+a PRE-COMPLETION GATE fail.
 
-For each P1 target, perform A through I in order. Save raw output to
-`evidence/<target>/surface/` (create it first).
+**The loop is per-HOST, not per-TARGET.** A wildcard target like
+`*.example.com` decomposes into N live hosts, each of which gets its own
+`evidence/<host>/surface/` directory and its own A-I run. Cross-host
+inference ("BR was hardened so CO is too") is forbidden by Rule 30 —
+every host produces its own probe artifacts.
+
+```bash
+# Build the P1 host list
+P1_HOSTS=$(awk '/^P1[: ]/{print $2}' ATTACK_SURFACE_RANKING.md \
+            || cat recon/p1-hosts.txt 2>/dev/null \
+            || cat recon/live-hosts.txt)
+
+for TARGET in $P1_HOSTS; do
+  mkdir -p "evidence/$TARGET/surface"
+  # ... run A-I below with this TARGET ...
+done
+```
+
+Inside the per-host loop, perform A through I in order. Save raw output
+to `evidence/$TARGET/surface/` (the directory is created above). After I
+completes, write the per-host completion marker (see "Persist surface
+completion" at the end of this section).
 
 ### A. Path / file enumeration
 
@@ -224,11 +269,15 @@ hunter dispatch. A 401 on `/api/admin/` is a P1 — not a 404.
 For every path that returned 200/301/302/401/403:
 
 ```bash
-for METHOD in OPTIONS HEAD GET POST PUT PATCH DELETE TRACE CONNECT \
-              PROPFIND COPY MOVE MKCOL LOCK UNLOCK; do
-  curl -s -o /dev/null -w "$METHOD $PATH: %{http_code} %{size_download}\n" \
-    -X $METHOD "https://$TARGET/$PATH"
-done
+: > "evidence/$TARGET/surface/method-matrix.txt"
+awk '$2 ~ /^(200|201|204|301|302|303|307|308|401|403)$/ {print $1}' \
+  "evidence/$TARGET/surface/discovery.txt" | sort -u | while read -r PATH; do
+  for METHOD in OPTIONS HEAD GET POST PUT PATCH DELETE TRACE CONNECT \
+                PROPFIND COPY MOVE MKCOL LOCK UNLOCK; do
+    curl -s -o /dev/null -w "$METHOD $PATH: %{http_code} %{size_download}\n" \
+      -X $METHOD "https://$TARGET/$PATH"
+  done
+done | tee -a "evidence/$TARGET/surface/method-matrix.txt"
 ```
 
 Method-specific 200/302/500 (vs. 405 elsewhere) = method confusion or
@@ -296,14 +345,16 @@ Any `allow-origin` reflecting attacker origin AND `allow-credentials: true`
 ### F. HTTP/2 desync indicators
 
 ```bash
-curl --http2 -sI "https://$TARGET/" \
-  -H "Transfer-Encoding: chunked" -H "Content-Length: 0"
-curl --http2-prior-knowledge -sI "https://$TARGET/" \
-  -H "Connection: close"
-curl --http2 -sI "https://$TARGET/" \
-  -H "Transfer-Encoding: chunked, identity"
-curl --http2 -s "https://$TARGET/" \
-  -H "Content-Length: 0" -H "Content-Length: 5" -X POST -d 'X'
+{
+  curl --http2 -sI "https://$TARGET/" \
+    -H "Transfer-Encoding: chunked" -H "Content-Length: 0"
+  curl --http2-prior-knowledge -sI "https://$TARGET/" \
+    -H "Connection: close"
+  curl --http2 -sI "https://$TARGET/" \
+    -H "Transfer-Encoding: chunked, identity"
+  curl --http2 -s "https://$TARGET/" \
+    -H "Content-Length: 0" -H "Content-Length: 5" -X POST -d 'X'
+} | tee "evidence/$TARGET/surface/h2-desync.txt"
 ```
 
 Mismatched `content-length` vs `transfer-encoding` handling, 421
@@ -313,10 +364,12 @@ Misdirected Request, or 400 with body marker leakage → DISPATCH
 ### G. Subdomain takeover on the target itself
 
 ```bash
-dig +short CNAME $TARGET
-HOST_RESP=$(curl -sI "https://$TARGET/" 2>&1)
-echo "$HOST_RESP" \
-  | grep -iE "no such bucket|repository not found|domain not configured|herokuapp|github\.io|s3-website|trafficmanager|cloudfront|fastly|netlify|surge.sh|readme\.io|helpjuice|tumblr|unbouncepages|wpengine"
+{
+  dig +short CNAME $TARGET
+  HOST_RESP=$(curl -sI "https://$TARGET/" 2>&1)
+  echo "$HOST_RESP" \
+    | grep -iE "no such bucket|repository not found|domain not configured|herokuapp|github\.io|s3-website|trafficmanager|cloudfront|fastly|netlify|surge.sh|readme\.io|helpjuice|tumblr|unbouncepages|wpengine"
+} | tee "evidence/$TARGET/surface/takeover.txt"
 ```
 
 Any vendor "no such resource" pattern → DISPATCH `subdomain-takeover` with
@@ -325,17 +378,19 @@ the dangling pointer.
 ### H. Cloudflare-specific probes (only if CF detected)
 
 ```bash
-curl -sI "https://$TARGET/" -H "Accept-Encoding: gzip" | grep -iE "cf-cache|vary"
-curl -sI "https://$TARGET/" -H "Accept-Encoding: deflate" | grep -iE "cf-cache|vary"
-curl -s "https://$TARGET/" -H "CF-Connecting-IP: 127.0.0.1" \
-  -o /dev/null -w "%{http_code}\n"
-curl -s "https://$TARGET/" -H "X-Forwarded-For: 127.0.0.1" \
-  -o /dev/null -w "%{http_code}\n"
-ORIGIN_IP=$(dig +short $TARGET | head -1)
-curl -sk "https://$ORIGIN_IP/" -H "Host: $TARGET" \
-  -o /dev/null -w "Direct origin: %{http_code}\n"
-# CF cache key smuggling via Range
-curl -sI "https://$TARGET/" -H "Range: bytes=0-0" | grep -iE "cf-cache|content-range"
+{
+  curl -sI "https://$TARGET/" -H "Accept-Encoding: gzip" | grep -iE "cf-cache|vary"
+  curl -sI "https://$TARGET/" -H "Accept-Encoding: deflate" | grep -iE "cf-cache|vary"
+  curl -s "https://$TARGET/" -H "CF-Connecting-IP: 127.0.0.1" \
+    -o /dev/null -w "%{http_code}\n"
+  curl -s "https://$TARGET/" -H "X-Forwarded-For: 127.0.0.1" \
+    -o /dev/null -w "%{http_code}\n"
+  ORIGIN_IP=$(dig +short $TARGET | head -1)
+  curl -sk "https://$ORIGIN_IP/" -H "Host: $TARGET" \
+    -o /dev/null -w "Direct origin: %{http_code}\n"
+  # CF cache key smuggling via Range
+  curl -sI "https://$TARGET/" -H "Range: bytes=0-0" | grep -iE "cf-cache|content-range"
+} | tee "evidence/$TARGET/surface/cloudflare.txt"
 ```
 
 Cache poisoning via Vary, CF-Connecting-IP trust, direct-origin reach, or
@@ -379,36 +434,104 @@ Reflected param value in HTML/JS, 30x to attacker host, or any
 `open-redirect`, and `oauth-hunter` dispatch. The hunter prompt MUST
 forward the rotation ladder so it doesn't re-test only `alert(1)`.
 
-### Persist surface to brain
+### Persist surface completion + per-probe coverage
 
-After all of A-I complete, record the per-probe coverage so the
-PRE-COMPLETION GATE can verify each one ran:
+After all of A-I complete on a host, write the per-host completion marker
+AND the surface-driven class coverage records via the structured writer.
+Both are per-host artifacts the gate keys off; missing either fails
+completion:
+
+```bash
+# Per-host completion marker — gate requires this for every P1 host AND
+# requires every required artifact mtime <= the marker's mtime, so writing
+# this BEFORE the artifacts have all been produced will trip the gate.
+date -u +"%Y-%m-%dT%H:%M:%SZ" > "evidence/$TARGET/surface/.complete"
+```
 
 ```bash
 # Surface-probe-driven classes: each gets its own coverage entry so the
-# gate's class-coverage check finds it. Status field summarises the probe
-# result: "no-signal" | "signal:<details>" | "candidate-dispatched:<hunter>".
+# gate's class-coverage check finds it. Use the structured writer (NOT
+# bare brain.py) — writer signs off on the JSON shape the gate prefers.
 
-uv run python3 ../../tools/brain.py record "<target>" recon \
-  "coverage-cache-deception" "<no-signal|signal:cf-cache-HIT-on-/profile.css|candidate-dispatched:auth-tester>"
-uv run python3 ../../tools/brain.py record "<target>" recon \
-  "coverage-header-injection" "<no-signal|signal:Set-Cookie-reflected-via-?next=|candidate-dispatched:xss-hunter>"
-uv run python3 ../../tools/brain.py record "<target>" recon \
-  "coverage-h2-desync" "<no-signal|signal:421-on-TE-CL-mismatch|candidate-dispatched:custom-poc>"
-uv run python3 ../../tools/brain.py record "<target>" recon \
-  "coverage-method-confusion" "<no-signal|signal:PUT-200-on-/api/admin|candidate-dispatched:idor-hunter>"
+for CLASS_PROBE in \
+    "cache-deception:cache-deception.txt" \
+    "header-injection:header-injection.txt" \
+    "h2-desync:h2-desync.txt" \
+    "method-confusion:method-matrix.txt"; do
+  CLASS="${CLASS_PROBE%:*}"
+  PROBE="${CLASS_PROBE##*:}"
+  # Pick one of: no-signal | signal:<details> | candidate-dispatched:<hunter>
+  STATUS="no-signal"  # set per actual probe outcome, e.g. "candidate-dispatched:cors-hunter"
+  uv run python3 ../../tools/coverage_record.py \
+    --host "$TARGET" --class "$CLASS" \
+    --surface-status "$STATUS" \
+    --evidence "evidence/$TARGET/surface/$PROBE"
+done
 
-# Master surface entry
-uv run python3 ../../tools/brain.py record "<target>" recon "surface-probe" \
+# Master surface entry (markdown is fine here — this is informational, not
+# a coverage gate input)
+uv run python3 ../../tools/brain.py record "$TARGET" recon "surface-probe" \
   "discovery:<count non-404>; methods:<count anomalies>; cache-deception:<results>; \
    response-splitting:<results>; cors-perms:<results>; h2-desync:<results>; \
    takeover:<results>; cf-quirks:<results>; spa-routing:<results>"
+
+# Unauthenticated state-change anomalies — for every POST/PUT/PATCH/DELETE
+# that returned 2xx/3xx in method-matrix.txt, record an unauth-write marker.
+# The hard gate auto-detects these from the surface artifact too, but the
+# brain marker triggers the adversarial battery dispatch below.
+awk '
+  $1 ~ /^(POST|PUT|PATCH|DELETE)$/ &&
+  $3 ~ /^(200|201|202|204|301|302|303|307|308)/ {
+    sub(/:$/, "", $2); print $1, $2, $3
+  }' "evidence/$TARGET/surface/method-matrix.txt" \
+| while read -r METHOD PATH STATUS; do
+    uv run python3 ../../tools/brain.py record "$TARGET" recon \
+      "unauth-write:$PATH" \
+      "method:$METHOD; status:$STATUS; evidence:evidence/$TARGET/surface/method-matrix.txt"
+  done
 ```
 
 Refusing to run any of A-I before HUNT LOOP is a PRE-COMPLETION GATE fail.
 Any 200/301/302/401/403 the probe finds becomes a hunter dispatch input —
 the orchestrator MUST seed step 22's hunter prompts with the discovered
 surface, not just the homepage URL.
+
+### UNAUTH STATE-CHANGE BATTERY (mandatory follow-up)
+
+Every `unauth-write:<path>` marker recorded above blocks completion until
+its sibling `adversarial-battery:<path>` entry exists with attempts ≥ 10
+across the five required dimensions. **An unauthenticated 2xx/3xx on
+POST/PUT/PATCH/DELETE that the autopilot walks away from is the failure
+mode this contract was written to prevent.** For each marker:
+
+1. Build the battery evidence file `evidence/$TARGET/battery-<slug>.jsonl`
+   where `<slug>` is the path with `/` replaced by `-`.
+2. Dispatch the relevant hunters in parallel (model: inherit), each
+   appending its results to that JSONL:
+   - `business-logic` — mass-assignment, applicant-id collision, status
+     manipulation, currency / price coercion
+   - `xss-hunter` (subtype: stored) — payload injection in every JSON
+     field with rotation ladder per Rule 28
+   - `ssti-hunter` — when the path or surrounding service hints at
+     templates/rules engines (rule-engine, comment, message, render,
+     template names, Clojure/Jinja/Velocity/Twig/Freemarker fingerprints)
+   - `race-condition` — replay the endpoint in parallel with state-mutation
+     queries
+   - `chain-builder` — extract `rules/chain-table.md` anchors for the
+     resulting capability and probe the next links
+3. After hunters return, record the battery result via the structured
+   writer of choice. The brain marker MUST cover every dimension:
+   ```bash
+   uv run python3 ../../tools/brain.py record "$TARGET" recon \
+     "adversarial-battery:$PATH" \
+     "attempts:<≥10>; mass-assignment:<done|signal:<details>>; \
+      payload-fields:<done|signal>; id-collision:<done|signal>; \
+      race:<done|signal>; chain-anchors:<done|signal:<which-anchor>>; \
+      evidence:evidence/$TARGET/battery-<slug>.jsonl"
+   ```
+4. If any hunter surfaces a confirmed finding, run it through the FINDING
+   PIPELINE (Gate 1/2/3) before continuing. Battery completion does not
+   replace per-finding validation.
 
 ## HUNT LOOP (for each P1 target)
 
@@ -485,9 +608,28 @@ and after every hunter return, the following anti-shallow rules are in force:
 11. **Exhaustion ledger quality bar.** Every exhausted record must include
     `variants_tried`, `dimensions_covered`, and `exact_blocker`. A generic
     "no vuln" entry is invalid and will be re-dispatched.
-12. **Coverage persisted in brain.** After each hunter: `uv run python3 ../../tools/brain.py
-    record <target> recon "coverage-<class>" "<matrix cells tested / skipped /
-    remaining>"`. The `recon` status is accepted by brain now.
+12. **Coverage persisted in brain via the structured writer.** Hunters do
+    NOT write `coverage-<class>` markdown directly anymore — the gate
+    rejects bare markers. Use the structured writer, which calls the
+    exhaustion gate first and only writes if it passes:
+    ```bash
+    # dispatched class — most classes
+    uv run python3 ../../tools/coverage_record.py \
+      --host <host> --class <class> \
+      --attempts <N≥25> --variants <M> --combos-tested <T> --combos-remaining 0 \
+      --encoding-steps <≥3> --differential-evidence \
+      --blocker "<≥20-char concrete technical reason>" \
+      --evidence evidence/<host>/coverage/<class>-attempts.jsonl
+
+    # surface-driven class — cache-deception, header-injection, h2-desync, method-confusion
+    uv run python3 ../../tools/coverage_record.py \
+      --host <host> --class <class> \
+      --surface-status "no-signal|signal:<details>|candidate-dispatched:<hunter>" \
+      --evidence evidence/<host>/surface/<probe>.txt
+    ```
+    The writer creates `evidence/<host>/coverage/<class>.json` and appends
+    a `coverage-<class>` brain entry pointing at it. The hard gate prefers
+    the JSON over the markdown line for substance checks.
 
 22. **Iterate the Canonical Hunter Class Set** (see EXHAUSTION CONTRACT — 26 classes). For
     each class, you MUST either dispatch its specialized hunter OR record a
@@ -590,8 +732,14 @@ and after every hunter return, the following anti-shallow rules are in force:
        - If hunter signals a DIFFERENT vuln class → adaptive re-search:
          Call `search_techniques` + `search_payloads` for the new class →
          dispatch appropriate specialized hunter with new intelligence
-       - Brain update: `uv run python3 ../../tools/brain.py record <target> <status> "<technique>" "<details>"`
-       - Coverage update: `uv run python3 ../../tools/brain.py record <target> recon "coverage-<class>" "<tested / skipped / remaining combos>"`
+       - Brain update for findings/exhausted entries: `uv run python3 ../../tools/brain.py record <target> <status> "<technique>" "<details>"`
+       - Coverage update — use the structured writer, NOT bare brain.py:
+         ```bash
+         uv run python3 ../../tools/coverage_record.py \
+           --host <host> --class <class> [dispatched flags OR --surface-status ...] \
+           --evidence evidence/<host>/coverage/<class>-attempts.jsonl
+         ```
+         Refusal from coverage_record.py = stay in the loop, deepen the matrix.
        - If hunter reports WAF bypass results: `uv run python3 ../../tools/brain.py record <target> waf-bypass "<level: result pairs>" "<bypass details>"`
        - If a "potential" finding surfaces, dispatch a second-opinion
          specialist (dast-devils-advocate, or a sibling hunter) BEFORE
@@ -779,148 +927,28 @@ and after every hunter return, the following anti-shallow rules are in force:
 
 ## PRE-COMPLETION GATE (mandatory; blocks COMPLETION until ALL pass)
 
-Before the COMPLETION section runs, every assertion below MUST hold for
-every target. If any fails, return to HUNT LOOP for the failing
-target/class until it passes — do NOT print the summary and do NOT stop.
+Before the COMPLETION section runs, run the hard gate tool. This is the
+source of truth; do not replace it with an inline shell approximation.
 
 ```bash
-# Load run start time and mode
-[ -f .autopilot-run.env ] && . .autopilot-run.env  # exports RUN_START_EPOCH and AUTOPILOT_MODE
-
-BRAIN_DIR=".claude/agent-memory-local/brain"
-GATE_FAIL=0
-REQUIRED_CLASSES="idor xss-reflected xss-stored xss-dom ssrf sqli ssti rce \
-                  oauth open-redirect csrf cors info-disclosure \
-                  race-condition business-logic privilege-escalation \
-                  file-upload xxe graphql subdomain-takeover llm-ai \
-                  auth-bypass cache-deception header-injection h2-desync \
-                  method-confusion"
-
-# slugify mirrors brain.py: replace . / : :// with -
-slugify() { echo "$1" | sed 's|://|-|g; s|/|-|g; s|\.|-|g; s|:|-|g; s|^-||; s|-$||'; }
-
-# List P1 targets — every target file in brain/targets that the orchestrator
-# marked as P1 in its target frontmatter or in the recon-ranker output.
-TARGETS_FILE="$BRAIN_DIR/targets"
-P1_TARGETS=$(grep -lE '^priority:\s*p1' "$TARGETS_FILE"/*.md 2>/dev/null \
-  | xargs -r -n1 basename | sed 's/\.md$//')
-[ -z "$P1_TARGETS" ] && P1_TARGETS=$(ls "$TARGETS_FILE"/*.md 2>/dev/null \
-  | xargs -r -n1 basename | sed 's/\.md$//')
-
-for SLUG in $P1_TARGETS; do
-  TARGET=$(echo "$SLUG" | sed 's/-/./g')  # rough back-map for evidence path
-  TGT_FILE="$TARGETS_FILE/$SLUG.md"
-
-  # Gate 1: Surface probe completion (A-I) — every artifact present
-  for art in discovery.txt cache-deception.txt header-injection.txt \
-             cors-matrix.txt spa-routing.txt; do
-    if [ ! -s "evidence/$TARGET/surface/$art" ] && \
-       [ ! -s "evidence/$SLUG/surface/$art" ]; then
-      echo "GATE FAIL: surface probe artifact missing — evidence/$TARGET/surface/$art"
-      GATE_FAIL=1
-    fi
-  done
-
-  # Gate 2: Canonical hunter class coverage — every class has a coverage-<class>
-  # OR a not-applicable: <class> entry in the target's brain markdown file.
-  for class in $REQUIRED_CLASSES; do
-    if ! grep -qE "(coverage-$class|not-applicable:\s*$class)" "$TGT_FILE" 2>/dev/null; then
-      echo "GATE FAIL: $TARGET — class $class never dispatched and no not-applicable record"
-      GATE_FAIL=1
-    fi
-  done
-
-  # Gate 3: Per-class Depth Engine floor (≥25 attempts when class was dispatched)
-  for class in $REQUIRED_CLASSES; do
-    # Count attempt entries for this class in the target file.
-    ATTEMPTS=$(grep -cE "(coverage-$class|attempts-$class|$class.*attempts:[0-9]+)" \
-      "$TGT_FILE" 2>/dev/null || echo 0)
-    DISPATCHED=$(grep -cE "coverage-$class" "$TGT_FILE" 2>/dev/null || echo 0)
-    if [ "$DISPATCHED" -gt 0 ]; then
-      # Sum any explicit attempts:N markers
-      EXPLICIT=$(grep -oE "$class.*attempts:[0-9]+" "$TGT_FILE" 2>/dev/null \
-        | grep -oE "[0-9]+" | awk '{s+=$1} END {print s+0}')
-      [ "$EXPLICIT" -gt "$ATTEMPTS" ] && ATTEMPTS=$EXPLICIT
-      if [ "${ATTEMPTS:-0}" -lt 25 ]; then
-        echo "GATE FAIL: $TARGET / $class — only $ATTEMPTS attempts (Depth Engine floor: 25)"
-        GATE_FAIL=1
-      fi
-    fi
-  done
-
-  # Gate 4: Forbidden-substitute exhaustion claims
-  if grep -qE "EXHAUSTED.*(js-analyzer|config-auditor|waf-profiler|sast-|cloud-recon|vuln-scanner)" \
-     "$TGT_FILE" 2>/dev/null; then
-    echo "GATE FAIL: $TARGET claimed exhaustion via auxiliary agent — these are not hunters"
-    grep -nE "EXHAUSTED.*(js-analyzer|config-auditor|waf-profiler|sast-|cloud-recon|vuln-scanner)" \
-      "$TGT_FILE"
-    GATE_FAIL=1
-  fi
-done
-
-# Gate 5: Wall-clock floor (autonomous mode only) — applies to overall run
-if [ "${AUTOPILOT_MODE:-}" = "autonomous" ]; then
-  NOW=$(date +%s)
-  START=${RUN_START_EPOCH:-$NOW}
-  ELAPSED_MIN=$(( (NOW - START) / 60 ))
-  P1_COUNT=$(echo "$P1_TARGETS" | wc -w)
-  FLOOR_MIN=$(( P1_COUNT * 90 ))
-  if [ "$ELAPSED_MIN" -lt "$FLOOR_MIN" ]; then
-    echo "GATE FAIL: only $ELAPSED_MIN min elapsed; floor is $FLOOR_MIN min ($P1_COUNT targets × 90 min) on autonomous"
-    GATE_FAIL=1
-  fi
-fi
-
-# Gate 6: Subagent dispatch floor (autonomous mode)
-if [ "${AUTOPILOT_MODE:-}" = "autonomous" ]; then
-  SUBAGENT_COUNT=$(grep -hcE "^- \[" "$TARGETS_FILE"/*.md 2>/dev/null \
-    | awk '{s+=$1} END {print s+0}')
-  if [ "${SUBAGENT_COUNT:-0}" -lt 18 ]; then
-    echo "GATE FAIL: only ${SUBAGENT_COUNT:-0} brain entries; subagent floor is 18 on autonomous"
-    GATE_FAIL=1
-  fi
-fi
-
-# Gate 7: Chain-pressure cleared
-if [ -s .claude/agent-memory-local/chain-pending.md ]; then
-  if grep -qE "^\s*[A-Za-z0-9]" .claude/agent-memory-local/chain-pending.md; then
-    echo "GATE FAIL: chain-pending.md non-empty — feeder findings without chains"
-    cat .claude/agent-memory-local/chain-pending.md
-    GATE_FAIL=1
-  fi
-fi
-
-# Gate 8: Finding pipeline completed for every confirmed finding
-# A confirmed finding must show validator+devil's-advocate markers in its target file
-# and (for client-side) a browser-verifier marker.
-for SLUG in $P1_TARGETS; do
-  TGT_FILE="$TARGETS_FILE/$SLUG.md"
-  CONFIRMED=$(grep -E "^- \[CONFIRMED\]" "$TGT_FILE" 2>/dev/null)
-  while IFS= read -r line; do
-    [ -z "$line" ] && continue
-    if ! echo "$line" | grep -qE "validator:PASS"; then
-      echo "GATE FAIL: confirmed finding missing validator gate — $line"
-      GATE_FAIL=1
-    fi
-    if ! echo "$line" | grep -qE "devils-advocate:(SURVIVES|DOWNGRADE)"; then
-      echo "GATE FAIL: confirmed finding missing devil's-advocate gate — $line"
-      GATE_FAIL=1
-    fi
-    if echo "$line" | grep -qE "(xss|prototype|postMessage|dom-clobber|css-injection)" && \
-       ! echo "$line" | grep -qE "browser-verified:(CONFIRMED|PARTIAL)"; then
-      echo "GATE FAIL: client-side finding missing browser-verifier gate — $line"
-      GATE_FAIL=1
-    fi
-  done <<< "$CONFIRMED"
-done
-
-if [ "$GATE_FAIL" -ne 0 ]; then
-  echo
-  echo "AUTOPILOT NOT COMPLETE — return to HUNT LOOP and close the gaps above."
-  echo "Do NOT print COMPLETION summary. Do NOT ask the user. Resume the loop."
-  exit 1
-fi
+uv run python3 ../../tools/autopilot_gate.py \
+  --target "<original /autopilot target argument>" \
+  --mode "<interactive|autonomous>"
 ```
+
+The gate fails closed when any of these are true:
+
+- Any discovered live host in `recon/live-hosts.txt` is not explicitly ranked P1/P2/Kill.
+- Any P1 target lacks a brain target file.
+- Any P1 target is missing surface probe artifacts for A, B, C, D, E, F, G, or I. Probe H is also required when Cloudflare evidence exists.
+- Any canonical hunter class lacks either `coverage-<class>` or a valid `not-applicable: <class>` entry.
+- A dispatched class records fewer than 25 explicit attempts, missing differential evidence, missing `variants_tried` / `dimensions_covered` / `exact_blocker`, or nonzero remaining combinations.
+- A surface-driven class records `signal:` without `candidate-dispatched:<hunter>`.
+- A `not-applicable` entry is generic, does not cite surface evidence, or contradicts the method matrix.
+- Exhaustion is claimed through an auxiliary agent (`js-analyzer`, `config-auditor`, `waf-profiler`, `sast-*`, `cloud-recon`, `vuln-scanner`).
+- Autonomous wall-clock or subagent floors are not met.
+- `chain-pending.md` is non-empty.
+- Confirmed findings lack validator, browser-verifier when client-side, or devil's-advocate markers.
 
 If any gate fails, the orchestrator MUST:
 
@@ -935,7 +963,45 @@ class, dispatch `dast-devils-advocate` to confirm the gap is real (not a
 brain query error), then either close it or document why the class is
 truly not-applicable with technical justification from the surface probe.
 
-After the gate passes, append the final coverage matrix to brain:
+### Adversarial Exhaustion Review (mandatory after the hard gate passes)
+
+A hard-gate PASS means "no failures the gate is built to detect." It is
+NOT proof of exhaustion. Before printing COMPLETION, dispatch
+`dast-devils-advocate` (model: inherit) with the following prompt:
+
+```
+subtype: exhaustion
+target: <original /autopilot target>
+gate_log: <path to autopilot_gate.py PASS output you just produced>
+live_hosts: recon/live-hosts.txt
+ranking: ATTACK_SURFACE_RANKING.md
+brain_targets: .claude/agent-memory-local/brain/targets/
+evidence_root: evidence/
+recon_depth: recon/dns-bruteforce.txt, recon/urlscan-cdx.json, recon/github-code.json, recon/public-archives.txt, recon/mobile/
+
+Apply the "Exhaustion Adversarial Review" section in your agent file.
+Default stance: there IS a gap. Find one or output NO_GAPS_FOUND.
+```
+
+Then parse the output:
+
+- If output contains `FOUND_GAPS:` → completion is forbidden. For each
+  gap, return to the HUNT LOOP for the listed host/class with the
+  remediation as the next directive. Re-run the hard gate when each gap
+  is closed. After all gaps close, dispatch the adversarial reviewer
+  again — never trust "I fixed all the gaps" without a re-review.
+- If output is exactly `NO_GAPS_FOUND` → run the hard gate one more
+  time (defense in depth: the reviewer might have triggered new brain
+  writes). If that final hard-gate run also passes, proceed to
+  COMPLETION.
+
+Output that doesn't end in either `FOUND_GAPS:` or `NO_GAPS_FOUND` is
+malformed — re-dispatch the reviewer with explicit "respond in the
+required format" instruction.
+
+After the gate passes AND the adversarial reviewer returns
+`NO_GAPS_FOUND` AND the final hard-gate re-run passes, append the final
+coverage matrix to brain:
 
 ```bash
 uv run python3 ../../tools/brain.py record <target> coverage-final \
