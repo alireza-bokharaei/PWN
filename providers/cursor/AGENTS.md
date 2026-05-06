@@ -500,55 +500,77 @@ A hunter prompt that hard-codes `alert(1)` and stops there is failing
 this rule. Every hunter dispatched for a JS-execution-class probe MUST
 receive the rotation ladder in its preamble.
 
-## mistakes
+## identities
 
-# Mistakes Log — Lessons From Real Engagements
+# Platform Identities — Canonical Env Var Map
 
-This file is the "do not repeat" register. Every rule below came from a real session where
-an agent wasted time, got corrected by the user, inflated a report, or missed a bug.
-These lessons are **target-agnostic** — they apply to any program.
+ALL agents, skills, and orchestrators that need a username, handle, email,
+password, token, or cookie for a bug bounty platform MUST read it from these
+env vars at runtime.
 
-Read this file at the start of every hunt (`/hunt`, `/autopilot`, `/pipeline`, `/chain`,
-`/report`). Newer hunters miss these; experienced hunters rediscover them. Don't.
+> NEVER hardcode a username, email alias, password, token, or cookie in source,
+> markdown, scope.yaml, reports, or PoCs. NEVER guess or hallucinate one. NEVER
+> use a placeholder like `<your-h1-handle>` and assume the user will fill it in.
+> If a needed env var is unset, FAIL LOUDLY with a message naming the missing
+> variable — DO NOT substitute a default and DO NOT fall back to a different
+> platform's identity.
+>
+> This file lists var **names** only. Values live in the user's shell env and
+> never in this repo (public).
 
-Format:
-```
-### [CATEGORY] Short imperative rule
-Why: one-sentence reason
-Apply: when / where this kicks in
-```
+## HackerOne
 
----
+| Env var | Holds | Use for |
+|---------|-------|---------|
+| `HACKERONE_USERNAME` | Researcher handle on `hackerone.com` | Reporter field, @-mentions, "who is this report from" |
+| `HACKERONE_TOKEN` | API token paired with the username | REST API auth (`Authorization: Basic`) |
+| `H1_API_KEY` | Combined `username:token` form | Clients/scripts that want a single secret |
+| `HACKERONE_EMAIL_ALIAS` | `<handle>@wearehackerone.com` forwarder | Any target form / PoC signup that asks for "an email" |
 
-## Top 10 Most Common Mistakes (read first)
+## Bugcrowd
 
-1. **Write artifacts to disk.** Terminal output is not evidence. If it's not on disk, it doesn't exist.
-2. **Never hallucinate file paths.** `ls` every path before it lands in a report or message. If missing → write "pending", never invent.
-3. **Run /validate BEFORE writing the report.** The 7-Question Gate kills weak findings in 30 seconds; reports take 30 minutes.
-4. **Use a real browser for WAF/JS/CAPTCHA/UI-mediated bugs.** `curl` 403 from a CDN is not "not vulnerable" — it's "you never reached the app."
-5. **Demonstrate impact with real data, not theoretical language.** "Could result in..." is N/A bait. "Here is the data I accessed" is a finding.
-6. **Sibling Rule: test every adjacent endpoint, method, field, and alias.** 30%+ of paid IDOR/BAC bugs are sibling bugs.
-7. **Match CVSS version to platform.** HackerOne = 3.1. Bugcrowd/Intigriti/Immunefi = 4.0. Mismatch = triage rework.
-8. **Read `policy.md` BEFORE the first probe.** Required headers (with your real username — not the literal `researcher`), rate limits, OOS labels, banned techniques (phishing, brute-force, scanners) all live there.
-9. **"CONFIRMED" means working PoC against the live target.** Fingerprints, status-code differentials, and inferred chains are `POTENTIAL` at best.
-10. **When corrected once, recalibrate.** If the user flags the same mistake twice, halt and audit — don't repeat.
+| Env var | Holds | Use for |
+|---------|-------|---------|
+| `BUGCROWD_USERNAME` | Researcher handle on `bugcrowd.com` | Reporter field, @-mentions |
+| `BUGCROWD_EMAIL` | Real account login email | **Bugcrowd login flow only.** Never expose to a target program, never put in a PoC, never paste into a third-party form. |
+| `BUGCROWD_PASSWORD` | Account password | Auth flow only |
+| `BUGCROWD_TOTP_SECRET` | Base32 TOTP secret | 2FA codes during auth |
+| `BUGCROWD_EMAIL_ALIAS` | `<handle>@bugcrowdninja.com` forwarder | Any target form / PoC signup that asks for "an email" |
+| `BUGCROWD_TOKEN` | API token | REST API auth (when applicable) |
 
----
+## Intigriti
 
-## AGENT-BEHAVIOR
+| Env var | Holds | Use for |
+|---------|-------|---------|
+| `INTIGRITI_USERNAME` | Researcher handle on `intigriti.com` | Reporter field, @-mentions |
+| `INTIGRITI_TOKEN` | API token | REST API auth |
+| `INTIGRITI_SPA_COOKIE` | SPA session cookie | Used when REST API is not viable |
+| `INTIGRITI_EMAIL_ALIAS` | `<handle>@intigriti.me` forwarder | Any target form / PoC signup that asks for "an email" |
 
-### Write files to disk — terminal output is not a deliverable
-Why: Agents routinely "produce" PoCs, analyses, reports in chat but never call Write. The next session can't find any of it; the user has to ask "where is the file?" and re-run work.
-Apply: Every artifact a report will cite (PoC, screenshot, analysis, comment) must be persisted with the `Write` tool at a deterministic path. After writing, `ls` it to confirm. "Described in chat" ≠ done.
+## YesWeHack
 
-### Never hallucinate file paths — `ls` every path before citing
-Why: Referencing screenshots/PoCs/evidence files that don't exist destroys report credibility. Triagers clicking a missing attachment assume the whole report is fabricated.
-Apply: Before any file path lands in a report, message, or subagent summary, run `ls <path>`. If missing, either generate the file now or write `[pending]`. Subagents that claim success must echo the `ls` output of artifacts they claim to have created.
+| Env var | Holds | Use for |
+|---------|-------|---------|
+| `YESWEHACK_EMAIL` | `<scoped>@yeswehack.ninja` forwarder | The **only** YesWeHack identity. Used as both reporter and contact email. |
+| `YESWEHACK_TOKEN` | API token (when issued) | REST API auth |
 
-### Don't call it "CONFIRMED" unless you have a working PoC against the live target
-Why: Agents promote fingerprints, status-code differentials, binary response decodes, and inferred chains directly to `CONFIRMED` in memory. Rule 0 ("real harm right now") kicks most of these back to `INFO`.
-Apply: Memory entries for probe anomalies use status `LEAD`, never `CONFIRMED`, until a 2-account or before/after test has reproduced real harm. Filename suffixes work too: `-POTENTIAL.md`, `-LEAD.md`, `-CONFIRMED.md`.
+YesWeHack has **no separate username field**. Do not invent one.
 
-### Read program memory / `.env` / brain files before asking the user
-Why: Re-asking for credentials, tokens, test-account emails, or session state that the agent itself wrote to memory in a prior session wa
+## Rules
+
+1. **Handle vs alias are not interchangeable.** Three platforms (HackerOne /
+   Bugcrowd / Intigriti) have a *handle* (`*_USERNAME`) AND a separate
+   *email alias* (`*_EMAIL_ALIAS`). The handle is the reporter / identity
+   field on the platform; the alias is what you give to a *target program*
+   when its form asks for an email. Never put the handle in an email field
+   and never put the alias in a username field.
+2. **Cross-platform isolation.** A HackerOne alias only routes mail through
+   HackerOne; same for Bugcrowd, Intigriti, YesWeHack. Never reuse one
+   platform's identity (handle OR alias) when interacting with another
+   platform.
+3. **Personal email is reserved.** `BUGCROWD_EMAIL` is the only env var that
+   holds the real personal login email, and it is used only by the Bugcrowd
+   auth flow (`mcp-bounty-server/providers/bugcrowd_auth.py`). Never expose
+   it to a program, in a PoC, in a screenshot, or in a report.
+4. **Read at runtime.** Read every variable at run
 ...[truncated]

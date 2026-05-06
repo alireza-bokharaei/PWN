@@ -37,7 +37,8 @@ CRITICAL INSTRUCTIONS:
 2. Use the CVSS version specified above. HackerOne requires CVSS 3.1. All other platforms use CVSS 4.0.
 3. Title formula: [Vuln] in [Component] Enables [Impact].
 4. Only reference PoC files and screenshots that ACTUALLY EXIST on disk — verify with ls before citing.
-5. Include PoC at [path] and evidence at [path] ONLY if those files exist."
+5. Include PoC at [path] and evidence at [path] ONLY if those files exist.
+6. NEVER hardcode the researcher username, email, password, or token. If you need to embed the reporter identity (e.g., in a sample signup or PoC), write the env-var symbol like `${HACKERONE_EMAIL_ALIAS}` (HackerOne), `${BUGCROWD_EMAIL_ALIAS}` (Bugcrowd), `${INTIGRITI_EMAIL_ALIAS}` (Intigriti), or `${YESWEHACK_EMAIL}` (YesWeHack). Substitution happens at submit time. See `rules/identities.md` for the full table."
 
 ### 2e: Quality check
 Launch `quality-check` agent on the draft. If score < 7, show issues and ask user if they want to fix and re-check.

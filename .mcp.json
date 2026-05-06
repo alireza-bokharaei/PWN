@@ -12,12 +12,19 @@
       "forwardEnv": [
         "HACKERONE_USERNAME",
         "HACKERONE_TOKEN",
+        "HACKERONE_EMAIL_ALIAS",
+        "H1_API_KEY",
+        "BUGCROWD_USERNAME",
         "BUGCROWD_EMAIL",
+        "BUGCROWD_EMAIL_ALIAS",
         "BUGCROWD_PASSWORD",
         "BUGCROWD_TOTP_SECRET",
         "BUGCROWD_TOKEN",
+        "INTIGRITI_USERNAME",
         "INTIGRITI_TOKEN",
         "INTIGRITI_SPA_COOKIE",
+        "INTIGRITI_EMAIL_ALIAS",
+        "YESWEHACK_EMAIL",
         "YESWEHACK_TOKEN"
       ]
     },

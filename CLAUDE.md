@@ -45,6 +45,7 @@ preamble into every agent prompt. SCOPE AND POLICY MUST BE OBEYED AT ALL TIMES.
 - `rules/mistakes.md` — lessons from real engagements: mistakes NOT to repeat (all agents)
 - `rules/vendor-status.md` — patched vendor vectors, framework fingerprints, cooldown tables (recon, takeover, hunters)
 - `rules/waf-bypass-protocol.md` — WAF bypass iteration ladder (hunter agents on WAF'd targets)
+- `rules/identities.md` — canonical env-var names for platform usernames / email aliases / tokens (submit, report, poc-builder, recon, ALL agents that touch a platform)
 - `providers/` — generated bundles for non-Claude tools (Codex, Gemini, Cursor,
   Windsurf, Copilot, OpenClaw). NEVER edit by hand; regenerate with
   `python3 -m tools.installer render --targets all`. See `docs/providers.md`.
@@ -175,3 +176,20 @@ Before referencing any file path (screenshots, PoCs, evidence, reports):
 ### WRITE FILES, DON'T JUST OUTPUT
 When agents create reports, PoCs, or findings — they MUST use the Write tool to persist files.
 Terminal output alone is not acceptable. If it's not on disk, it doesn't exist.
+
+### NEVER HARDCODE PLATFORM IDENTITIES
+This repo is public. Researcher usernames, email aliases, passwords, and tokens
+NEVER appear inline in source, markdown, scope.yaml, reports, PoCs, or commit
+messages. Always read them at runtime from the env vars listed in
+`rules/identities.md`:
+- HackerOne: `$HACKERONE_USERNAME`, `$HACKERONE_TOKEN`, `$HACKERONE_EMAIL_ALIAS`, `$H1_API_KEY`
+- Bugcrowd: `$BUGCROWD_USERNAME`, `$BUGCROWD_EMAIL`, `$BUGCROWD_EMAIL_ALIAS`, `$BUGCROWD_PASSWORD`, `$BUGCROWD_TOTP_SECRET`, `$BUGCROWD_TOKEN`
+- Intigriti: `$INTIGRITI_USERNAME`, `$INTIGRITI_TOKEN`, `$INTIGRITI_SPA_COOKIE`, `$INTIGRITI_EMAIL_ALIAS`
+- YesWeHack: `$YESWEHACK_EMAIL`, `$YESWEHACK_TOKEN`
+
+Handle ≠ alias. The `*_USERNAME` is the reporter handle on the platform; the
+`*_EMAIL_ALIAS` is what you give a target program when it asks for an email —
+never swap them. YesWeHack has no separate username; `$YESWEHACK_EMAIL` is the
+sole identity. If a needed env var is unset, abort with a message naming the
+missing variable — do NOT guess, do NOT substitute another platform's identity.
+See `rules/identities.md` for the full table and quick lookup.
