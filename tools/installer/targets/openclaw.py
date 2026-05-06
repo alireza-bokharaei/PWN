@@ -154,13 +154,22 @@ class OpenClaw(Target):
         # is short. 30 KB is well within the gateway's prompt budget and
         # matches what Codex / Cursor emit, so a single install for multiple
         # targets produces byte-identical content.
-        text = translators.rules_digest(
-            ctx.sources.rules,
-            heading=translators.SHARED_AGENTS_MD_HEADING,
-            mode=self._mode_for_install(ctx),
-            repo_root=ctx.sources.repo_root,
-            max_chars=30_000,
-        )
+        source_agents = ctx.sources.repo_root / "AGENTS.md"
+        if (
+            ctx.render_root is None
+            and ctx.scope is Scope.PROJECT
+            and ctx.project_root.resolve() == ctx.sources.repo_root.resolve()
+            and source_agents.exists()
+        ):
+            text = source_agents.read_text(encoding="utf-8")
+        else:
+            text = translators.workspace_agents_digest(
+                ctx.sources.rules,
+                heading=translators.SHARED_AGENTS_MD_HEADING,
+                mode=self._mode_for_install(ctx),
+                repo_root=ctx.sources.repo_root,
+                max_chars=30_000,
+            )
         self._write_text(dest, text, ctx, result)
 
     def _install_mcp(self, ctx, result, dest: Path) -> None:

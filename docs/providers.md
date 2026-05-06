@@ -11,6 +11,13 @@ project for each non-Claude AI coding tool. Three ways to use it:
    with absolute paths into the cloned repo.
 3. **Inspect:** Just read the files. They're plain TOML / Markdown / JSON.
 
+`tools/scaffold.py` now installs the project-scoped provider assets directly
+into every bounty workspace after copying the suite files. That means a fresh
+workspace is immediately usable from Claude Code, Codex, Gemini, Cursor,
+Windsurf, Copilot, and OpenClaw without a second manual project install.
+Provider paths are generated from the workspace copy, so MCP server and tool
+references resolve inside the bounty workspace.
+
 ## Per-provider notes
 
 ### Codex (`providers/codex/`)
@@ -33,7 +40,8 @@ project for each non-Claude AI coding tool. Three ways to use it:
   > mechanism for reusable instructions and are deprecated by OpenAI in
   > favor of skills. We do not emit them.
 - **AGENTS.md:** capped at ~30 KiB (Codex's `project_doc_max_bytes`
-  default is 32 KiB).
+  default is 32 KiB). This is the bounty-workspace brief, not the
+  repository-maintenance `AGENTS.md` at the source checkout root.
 - **MCP:** `.codex/config.toml` `[mcp_servers.bounty-platforms]` and
   `[mcp_servers.writeup-search]`. In the `providers/codex/` bundle the
   args use `../mcp-bounty-server/server.py`. The installer rewrites
@@ -63,6 +71,10 @@ project for each non-Claude AI coding tool. Three ways to use it:
 ### Windsurf (`providers/windsurf/`)
 
 - Same agents-as-skills approach as Cursor.
+- Project install writes `.windsurf/rules/`, `.windsurf/workflows/`, and
+  `.windsurf/skills/`. Windsurf's MCP config is user-scope only, so run the
+  installer with `--scope global` once if you want Windsurf to launch the MCP
+  servers automatically.
 - **Per-file char limits:** 12 KiB (workspace), 6 KiB (global). The
   installer chunks larger rule bodies across multiple files when needed.
   Currently chunks: `hunting` (2 files), `mistakes` (7), `payloads` (7),

@@ -13,6 +13,7 @@ We do NOT write MCP into settings.json — the schema rejects it per current doc
 """
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
@@ -108,10 +109,21 @@ class ClaudeCode(Target):
             if ctx.scope is Scope.GLOBAL
             else ctx.project_root / "CLAUDE.md"
         )
-        # Keep the upstream CLAUDE.md (this repo ships one at root) if it exists.
         source_claude = ctx.sources.repo_root / "CLAUDE.md"
-        if source_claude.exists():
+        if (
+            ctx.scope is Scope.PROJECT
+            and ctx.project_root.resolve() == ctx.sources.repo_root.resolve()
+            and source_claude.exists()
+        ):
             text = source_claude.read_text(encoding="utf-8")
+        elif ctx.scope is Scope.PROJECT:
+            from tools.scaffold import _CUSTOM_NOTES_PLACEHOLDER, _generate_claude_md
+
+            platform, program = _infer_workspace_identity(ctx.project_root)
+            text = (
+                _generate_claude_md(ctx.project_root, platform, program)
+                + _CUSTOM_NOTES_PLACEHOLDER
+            )
         else:
             pieces = [CLAUDE_MD_HEADER]
             for rule in ctx.sources.rules:
@@ -140,3 +152,36 @@ class ClaudeCode(Target):
             else ctx.project_root / ".mcp.json"
         )
         self._merge_json(dest, servers_patch, "mcpServers", ctx, result)
+
+
+def _infer_workspace_identity(project_root: Path) -> tuple[str, str]:
+    """Best-effort platform/program labels for a generic installer run."""
+    platform = "bug bounty"
+    program = project_root.name
+
+    scope_yaml = project_root / "scope.yaml"
+    if scope_yaml.exists():
+        text = scope_yaml.read_text(encoding="utf-8", errors="replace")
+        platform_match = re.search(r"^platform:\s*['\"]?([^'\"\n]+)['\"]?\s*$", text, re.M)
+        program_match = re.search(r"^program:\s*['\"]?([^'\"\n]+)['\"]?\s*$", text, re.M)
+        if platform_match:
+            platform = platform_match.group(1).strip()
+        if program_match:
+            program = program_match.group(1).strip()
+        return platform, program
+
+    scope_txt = project_root / ".scope.txt"
+    if scope_txt.exists():
+        first = scope_txt.read_text(encoding="utf-8", errors="replace").splitlines()
+        if first:
+            line = first[0].lstrip("#").strip()
+            if "—" in line:
+                left, _, right = line.partition("—")
+                platform = left.strip() or platform
+                program = right.strip() or program
+            elif "-" in line:
+                left, _, right = line.partition("-")
+                platform = left.strip() or platform
+                program = right.strip() or program
+
+    return platform, program

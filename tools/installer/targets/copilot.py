@@ -89,11 +89,12 @@ class VsCodeCopilot(Target):
         # The always-on one:
         gh = self._github_dir(ctx)
         dest = gh / "copilot-instructions.md"
-        text = translators.rules_digest(
+        text = translators.workspace_agents_digest(
             ctx.sources.rules,
-            heading="# pentest-agents — repository instructions\n",
+            heading="# pentest-agents — workspace instructions\n",
             mode=self._mode_for_install(ctx),
             repo_root=ctx.sources.repo_root,
+            max_chars=None,
         )
         self._write_text(dest, text, ctx, result)
 

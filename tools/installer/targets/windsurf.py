@@ -55,7 +55,13 @@ class Windsurf(Target):
             self._install_project_rules(ctx, result, base)
             self._install_workflows(ctx, result, base)
             self._install_skills(ctx, result, base)
-            self._install_mcp(ctx, result)
+            if ctx.sources.mcp_servers:
+                result.warnings.append(
+                    "Windsurf MCP configuration is user-scope only "
+                    "(~/.codeium/windsurf/mcp_config.json). Re-run with "
+                    "--scope global to install the bounty-platforms + "
+                    "writeup-search servers."
+                )
         else:
             base = windsurf_home()
             self._install_global_rules(ctx, result)
@@ -65,7 +71,7 @@ class Windsurf(Target):
         return result
 
     def _install_agents_md_at(self, ctx, result, dest: Path) -> None:
-        text = translators.rules_digest(
+        text = translators.workspace_agents_digest(
             ctx.sources.rules,
             heading=translators.SHARED_AGENTS_MD_HEADING,
             mode=self._mode_for_install(ctx),

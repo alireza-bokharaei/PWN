@@ -4,11 +4,15 @@ Quick reference for development hygiene in this repo.
 
 ## Source of truth
 
+- Root `CLAUDE.md` and `AGENTS.md` are for maintaining this repository.
+  They must not be copied into bounty workspaces.
 - `.claude/` is the source for agents and slash commands.
 - `rules/` is the source for the methodology rule files (always-on
   guidance loaded by every hunter).
 - `skills/` (top-level) is the source for the methodology skill bundles.
 - `providers/` is **generated** — never edit it by hand.
+- `tools/scaffold.py` generates bounty-workspace `CLAUDE.md`, `AGENTS.md`,
+  and project-scoped provider assets from the copied workspace files.
 
 ## After editing `.claude/`, `rules/`, or `skills/`
 
@@ -38,7 +42,7 @@ PYTHONPATH=. python3 -m pytest tools/installer/tests/ -v
 
 Covers:
 - round-trip install/uninstall for every target
-- render-mode correctness (codex prompts/, no model leaks, no Claude
+- render-mode correctness (Codex skills, no deprecated prompts, no model leaks, no Claude
   prose leaks, idempotency)
 - drift detection — `test_committed_providers_match_render` fails if
   someone edited `.claude/` without re-rendering

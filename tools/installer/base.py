@@ -26,6 +26,12 @@ class InstallContext:
     # When set, targets render to <render_root>/providers/<id>/ using
     # PathMode.RENDER instead of installing to project_root or scope home.
     render_root: Path | None = None
+    # Scaffold owns generated provider files inside bounty workspaces and
+    # refreshes them on every update. In that mode, backing up every changed
+    # generated file would litter the workspace with hundreds of .pa-backup
+    # files, so scaffold disables backups while the standalone installer keeps
+    # the conservative default.
+    backup_existing: bool = True
 
 
 @dataclass
@@ -173,7 +179,7 @@ class Target(ABC):
             # Back up the existing file before overwriting — but only in
             # install mode. Render mode regenerates the providers/ tree
             # in-place; we don't want stray .pa-backup files committed.
-            if ctx.render_root is None:
+            if ctx.render_root is None and ctx.backup_existing:
                 backup = dest.with_suffix(dest.suffix + ".pa-backup")
                 if not ctx.dry_run:
                     backup.write_bytes(existing)

@@ -1,195 +1,137 @@
-# Authorized Security Testing Workspace
+# pentest-agents Repository Maintenance
 
-## Model Requirement
-**Inherit from the orchestrator.** The cyber use case permits Opus 4.7 [1M] end-to-end.
-- `/autopilot` runs on Opus (orchestrator) and dispatches subagents via `model: "inherit"`
-- `/hunt`, `/chain`, `/pipeline`, `/fullscan`, `/quickscan` — dispatch agents via `model: "inherit"`
-- All agents dispatched for security testing MUST use `model: "inherit"` unless a specific
-  agent pins `model: "opus"` for reasoning-heavy steps (e.g., `sast-flow-tracer`,
-  `sast-gap-analyzer`)
+This file is for agents working on the `pentest-agents` repository itself.
+It is not the bounty-workspace hunting brief. Bounty workspaces get their own
+`CLAUDE.md` from `tools/scaffold.py`; non-Claude provider bundles get their
+own generated instructions under `providers/<id>/`.
 
-## Authorization Context
-This workspace is used exclusively for **authorized bug bounty security research** on programs that have explicitly invited security testing. All targets are verified in-scope via official bug bounty platform APIs before any testing begins.
+## Repository Role
 
----
+Maintain the framework as a distributable product:
 
-## Core Methodology
+- Keep Claude Code source assets, non-Claude provider renderers, scaffolded
+  workspace behavior, MCP servers, tests, and docs in sync.
+- Treat `providers/` as generated output. Do not edit provider files by hand.
+- Preserve the public-safety boundary: authorized testing only, no hardcoded
+  researcher identities, no target-specific secrets, no real bounty evidence
+  committed into framework source.
+- Prefer complete fixes over patches that only repair the immediate symptom.
 
-Read `rules/hunting.md` before every hunt. Key rules:
-- **Rule 0**: "Can an attacker do this RIGHT NOW causing real harm?" If NO → STOP.
-- **Rule 2**: Kill weak findings FAST — run /validate (7-Question Gate) before writing ANY report.
-- **Rule 8**: The Sibling Rule — check EVERY sibling endpoint. 30% of paid IDOR bugs.
-- **Rule 9**: A→B Signal — when you find bug A, B is nearby. Run /chain.
-- **Rule 19**: Never-submit list — don't report informational findings without chains.
-- **Rule 24**: Exhaustion requires a mutation matrix — ≥25 attempts per endpoint/class with method × content-type × auth-state × encoding × parser-trick coverage.
-- **Rule 28**: Rotate detection tokens — `alert(1)` is tier 1 of 7. Walk to prompt/console/DOM marker/global write/OOB/constructor before concluding "no XSS".
+## Source Map
 
-## Workflow
+- `.claude/agents/` — canonical Claude Code subagent source.
+- `.claude/skills/` — canonical slash-command skills.
+- `skills/` — reusable methodology skills copied/rendered to providers.
+- `rules/` — always-on methodology and guardrail source files.
+- `tools/scaffold.py` — creates and updates bounty engagement workspaces.
+- `tools/installer/` — cross-provider installer and renderer.
+- `providers/` — generated provider bundles for Codex, Gemini, Cursor,
+  Windsurf, Copilot, and OpenClaw.
+- `mcp-bounty-server/` and `mcp-writeup-server/` — MCP integrations.
+- `tests/` and `tools/installer/tests/` — regression coverage.
+- `docs/providers.md`, `CONTRIBUTING.md`, and `README.md` — user-facing
+  operating instructions.
 
-**New program**: `/new` → `/sync` → `/brain init` → `/pipeline` → `/hunt` or `/autopilot`
-**Returning**: `/resume <target>` → `/hunt` or `/autopilot --resume`
-**Autonomous**: `/autopilot [--interactive|--autonomous] [--20m-off]` (full loop with brain auto-updates)
-**Prepare only**: `/pipeline <target>` (recon + scan + rank, stops before hunting)
-**After finding**: `/validate` → `/chain` → `/report` → `/dupcheck` → `/submit` → `/learn`
-**Batch triage**: `/triage` (validates all findings at once through 7-Question Gate)
+## Generated Artifacts
 
-### Policy Enforcement
-Every command that dispatches testing agents reads `policy.md` and injects a policy
-preamble into every agent prompt. SCOPE AND POLICY MUST BE OBEYED AT ALL TIMES.
+When editing `.claude/`, `rules/`, `skills/`, `tools/installer/targets/`, or
+`tools/installer/translators.py`, regenerate and verify provider output:
 
-### Single Source of Truth
-- `rules/hunting.md` — 31 hunting rules (all agents)
-- `rules/chain-table.md` — capability→next-bug table (chain-builder, autopilot)
-- `rules/never-submit.md` — never-submit list + conditionally-valid (validator)
-- `rules/techniques.md` — proven attack techniques from real engagements (all hunters)
-- `rules/mistakes.md` — lessons from real engagements: mistakes NOT to repeat (all agents)
-- `rules/vendor-status.md` — patched vendor vectors, framework fingerprints, cooldown tables (recon, takeover, hunters)
-- `rules/waf-bypass-protocol.md` — WAF bypass iteration ladder (hunter agents on WAF'd targets)
-- `rules/identities.md` — canonical env-var names for platform usernames / email aliases / tokens (submit, report, poc-builder, recon, ALL agents that touch a platform)
-- `providers/` — generated bundles for non-Claude tools (Codex, Gemini, Cursor,
-  Windsurf, Copilot, OpenClaw). NEVER edit by hand; regenerate with
-  `python3 -m tools.installer render --targets all`. See `docs/providers.md`.
+```bash
+uv run python3 -m tools.installer render --targets all
+uv run python3 -m tools.installer render --check
+```
 
-### Mistake Prevention (MANDATORY)
-Every hunter, validator, and report-writer agent MUST read `rules/mistakes.md` at session start.
-The "Top 10 Most Common Mistakes" section at the top is load-bearing — read it even when skipping
-the rest. Agents that repeat mistakes in this file after being corrected are making the user do
-the same work twice.
+Commit source changes and the resulting `providers/` diff together.
 
-## MCP Servers (2)
+Provider files are allowed to change only through the renderer. If a rendered
+file looks wrong, fix the source material or translator, then re-render.
 
-### bounty-platforms
-Platform API integration: scope, policy, hacktivity, submission for 16 platforms.
+## Scaffold Contract
 
-### writeup-search
-Searchable knowledge base with 4 tools available to all agents:
-- `search_writeups` — find prior art, similar exploits, techniques (FAISS semantic or keyword)
-- `get_writeup` — read full writeup content
-- `search_techniques` — get exploitation techniques for a vuln class
-- `search_payloads` — get ready-to-use payloads with bypass variants from `rules/payloads.md`
+`tools/scaffold.py` owns bounty-workspace creation and update mode.
 
-**Use these during /hunt**: before testing any vuln class, call `search_techniques` and `search_payloads` for the vuln type. Prior art saves time and reveals techniques you wouldn't think of.
+- It generates the workspace `CLAUDE.md`; root repository `CLAUDE.md` must
+  never be copied into a bounty workspace.
+- It generates a workspace `AGENTS.md` for AGENTS-reading tools such as Codex.
+- It copies suite-owned assets into the workspace and prunes stale suite-owned
+  agents, skills, and rules.
+- It preserves user workspace state: scope, policy, findings, brain, recon,
+  reports, evidence, and custom notes.
+- It intentionally excludes `tools/installer/` from bounty workspaces because
+  the installer is repository infrastructure, not engagement tooling.
 
-FAISS mode (50K+ writeup semantic search): `pip install faiss-cpu sentence-transformers`, place `metadata.db` + `index.faiss` in `~/.local/share/pentest-writeups/`. Without FAISS, falls back to local payload/skill search (always works).
+When changing scaffold behavior, add or update tests that exercise create and
+update mode against a temporary workspace, then run them:
 
-## CC Hooks (automatic)
+```bash
+PYTHONPATH=. uv run python3 -m pytest tests/test_scaffold.py -q
+```
 
-- **SubagentStop** → logs agent completion to `cost-tracking.json` (via `cost_hook.py`)
-- **Stop** → logs session end
-- **SessionStart** → displays welcome message
+## Installer Contract
 
-Cost is displayed live in the statusline: `$0.57` (calculated from session token usage).
+The installer reads canonical source material from the repository and emits
+the native shape for each supported AI tool.
 
-## Commands (26)
+- Claude Code keeps native `.claude/` assets and installs a workspace brief,
+  not this repository-maintenance file.
+- Codex emits `.codex/agents/*.toml`, `.agents/skills/<name>/`, `AGENTS.md`,
+  and MCP blocks in `.codex/config.toml`.
+- Cursor, Windsurf, and OpenClaw degrade Claude agents into skills or rules
+  when the target lacks native subagents.
+- Copilot output must respect its file-size limits and explicit agent schema.
+- Path placeholders must resolve correctly in render mode and install mode.
+- Do not reintroduce deprecated Codex prompts; commands are Codex skills.
 
-### Hunting & Analysis
-| Command | Description |
-|---------|-------------|
-| `/hunt <target> [--vuln-class]` | Active hunting with payloads — searches writeup DB for techniques first |
-| `/autopilot <target> [--mode]` | Autonomous loop until surface exhausted (--paranoid/--normal/--yolo) |
-| `/surface <target>` | Ranked attack surface: P1/P2/Kill list (recon-ranker agent) |
-| `/chain` | Build A→B→C exploit chains (chain-builder agent) |
-| `/analyze <target>` | AI-powered recon analysis: crown jewels, blind spots, attack paths |
-| `/mindmap <target>` | Text-based attack surface tree with brain status |
+When changing installer behavior, run the installer tests:
 
-### Validation & Reporting
-| Command | Description |
-|---------|-------------|
-| `/validate <finding>` | 7-Question Gate → PASS / KILL / DOWNGRADE / CHAIN REQUIRED |
-| `/triage` | Batch-validate ALL findings, kill weak ones |
-| `/quality <draft>` | Score report 1-10 (blocks below 7) |
-| `/report [format]` | Generate reports (requires /validate PASS) |
-| `/dupcheck <desc>` | Check hacktivity + writeup DB for duplicates |
-| `/submit <finding>` | Submit (requires /validate PASS + /quality ≥ 7) |
+```bash
+PYTHONPATH=. uv run python3 -m pytest tools/installer/tests -q
+```
 
-### Session & Memory
-| Command | Description |
-|---------|-------------|
-| `/resume <target>` | Resume hunt — untested endpoints + suggestions |
-| `/remember` | Log finding/pattern for cross-target learning |
-| `/learn <id> <status>` | Record platform response — auto-boosts paid techniques |
-| `/brain` | Knowledge base: init, brief, status, endpoint, endpoints |
+## Testing Expectations
 
-### Infrastructure
-| Command | Description |
-|---------|-------------|
-| `/new <platform> <program>` | Scaffold workspace (web-app, api, mobile, smart-contract) |
-| `/sync <platform> <program>` | Auto-populate scope, policy, hacktivity |
-| `/status` | Dashboard: findings, brain, context, cost |
-| `/pipeline <target>` | Full pipeline with /surface ranking |
-| `/quickscan` / `/fullscan` | Light / comprehensive scanning |
-| `/correlate` | Find attack chains across findings |
-| `/evidence screenshot\|record` | Screenshot + video (WSL2) |
-| `/cost` | Cost tracking + ROI |
-| `/monitor baseline\|check\|scope` | Target change detection |
+Use focused tests while editing and a broader check before finishing.
 
-## CLI Tools (14)
+```bash
+PYTHONPATH=. uv run python3 -m pytest tests -q
+PYTHONPATH=. uv run python3 -m pytest tools/installer/tests -q
+uv run python3 -m tools.installer render --check
+```
 
-| Tool | Purpose |
-|------|---------|
-| `brain.py` | Brain with endpoint tracking + circuit breaker |
-| `intel_engine.py` | Hacktivity patterns + tech→vuln mapping |
-| `journal.py` | Structured JSONL session journal |
-| `target_selector.py` | Program ROI ranking |
-| `cost_hook.py` | CC hook: auto-logs agent completions |
-| `statusline.py` | Dashboard (--compact/--watch/--json) |
-| `scope_check.py` | Scope validation with --list |
-| `dedup_findings.py` | Dedup + hacktivity cross-reference |
-| `global_brain.py` | Cross-engagement knowledge (incremental sync) |
-| `response_tracker.py` | Response learning + technique boosting |
-| `scaffold.py` | Workspace scaffolding with update mode |
-| `capture.py` | Screenshots + video (WSL2) |
-| `cost.py` | Token cost tracking + ROI |
-| `pentest-statusline.sh` | CC statusline: program, findings, brain, context, cost |
+If a change touches an MCP server, include that server's tests. If a change
+touches scaffold behavior, include scaffold-specific tests. If a change alters
+provider rendering, include drift detection.
 
-## Skills & Reference
+## Documentation Expectations
 
-| Resource | Content |
-|----------|---------|
-| `skills/hunting-methodology/` | 5-phase workflow, ROI ranking |
-| `skills/vuln-classes/` | Testing playbook per class |
-| `skills/triage-validation/` | 7-Question Gate, never-submit list |
-| `skills/report-writing/` | Title formula, structure |
-| `skills/recon-methodology/` | Passive/active phases |
-| `rules/hunting.md` | 31 hunting rules (always active) |
-| `rules/payloads.md` | 325 lines: XSS, SSRF, SQLi, IDOR, OAuth, SSTI, JWT, deserialization, LFI, prototype pollution, NoSQL, DeFi |
-| `wordlists/` | API endpoints, params, dirs, sensitive files |
+Update docs in the same change when behavior changes:
 
-## Specialized Agents
-- **web3-auditor** — Solidity grep arsenal, Foundry PoC, DeFi patterns (Immunefi/Code4rena)
+- `README.md` for user workflows and quick-start commands.
+- `docs/providers.md` for provider layout, install/render behavior, and limits.
+- `CONTRIBUTING.md` for maintainer workflow.
 
-## Global Rules (ALL agents and commands MUST follow)
+Keep examples current. In particular, `tools/scaffold.py` no longer accepts
+`--type`; do not add examples that use it.
 
-### CVSS Version Policy
-- **HackerOne**: Use **CVSS 3.1** — H1 does not support CVSS 4.0
-- **All other platforms**: Use **CVSS 4.0**
+## Security Hygiene
 
-Check `scope.yaml` for the `platform:` field before scoring.
-Key CVSS 4.0 vs 3.1 differences: Scope removed (use SC/SI/SA), UI has 3 levels, AT is new.
+- Never hardcode platform usernames, email aliases, passwords, tokens, cookies,
+  TOTP seeds, or target-specific account data.
+- Use the env-var names in `rules/identities.md` when code needs platform
+  identities.
+- Do not commit generated reports, PoCs, screenshots, recordings, scan output,
+  or target recon unless the file is intentionally sanitized framework sample
+  data.
+- Keep destructive filesystem and git operations out of automation unless the
+  user explicitly requested them.
 
-### NEVER HALLUCINATE FILES
-Before referencing any file path (screenshots, PoCs, evidence, reports):
-- Verify it exists with `ls <path>`
-- If it doesn't exist, say "pending" — do NOT invent paths
-- Agents that claim files exist when they don't are actively harmful to report quality
+## Before You Finish
 
-### WRITE FILES, DON'T JUST OUTPUT
-When agents create reports, PoCs, or findings — they MUST use the Write tool to persist files.
-Terminal output alone is not acceptable. If it's not on disk, it doesn't exist.
+Check:
 
-### NEVER HARDCODE PLATFORM IDENTITIES
-This repo is public. Researcher usernames, email aliases, passwords, and tokens
-NEVER appear inline in source, markdown, scope.yaml, reports, PoCs, or commit
-messages. Always read them at runtime from the env vars listed in
-`rules/identities.md`:
-- HackerOne: `$HACKERONE_USERNAME`, `$HACKERONE_TOKEN`, `$HACKERONE_EMAIL_ALIAS`, `$H1_API_KEY`
-- Bugcrowd: `$BUGCROWD_USERNAME`, `$BUGCROWD_EMAIL`, `$BUGCROWD_EMAIL_ALIAS`, `$BUGCROWD_PASSWORD`, `$BUGCROWD_TOTP_SECRET`, `$BUGCROWD_TOKEN`
-- Intigriti: `$INTIGRITI_USERNAME`, `$INTIGRITI_TOKEN`, `$INTIGRITI_SPA_COOKIE`, `$INTIGRITI_EMAIL_ALIAS`
-- YesWeHack: `$YESWEHACK_EMAIL`, `$YESWEHACK_TOKEN`
-
-Handle ≠ alias. The `*_USERNAME` is the reporter handle on the platform; the
-`*_EMAIL_ALIAS` is what you give a target program when it asks for an email —
-never swap them. YesWeHack has no separate username; `$YESWEHACK_EMAIL` is the
-sole identity. If a needed env var is unset, abort with a message naming the
-missing variable — do NOT guess, do NOT substitute another platform's identity.
-See `rules/identities.md` for the full table and quick lookup.
+- Source and generated provider output agree.
+- Tests cover the behavior you changed.
+- Documentation no longer describes old behavior.
+- No unrelated dirty work was reverted or overwritten.
+- The final answer names the files changed and the verification run.

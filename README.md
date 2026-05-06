@@ -28,13 +28,19 @@ A complete bug bounty framework. Battle-tested hunting methodology with concrete
 ```bash
 # MCP servers are launched via `uv run --with mcp` — no global pip install required.
 export HACKERONE_USERNAME=you HACKERONE_TOKEN=your_token
-uv run python3 tools/scaffold.py hackerone tesla --type web-app
+uv run python3 tools/scaffold.py hackerone tesla
 cd ~/bounties/hackerone-tesla && claude
 /model opus             # Opus 4.7 [1M] — subagents inherit via model: "inherit"
 /sync hackerone tesla
 /brain init && /status
 /hunt tesla.com
 ```
+
+`scaffold.py` provisions the workspace for every supported project-scoped
+client, not only Claude Code: `CLAUDE.md`, `AGENTS.md`, `.codex/`,
+`.agents/skills/`, `.gemini/`, `.cursor/`, `.windsurf/`, `.github/`, and
+`.vscode/mcp.json` are generated from the copied workspace assets so paths
+resolve inside the bounty workspace.
 
 ## Install (Claude Code + 6 other AI coding tools)
 
@@ -68,7 +74,7 @@ project lives.
 | Target | Agents | Slash commands | Rules | MCP | Scopes |
 |---|---|---|---|---|---|
 | **Claude Code** | native `.claude/agents/*.md` | `.claude/skills/<name>/SKILL.md` | `CLAUDE.md` | `.mcp.json` / `~/.claude.json` | global + project |
-| **OpenAI Codex** | native `.codex/agents/*.toml` | `~/.codex/prompts/*.md` *(user-only — no project-scope prompt loading)* | `AGENTS.md` (≤32 KiB) | `[mcp_servers.*]` in `config.toml` | global + project (prompts always go to `~/.codex/`) |
+| **OpenAI Codex** | native `.codex/agents/*.toml` | `.agents/skills/<name>/SKILL.md` | `AGENTS.md` (≤32 KiB) | `[mcp_servers.*]` in `config.toml` | global + project |
 | **Google Gemini** | native `.gemini/agents/*.md` | TOML in `.gemini/commands/` | `GEMINI.md` | `mcpServers` in `settings.json` | global + project |
 | **Cursor** | → skills `.cursor/skills/agent-*/SKILL.md` (no native subagents) | → skills `.cursor/skills/cmd-*/SKILL.md` | `.cursor/rules/*.mdc` + `AGENTS.md` | `.cursor/mcp.json` | global + project |
 | **Windsurf** | → skills | Workflows | `.windsurf/rules/*.md` (≤12 KiB / file) | `~/.codeium/windsurf/mcp_config.json` | global + project |
@@ -76,14 +82,14 @@ project lives.
 | **OpenClaw** | → skills | → skills | `~/.openclaw/workspace/AGENTS.md` or `<proj>/AGENTS.md` | `mcp.servers` in `~/.openclaw/openclaw.json` | global + project *(MCP is user-level)* |
 
 Cursor, Windsurf, and OpenClaw have no native subagent concept; Claude-format
-agents render as skills/rules. Codex slash commands only load from
-`~/.codex/prompts/`; project-scope prompt loading is unsupported by Codex.
+agents render as skills/rules. Codex commands are emitted as AgentSkills under
+`.agents/skills/`; the deprecated `.codex/prompts/` path is not used.
 
 **`providers/` directory** (in the cloned repo):
 
 ```
 providers/
-├── codex/    AGENTS.md + .codex/{agents,prompts,config.toml}
+├── codex/    AGENTS.md + .codex/{agents,config.toml} + .agents/skills
 ├── gemini/   GEMINI.md + .gemini/{agents,commands} + settings.json
 ├── cursor/   AGENTS.md + .cursor/{rules,skills,mcp.json}
 ├── windsurf/ AGENTS.md + .windsurf/{rules,workflows,skills} + mcp_config.json

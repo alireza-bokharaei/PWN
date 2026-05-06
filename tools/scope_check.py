@@ -138,11 +138,23 @@ def _load_scope_yaml_fallback(path: Path) -> dict:
     The previous fallback dumped every ``asset:`` value into ``in_scope``
     and left ``out_of_scope`` empty, which silently disabled deny rules.
     """
+    text = path.read_text()
+    if re.search(r"^scope_mode:\s*['\"]?placeholder['\"]?\s*(?:#.*)?$", text, re.M):
+        program_match = re.search(r"^program:\s*['\"]?([^'\"\n]+)['\"]?\s*(?:#.*)?$", text, re.M)
+        return {
+            "placeholder": True,
+            "in_scope": [],
+            "out_of_scope": [],
+            "notes": [],
+            "program": program_match.group(1).strip() if program_match else "",
+            "source": str(path),
+        }
+
     in_scope: list[str] = []
     out_of_scope: list[str] = []
     current: list[str] | None = None
 
-    for line in path.read_text().splitlines():
+    for line in text.splitlines():
         section = _SECTION_RE.match(line)
         if section:
             name = section.group(1)

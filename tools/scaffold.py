@@ -7,10 +7,12 @@ Usage:
     python3 tools/scaffold.py hackerone tesla
     python3 tools/scaffold.py immunefi uniswap
 
-Every workspace ships with the full agent + skill + tool inventory; the
-generated CLAUDE.md is a universal hunting brief with a surface-driven
-dispatch map (no per-template branching). The hunter reads recon output
-and routes through the matching specialist skill/agent.
+Every workspace ships with the full agent + skill + tool inventory plus
+project-scoped provider files for Codex, Gemini, Cursor, Windsurf, Copilot,
+and OpenClaw. The generated CLAUDE.md / AGENTS.md are universal hunting
+briefs with a surface-driven dispatch map (no per-template branching). The
+hunter reads recon output and routes through the matching specialist
+skill/agent.
 """
 
 import argparse
@@ -19,6 +21,16 @@ import shutil
 import sys
 from pathlib import Path
 from datetime import datetime
+
+
+_PROJECT_PROVIDER_TARGETS = (
+    "codex",
+    "gemini",
+    "cursor",
+    "windsurf",
+    "copilot",
+    "openclaw",
+)
 
 
 def _prune_stale_files(src_dir: Path, dst_dir: Path, glob: str = "*") -> int:
@@ -217,6 +229,48 @@ def _copy_shared_files(workspace: Path, suite_dir: Path):
     )
     tool_count = len(list((workspace / "tools").glob("*.py"))) + len(list((workspace / "tools").glob("*.sh"))) if (workspace / "tools").exists() else 0
     return agent_count, skill_count, tool_count
+
+
+def _install_project_provider_assets(workspace: Path):
+    """Install project-scoped provider assets into a scaffolded workspace.
+
+    Scaffold first copies the suite assets into the workspace, then loads the
+    installer sources from *that workspace*. That makes generated Codex/Gemini/
+    Cursor/etc. paths point at the engagement workspace itself instead of the
+    source checkout used to run scaffold.py.
+    """
+    from tools.installer import sources as sources_mod
+    from tools.installer.base import InstallContext
+    from tools.installer.scopes import Scope
+    from tools.installer.targets import by_id
+
+    bundle = sources_mod.load(workspace)
+    written = 0
+    merges = 0
+    warnings: list[str] = []
+
+    for target_id in _PROJECT_PROVIDER_TARGETS:
+        cls = by_id(target_id)
+        if cls is None:
+            warnings.append(f"{target_id}: target not registered")
+            continue
+        target = cls()
+        ctx = InstallContext(
+            sources=bundle,
+            scope=Scope.PROJECT,
+            project_root=workspace,
+            force=True,
+            backup_existing=False,
+        )
+        result = target.install(ctx)
+        if result.errors:
+            joined = "; ".join(result.errors)
+            raise RuntimeError(f"{target_id} provider install failed: {joined}")
+        written += len(result.files_written)
+        merges += len(result.merges)
+        warnings.extend(f"{target_id}: {w}" for w in result.warnings)
+
+    return written, merges, warnings
 
 
 def _generate_claude_md(workspace: Path, platform: str, program: str) -> str:
@@ -496,6 +550,10 @@ def scaffold(platform: str, program: str, base_dir: str = None):
         claude_md += custom_notes if custom_notes else _CUSTOM_NOTES_PLACEHOLDER
         (workspace / "CLAUDE.md").write_text(claude_md)
 
+        provider_files, provider_merges, provider_warnings = (
+            _install_project_provider_assets(workspace)
+        )
+
         # Ensure brain skeleton files exist (don't overwrite if they have data)
         brain_dir = workspace / ".claude/agent-memory-local/brain"
         for fname, title in [("techniques/exhausted.md", "# Exhausted Techniques\n"),
@@ -521,9 +579,17 @@ def scaffold(platform: str, program: str, base_dir: str = None):
 
         print(f"\n✅ Workspace updated: {workspace}")
         print(f"   Updated: {agent_count} agents, {skill_count} skills/commands, {tool_count} tools")
+        print(
+            f"   Updated: {provider_files} provider files, "
+            f"{provider_merges} provider config merges"
+        )
         print(f"   Updated: CLAUDE.md, settings.json")
         print(f"   MCP server: {'yes' if (workspace / 'mcp-bounty-server' / 'server.py').exists() else 'no'}")
         print(f"   Statusline: {'yes' if (workspace / 'tools' / 'pentest-statusline.sh').exists() else 'no'}")
+        for warning in provider_warnings[:6]:
+            print(f"   Provider note: {warning}")
+        if len(provider_warnings) > 6:
+            print(f"   Provider note: ... and {len(provider_warnings) - 6} more")
         if preserved:
             print(f"   Preserved: {', '.join(preserved)}, brain/*, recon/*, evidence/*")
         return
@@ -582,14 +648,20 @@ Created: {datetime.now().strftime('%Y-%m-%d')}
 
     # Copy shared suite files
     agent_count, skill_count, tool_count = _copy_shared_files(workspace, suite_dir)
+    provider_files, provider_merges, provider_warnings = _install_project_provider_assets(workspace)
 
     print(f"✅ Workspace created: {workspace}")
     print(f"   Copied: {agent_count} agents, {skill_count} skills/commands, {tool_count} tools")
+    print(f"   Copied: {provider_files} provider files, {provider_merges} provider config merges")
     print(f"   MCP server: {'yes' if (workspace / 'mcp-bounty-server' / 'server.py').exists() else 'no'}")
     print(f"   Statusline: {'yes' if (workspace / 'tools' / 'pentest-statusline.sh').exists() else 'no'}")
+    for warning in provider_warnings[:6]:
+        print(f"   Provider note: {warning}")
+    if len(provider_warnings) > 6:
+        print(f"   Provider note: ... and {len(provider_warnings) - 6} more")
     print(f"\n   Next steps:")
     print(f"   cd {workspace}")
-    print(f"   claude")
+    print(f"   claude   # or: codex / gemini / cursor / windsurf / code / openclaw")
     print(f"   /sync {platform} {program}")
     print(f"   /brain init")
     print(f"   /status")

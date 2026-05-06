@@ -127,13 +127,22 @@ class Cursor(Target):
     def _install_agents_md_at(self, ctx, result, dest: Path) -> None:
         # Matches the Codex heading exactly so both targets write the same
         # bytes and neither drifts after the other rewrites it.
-        text = translators.rules_digest(
-            ctx.sources.rules,
-            heading=translators.SHARED_AGENTS_MD_HEADING,
-            mode=self._mode_for_install(ctx),
-            repo_root=ctx.sources.repo_root,
-            max_chars=30_000,
-        )
+        source_agents = ctx.sources.repo_root / "AGENTS.md"
+        if (
+            ctx.render_root is None
+            and ctx.scope is Scope.PROJECT
+            and ctx.project_root.resolve() == ctx.sources.repo_root.resolve()
+            and source_agents.exists()
+        ):
+            text = source_agents.read_text(encoding="utf-8")
+        else:
+            text = translators.workspace_agents_digest(
+                ctx.sources.rules,
+                heading=translators.SHARED_AGENTS_MD_HEADING,
+                mode=self._mode_for_install(ctx),
+                repo_root=ctx.sources.repo_root,
+                max_chars=30_000,
+            )
         self._write_text(dest, text, ctx, result)
 
     def _install_mcp(self, ctx, result, dest: Path) -> None:
